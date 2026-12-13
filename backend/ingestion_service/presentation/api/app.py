@@ -1,30 +1,29 @@
 import os
-import secrets
 from contextlib import asynccontextmanager
 from uuid import UUID
-import asyncpg
 from fastapi import FastAPI, Header, HTTPException, Depends, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
+from pymongo.errors import PyMongoError
 from ingestion_service.runtime import build_runtime
 from ingestion_service.application.services.commands.replay_operations import ReplayOperations
 from ingestion_service.infrastructure.database.replay_store import Conflict
+from contracts.live_logs import capture_live_logs
+from contracts.operator_access import operator
 
 @asynccontextmanager
 async def lifespan(app):
     if len(os.environ.get('OPERATOR_TOKEN','')) < 24:
         raise RuntimeError('OPERATOR_TOKEN must contain at least 24 characters')
-    pool, store, controller = await build_runtime()
-    app.state.pool, app.state.controller = pool, controller
-    yield
-    await pool.close()
+    with capture_live_logs():
+        client, _, controller = await build_runtime()
+        app.state.client, app.state.controller = client, controller
+        try:
+            yield
+        finally:
+            await client.close()
 
 app = FastAPI(title='Ingestion API', lifespan=lifespan)
-
-async def operator(authorization: str = Header('')):
-    expected = 'Bearer ' + os.environ.get('OPERATOR_TOKEN','')
-    if not os.environ.get('OPERATOR_TOKEN') or not secrets.compare_digest(authorization.encode(),expected.encode()):
-        raise HTTPException(401,'Operator token required',headers={'WWW-Authenticate':'Bearer'})
 
 @app.exception_handler(Conflict)
 async def conflict(request, exc):
@@ -38,8 +37,7 @@ async def invalid(request, exc):
 async def missing(request, exc):
     return JSONResponse(status_code=404,content={'detail':str(exc)})
 
-@app.exception_handler(asyncpg.PostgresError)
-@app.exception_handler(asyncpg.InterfaceError)
+@app.exception_handler(PyMongoError)
 @app.exception_handler(TimeoutError)
 @app.exception_handler(OSError)
 async def unavailable(request, exc):
@@ -60,7 +58,7 @@ class StartBody(RateBody):
 
 @app.get('/health')
 async def health():
-    await app.state.pool.fetchval('SELECT 1')
+    await app.state.client.admin.command('ping')
     return {'status':'ok'}
 
 @app.get('/api/v1/snapshots',dependencies=[Depends(operator)])

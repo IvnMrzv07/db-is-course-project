@@ -1,26 +1,102 @@
 classDiagram
     direction TB
+    namespace Content {
+        class CorpusController {
+            +list(query)
+            +get(document_id)
+            +statistics()
+        }
+        class CorpusQueryService
+        class CorpusCommandService {
+            +store(batch)
+        }
+        class CorpusStore {
+            <<interface>>
+        }
+        class MongoCorpusRepository {
+            +browse(query)
+            +read(document_id)
+            +persist_batch(batch)
+            +unsent(limit)
+            +mark_sent(rows)
+        }
+        class CorpusDocument {
+            <<Beanie model>>
+            +id: str
+            +publication_status: str
+        }
+        class DistributedAggregationController
+        class DistributedAggregationQueryService {
+            +run(query)
+        }
+        class DistributedAggregationReader {
+            <<interface>>
+        }
+        class MongoDistributedAggregation {
+            +count(query)
+            +execute(query, engine)
+            +topology()
+        }
+        class ClusterStatusController
+        class ClusterStatusQueryService
+        class ClusterStatus {
+            <<interface>>
+        }
+        class MongoClusterStatus {
+            +status()
+        }
+    }
+
+    namespace Ingestion {
+        class ReplayController
+        class ReplayOperations
+        class ReplayMonitor
+        class ReplayStore {
+            <<interface>>
+        }
+        class MongoReplayStore {
+            +create_job(snapshot_id, rate, key)
+            +produce()
+            +dispatch(publish, limit)
+            +complete(result)
+        }
+    }
+
+    namespace Search {
+        class FullTextSearchController
+        class FullTextSearchService
+        class DocumentIndexConsumer
+        class DocumentIndexingService
+        class DocumentIndex {
+            <<interface>>
+        }
+        class ElasticsearchDocumentIndex {
+            +upsert(documents)
+            +search(query)
+            +status()
+        }
+    }
+
     CorpusController --> CorpusQueryService
     CorpusQueryService --> CorpusStore
     CorpusCommandService --> CorpusStore
     CorpusStore <|.. MongoCorpusRepository
+    MongoCorpusRepository ..> CorpusDocument : reads published detail
+    DistributedAggregationController --> DistributedAggregationQueryService
+    DistributedAggregationQueryService --> DistributedAggregationReader
+    DistributedAggregationReader <|.. MongoDistributedAggregation
+    ClusterStatusController --> ClusterStatusQueryService
+    ClusterStatusQueryService --> ClusterStatus
+    ClusterStatus <|.. MongoClusterStatus
+
     ReplayController --> ReplayOperations
     ReplayController --> ReplayMonitor
     ReplayOperations --> ReplayStore
     ReplayMonitor --> ReplayStore
-    ReplayStore <|.. PostgresReplayStore
-    class CorpusController {
-        +list(query)
-        +get(document_id)
-        +statistics()
-    }
-    class MongoCorpusRepository {
-        +browse(query)
-        +read(document_id)
-        +persist_batch(batch)
-    }
-    class PostgresReplayStore {
-        +create_job(snapshot, rate, key)
-        +produce()
-        +complete(result)
-    }
+    ReplayStore <|.. MongoReplayStore
+
+    FullTextSearchController --> FullTextSearchService
+    FullTextSearchService --> DocumentIndex
+    DocumentIndexConsumer --> DocumentIndexingService
+    DocumentIndexingService --> DocumentIndex
+    DocumentIndex <|.. ElasticsearchDocumentIndex

@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from analytics_service.settings import Settings
-from analytics_service.infrastructure.database.unit_of_work_adapter import PostgresUnitOfWork
-from analytics_service.infrastructure.database.statistics_reader_adapter import PostgresStatisticsReader
+from analytics_service.infrastructure.database.unit_of_work_adapter import DatabaseUnitOfWork
+from analytics_service.infrastructure.database.statistics_reader_adapter import StatisticsReaderAdapter
 from analytics_service.infrastructure.cache.comparison_cache_adapter import RedisComparisonCache
-from analytics_service.infrastructure.database.relationship_reader_adapter import PostgresRelationshipReader
-from analytics_service.infrastructure.database.statistics_projection_adapter import PostgresStatisticsProjection
+from analytics_service.infrastructure.database.relationship_reader_adapter import RelationshipReaderAdapter
+from analytics_service.infrastructure.database.statistics_projection_adapter import StatisticsProjectionAdapter
 from analytics_service.application.services.queries.comparison_service import ComparisonService
 from analytics_service.presentation.api.controllers.comparison_service_controller import ComparisonServiceController
 from analytics_service.application.services.queries.relationship_service import RelationshipService
@@ -33,11 +33,11 @@ def build_container(settings: Settings) -> Container:
     Create request/job-scoped units of work when implementing runtime lifecycles.
     Empty connection strings are placeholders here, not valid deployment defaults.
     """
-    uow = PostgresUnitOfWork(connection_url=settings.database_url or "")
-    statistics = PostgresStatisticsReader(connection_url=settings.database_url or "")
+    uow = DatabaseUnitOfWork(connection_url=settings.database_url or "")
+    statistics = StatisticsReaderAdapter(connection_url=settings.database_url or "")
     cache = RedisComparisonCache(connection_url=settings.cache_url or "")
-    relationships = PostgresRelationshipReader(connection_url=settings.database_url or "")
-    statistics_projection = PostgresStatisticsProjection(connection_url=settings.database_url or "")
+    relationships = RelationshipReaderAdapter(connection_url=settings.database_url or "")
+    statistics_projection = StatisticsProjectionAdapter(connection_url=settings.database_url or "")
     comparison_service = ComparisonService(reader=statistics, cache=cache)
     comparison_service_controller = ComparisonServiceController(service=comparison_service)
     relationship_service = RelationshipService(reader=relationships)

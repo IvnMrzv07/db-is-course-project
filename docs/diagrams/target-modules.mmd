@@ -5,7 +5,7 @@ flowchart LR
         subgraph IngestionGroup[Ingestion]
             direction TB
             Ingestion[ingestion_service]
-            IngestionDB[(Job PostgreSQL)]
+            IngestionDB[(MongoDB ingestion)]
             Sources[Files and provider APIs]
             Ingestion --> IngestionDB
             Ingestion --> Sources
@@ -13,7 +13,7 @@ flowchart LR
         subgraph CompetitionGroup[Competition]
             direction TB
             Competition[competition_service]
-            CompetitionDB[(Competition PostgreSQL)]
+            CompetitionDB[(Competition database)]
             Competition --> CompetitionDB
         end
         subgraph ContentGroup[Content]
@@ -29,7 +29,7 @@ flowchart LR
         subgraph AnalyticsGroup[Analytics]
             direction TB
             Analytics[analytics_service]
-            AnalyticsDB[(Analytics PostgreSQL)]
+            AnalyticsDB[(Analytics database)]
             AnalyticsCache[(Redis: analytics namespace)]
             Analytics --> AnalyticsDB
             Analytics --> AnalyticsCache
@@ -45,7 +45,7 @@ flowchart LR
         subgraph IdentityGroup[Identity]
             direction TB
             Identity[identity_service]
-            IdentityDB[(Identity PostgreSQL)]
+            IdentityDB[(Identity database)]
             Identity --> IdentityDB
         end
 

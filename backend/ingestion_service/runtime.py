@@ -1,13 +1,24 @@
 import os
-import asyncpg
-from ingestion_service.infrastructure.database.replay_store import PostgresReplayStore, ProductionLimits
-from ingestion_service.infrastructure.database.partitioning import PartitionPolicy
+
+from pymongo import AsyncMongoClient
+
+from ingestion_service.infrastructure.database.replay_store import MongoReplayStore, ProductionLimits
 from ingestion_service.application.services.commands.replay_operations import ReplayOperations
 from ingestion_service.application.services.queries.replay_monitor import ReplayMonitor
 from ingestion_service.presentation.api.controllers.replay_controller import ReplayController
 
+async def build_store(*, load_catalog: bool = True):
+    client = AsyncMongoClient(os.environ['MONGO_URL'], serverSelectionTimeoutMS=5000, tz_aware=True)
+    database = client.get_database(os.environ.get('INGESTION_MONGO_DATABASE', 'ingestion'))
+    store = MongoReplayStore(database, os.environ.get('CORPUS_DIR', 'data/prepared'), ProductionLimits.from_env())
+    try:
+        await store.initialize(load_catalog=load_catalog)
+    except BaseException:
+        await client.close()
+        raise
+    return client, store
+
+
 async def build_runtime():
-    pool = await asyncpg.create_pool(os.environ['INGESTION_DATABASE_URL'], min_size=1, max_size=5, command_timeout=10)
-    store = PostgresReplayStore(pool, os.getenv('CORPUS_DIR','data/prepared'), PartitionPolicy.from_env(), ProductionLimits.from_env())
-    await store.initialize()
-    return pool, store, ReplayController(ReplayOperations(store), ReplayMonitor(store))
+    client, store = await build_store()
+    return client, store, ReplayController(ReplayOperations(store), ReplayMonitor(store))

@@ -209,10 +209,11 @@ class ElasticsearchDocumentIndex:
         await self._request('DELETE', f'/{INDEX}', params={'ignore_unavailable': 'true'})
         return await self.ensure_index()
 
-    async def upsert(self, documents: list[dict]) -> dict:
+    async def upsert(self, documents: list[dict], *, visible: bool = False) -> dict:
         if not documents:
             return {'indexed': 0, 'stale': 0}
-        response = await self._request('POST', '/_bulk', content=bulk_payload(documents).encode('utf-8'),
+        response = await self._request('POST', '/_bulk', params={'refresh': 'true'} if visible else None,
+                                       content=bulk_payload(documents).encode('utf-8'),
                                        headers={'Content-Type': 'application/x-ndjson'})
         if response.status_code >= 300:
             raise ValueError(f'Bulk request rejected: {response.status_code} {response.text[:300]}')

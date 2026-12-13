@@ -12,7 +12,7 @@ classDiagram
     class ReplayJobRepository {
         <<interface>>
     }
-    class PostgresReplayJobRepository {
+    class ReplayJobRepositoryAdapter {
         str connection_url
     }
     class RateController {
@@ -76,7 +76,7 @@ classDiagram
     ReplayCommandService --> RateController
     ReplayCommandService --> DatasetReader
     ReplayCommandService --> CommandPublisher
-    PostgresReplayJobRepository ..|> ReplayJobRepository
+    ReplayJobRepositoryAdapter ..|> ReplayJobRepository
     AsyncioRateController ..|> RateController
     KaggleAndTextFileReader ..|> DatasetReader
     RabbitMQCommandPublisher ..|> CommandPublisher

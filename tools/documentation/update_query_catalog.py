@@ -3,7 +3,7 @@ import ast
 root=Path(__file__).resolve().parents[2]
 path=root/'docs/stages9-12-queries.md'
 old=path.read_text(encoding='utf-8')
-intro=old.split('### content_service/')[0]
+intro=old.split('### content_service/')[0].rstrip()+'\n'
 footer=old[old.index('## Outcomes and indexes'):]
 chunks=[intro]
 for filename in ['content_service/infrastructure/database/corpus_repository.py','content_service/infrastructure/database/cluster_status.py','content_service/infrastructure/database/corpus_maintenance.py','content_service/worker.py']:
@@ -34,12 +34,18 @@ source=(root/'backend'/reindex).read_text(encoding='utf-8')
 for node in ast.parse(source).body:
     if isinstance(node,ast.FunctionDef) and node.name=='backfill_filter':
         chunks.append(f'### {reindex} — {node.name}\n\n```python\n{ast.get_source_segment(source,node)}\n```\n')
-chunks.append('## PostgreSQL queries\n\nDDL and constraints: `ingestion_service/infrastructure/database/migrations/001_replay.sql` (`replay_jobs`) and `003_high_load.sql` (rate and status constraints), `002_partitioning.sql` (`replay_batches`, `replay_outbox`: `PARTITION BY RANGE (created_at)`, daily UTC partitions `<table>_pYYYYMMDD` plus a `DEFAULT` partition; keys `(id, created_at)`; composite FK `replay_outbox(id, created_at) -> replay_batches(id, created_at)`). Parameters are bound by asyncpg.\n\n'
-    'Partition DDL is issued by `ingestion_service/infrastructure/database/partitioning.py`; identifiers are built only from the fixed table names and dates. '
-    'Creation: `CREATE TABLE <table>_pYYYYMMDD PARTITION OF <table> FOR VALUES FROM (day 00:00 UTC) TO (next day 00:00 UTC)`; rows stranded in `DEFAULT` are moved with `CREATE TABLE ... (LIKE ...)`, `INSERT ... SELECT`, `DELETE` and `ALTER TABLE ... ATTACH PARTITION`. '
-    "Retention: `LOCK TABLE replay_batches, replay_outbox IN ACCESS EXCLUSIVE MODE` (with `lock_timeout`), `count(*)` of `NOT sent` / `status = 'pending'` rows in the expired partitions, then `DROP TABLE replay_outbox_pD`, `ALTER TABLE replay_batches DETACH PARTITION replay_batches_pD`, `DROP TABLE replay_batches_pD`.\n")
-for filename in ['ingestion_service/infrastructure/database/replay_store.py','ingestion_service/worker.py','ingestion_service/presentation/api/app.py','ingestion_service/infrastructure/database/partitioning.py']:
-    for item in ast.walk(ast.parse((root/'backend'/filename).read_text(encoding='utf-8'))):
-        if isinstance(item,ast.Constant) and isinstance(item.value,str) and item.value.strip().upper().startswith(('SELECT ','INSERT INTO ','UPDATE ','DELETE ')):
-            chunks.append(f'### {filename}:{item.lineno}\n\n```sql\n{item.value.strip()}\n```\n')
-path.write_text('\n'.join(chunks)+footer,encoding='utf-8')
+chunks.append('## Ingestion MongoDB queries\n\n'
+    'The Ingestion database owns `replay_jobs`, `replay_batches` and `replay_control`. '
+    'Job progress and batch staging share a transaction. Each staged batch carries the outbox state and a reference '
+    'to the immutable source snapshot. Dispatch claims a batch before publishing and persists the broker confirmation. '
+    'See [MongoDB runtime](mongo-runtime.md) for the failure and retry rules.\n')
+filename = 'ingestion_service/infrastructure/database/replay_store.py'
+source = (root / 'backend' / filename).read_text(encoding='utf-8')
+store = next(node for node in ast.parse(source).body if isinstance(node, ast.ClassDef) and node.name == 'MongoReplayStore')
+queries = {'initialize', '_transaction', '_lock_job_creation', 'create_job', 'get_job', 'list_jobs', 'change_job',
+           'cancel_job', 'purge_jobs', 'produce', '_fail_dispatch', 'dispatch', 'complete'}
+for method in store.body:
+    if isinstance(method, ast.AsyncFunctionDef) and method.name in queries:
+        code = ast.get_source_segment(source, method)
+        chunks.append(f'### {filename} — {method.name}\n\n```python\n{code}\n```\n')
+path.write_text('\n'.join(chunks) + '\n' + footer, encoding='utf-8')

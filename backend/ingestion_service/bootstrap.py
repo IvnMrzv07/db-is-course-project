@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from ingestion_service.settings import Settings
-from ingestion_service.infrastructure.database.unit_of_work_adapter import PostgresUnitOfWork
-from ingestion_service.infrastructure.database.repositories.postgres_import_job_repository import PostgresImportJobRepository
-from ingestion_service.infrastructure.database.repositories.postgres_replay_job_repository import PostgresReplayJobRepository
-from ingestion_service.infrastructure.database.repositories.postgres_enrichment_job_repository import PostgresEnrichmentJobRepository
-from ingestion_service.infrastructure.database.repositories.postgres_validation_issue_repository import PostgresValidationIssueRepository
-from ingestion_service.infrastructure.database.repositories.postgres_identity_candidate_repository import PostgresIdentityCandidateRepository
+from ingestion_service.infrastructure.database.unit_of_work_adapter import DatabaseUnitOfWork
+from ingestion_service.infrastructure.database.repositories.import_job_repository_adapter import ImportJobRepositoryAdapter
+from ingestion_service.infrastructure.database.repositories.replay_job_repository_adapter import ReplayJobRepositoryAdapter
+from ingestion_service.infrastructure.database.repositories.enrichment_job_repository_adapter import EnrichmentJobRepositoryAdapter
+from ingestion_service.infrastructure.database.repositories.validation_issue_repository_adapter import ValidationIssueRepositoryAdapter
+from ingestion_service.infrastructure.database.repositories.identity_candidate_repository_adapter import IdentityCandidateRepositoryAdapter
 from ingestion_service.infrastructure.datasets.dataset_reader_adapter import KaggleAndTextFileReader
 from ingestion_service.infrastructure.messaging.command_publisher_adapter import RabbitMQCommandPublisher
 from ingestion_service.infrastructure.pacing.rate_controller_adapter import AsyncioRateController
@@ -47,12 +47,12 @@ def build_container(settings: Settings) -> Container:
     Create request/job-scoped units of work when implementing runtime lifecycles.
     Empty connection strings are placeholders here, not valid deployment defaults.
     """
-    uow = PostgresUnitOfWork(connection_url=settings.database_url or "")
-    import_job_repo = PostgresImportJobRepository(connection_url=settings.database_url or "")
-    replay_job_repo = PostgresReplayJobRepository(connection_url=settings.database_url or "")
-    enrichment_job_repo = PostgresEnrichmentJobRepository(connection_url=settings.database_url or "")
-    validation_issue_repo = PostgresValidationIssueRepository(connection_url=settings.database_url or "")
-    identity_candidate_repo = PostgresIdentityCandidateRepository(connection_url=settings.database_url or "")
+    uow = DatabaseUnitOfWork(connection_url=settings.database_url or "")
+    import_job_repo = ImportJobRepositoryAdapter(connection_url=settings.database_url or "")
+    replay_job_repo = ReplayJobRepositoryAdapter(connection_url=settings.database_url or "")
+    enrichment_job_repo = EnrichmentJobRepositoryAdapter(connection_url=settings.database_url or "")
+    validation_issue_repo = ValidationIssueRepositoryAdapter(connection_url=settings.database_url or "")
+    identity_candidate_repo = IdentityCandidateRepositoryAdapter(connection_url=settings.database_url or "")
     reader = KaggleAndTextFileReader(connection_url=settings.database_url or "")
     publisher = RabbitMQCommandPublisher(connection_url=settings.broker_url or "")
     pacer = AsyncioRateController(connection_url=settings.database_url or "")

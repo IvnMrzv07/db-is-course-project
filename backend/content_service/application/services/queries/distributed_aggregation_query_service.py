@@ -1,7 +1,7 @@
 """Reduce-side logic shared by both engines: derived indicators, engine comparison, coverage check."""
 import math
 from dataclasses import dataclass
-from content_service.application.dtos.distributed_query import DistributedAggregationQuery
+from content_service.application.dtos.distributed_query import TOP_METRICS, DistributedAggregationQuery
 from content_service.application.ports.distributed_aggregation import DistributedAggregationReader
 
 # Field that counts source documents in each group; summing it over all groups must give the matched count.
@@ -37,6 +37,11 @@ def derive_rows(metric: str, rows: list[dict]) -> list[dict]:
                            "kills_per_document": _ratio(row["kills"], row["documents"], 2),
                            "avg_adr": _ratio(row["adr_sum"], row["adr_n"], 1),
                            "avg_kast": _ratio(row["kast_sum"], row["kast_n"], 1)})
+    elif metric == "top_teams":
+        for row in rows:
+            known = row["wins"] + row["losses"] + row["draws"]
+            result.append({**row, "unknown_results": row["series"] - known,
+                           "win_share": _ratio(row["wins"], known, 4)})
     else:
         raise ValueError("Unknown metric")
     return result
@@ -78,7 +83,7 @@ class DistributedAggregationQueryService:
             "document_type": query.resolved_document_type,
             "template_version": "2",
             "engine": query.engine,
-            "limit": query.limit if query.metric == "top_players" else None,
+            "limit": query.limit if query.metric in TOP_METRICS else None,
             "matched_documents": matched,
             "rows": derive_rows(query.metric, executions[0]["rows"]),
             "coverage": None if counter is None else {

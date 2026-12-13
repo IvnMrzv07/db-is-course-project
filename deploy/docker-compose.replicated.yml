@@ -1,0 +1,50 @@
+# Start with docker-compose.yml first and this file second.
+name: cs-replicated
+
+x-replica-member: &replica-member
+  image: mongo:7.0
+  restart: unless-stopped
+  command: [mongod, --replSet, rs0, --bind_ip_all, --wiredTigerCacheSizeGB, '${REPLICA_WT_CACHE_GB:-0.3}', --oplogSize, '${REPLICA_OPLOG_MB:-990}']
+  healthcheck:
+    test: [CMD, mongosh, --quiet, --eval, 'quit(db.adminCommand({ping: 1}).ok ? 0 : 1)']
+    interval: 5s
+    timeout: 5s
+    retries: 30
+
+x-replica-environment: &replica-environment
+  MONGO_URL: mongodb://mongo:27017,mongo2:27017,mongo3:27017/?replicaSet=rs0
+
+services:
+  mongo:
+    <<: *replica-member
+    volumes: [replica1_data:/data/db]
+  mongo2:
+    <<: *replica-member
+    volumes: [replica2_data:/data/db]
+  mongo3:
+    <<: *replica-member
+    volumes: [replica3_data:/data/db]
+  mongo_init:
+    depends_on:
+      mongo2: {condition: service_healthy}
+      mongo3: {condition: service_healthy}
+    volumes:
+      - ./deploy/mongo-replicated-init.js:/init-replicated.js:ro
+    entrypoint: [mongosh, 'mongodb://mongo:27017/admin?directConnection=true', --quiet, --file, /init-replicated.js]
+    command: []
+  content_api:
+    environment: *replica-environment
+  content_worker:
+    environment: *replica-environment
+  ingestion_api:
+    environment: *replica-environment
+  ingestion_worker:
+    environment: *replica-environment
+  web:
+    ports: !override
+      - '127.0.0.1:${REPLICATED_HTTP_PORT:-8083}:80'
+
+volumes:
+  replica1_data:
+  replica2_data:
+  replica3_data:

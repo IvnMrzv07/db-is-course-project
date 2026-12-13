@@ -1,0 +1,21 @@
+# Merge after deploy/docker-compose.sharded.yml to keep the application services and use external MongoDB.
+x-remote-app: &remote-app
+  environment:
+    MONGO_URL: ${EXTERNAL_MONGO_URL:?Set the three-host MongoDB URL}
+  depends_on: !override
+    rabbitmq: {condition: service_healthy}
+    prepare_corpus: {condition: service_completed_successfully}
+
+services:
+  cfg1: {profiles: [embedded-mongo]}
+  shard1: {profiles: [embedded-mongo]}
+  shard2: {profiles: [embedded-mongo]}
+  shard3: {profiles: [embedded-mongo]}
+  mongos: {profiles: [embedded-mongo]}
+  mongo_sharding_init: {profiles: [embedded-mongo]}
+  content_api: {<<: *remote-app}
+  content_worker: {<<: *remote-app}
+  content_dispatcher: {<<: *remote-app}
+  ingestion_api: {<<: *remote-app}
+  ingestion_worker: {<<: *remote-app}
+  loadtest: {<<: *remote-app}

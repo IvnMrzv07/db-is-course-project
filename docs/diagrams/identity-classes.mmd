@@ -21,7 +21,7 @@ classDiagram
     class UserRepository {
         <<interface>>
     }
-    class PostgresUserRepository {
+    class UserRepositoryAdapter {
         str connection_url
     }
     class PasswordHasher {
@@ -50,7 +50,7 @@ classDiagram
     class BookmarkRepository {
         <<interface>>
     }
-    class PostgresBookmarkRepository {
+    class BookmarkRepositoryAdapter {
         str connection_url
     }
     AccountCommandServiceController --> AccountCommandService
@@ -60,12 +60,12 @@ classDiagram
     AccountCommandService --> AccountDTO
     AccountQueryService --> UserRepository
     AccountQueryService --> AccountDTO
-    PostgresUserRepository ..|> UserRepository
+    UserRepositoryAdapter ..|> UserRepository
     PasswordHashingAdapter ..|> PasswordHasher
     CredentialIssuerAdapter ..|> CredentialIssuer
     BookmarkCommandService --> BookmarkRepository
     BookmarkQueryService --> BookmarkRepository
-    PostgresBookmarkRepository ..|> BookmarkRepository
+    BookmarkRepositoryAdapter ..|> BookmarkRepository
     class User {
         UUID id
         int version

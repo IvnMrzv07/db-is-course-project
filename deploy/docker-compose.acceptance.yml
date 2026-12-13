@@ -26,6 +26,3 @@ services:
     image: cs-coursework-prepare_corpus
   web:
     image: cs-coursework-web
-volumes:
-  pg_data:
-    name: cs-acceptance-postgres

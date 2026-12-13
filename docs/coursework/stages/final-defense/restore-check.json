@@ -1,0 +1,9 @@
+{
+  "documents": 100000,
+  "indexed": 100000,
+  "restored_version": 4,
+  "fresh_import_checkpoint": 880,
+  "resumed_stack_to_readable_seconds": 78.47,
+  "reindex_seconds": 188.75,
+  "verified": true
+}

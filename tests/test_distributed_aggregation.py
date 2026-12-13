@@ -24,6 +24,7 @@ from content_service.presentation.api.controllers.distributed_aggregation_contro
     {'metric': 'unknown'}, {'engine': 'spark'}, {'corpus_scope': 'other'}, {'document_type': 'article'},
     {'limit': 0}, {'limit': 101},
     {'metric': 'map_pool', 'document_type': 'series'}, {'metric': 'series_scores', 'document_type': 'map'},
+    {'metric': 'top_teams', 'document_type': 'map'},
     {'metric': 'top_players'}])  # players without a type would sum series and map statistics together
 def test_query_validation(arguments):
     with pytest.raises(ValueError):
@@ -33,6 +34,7 @@ def test_query_validation(arguments):
 def test_document_type_is_fixed_for_type_specific_metrics():
     assert Query(metric='map_pool').resolved_document_type == 'map'
     assert Query(metric='series_scores').resolved_document_type == 'series'
+    assert Query(metric='top_teams').resolved_document_type == 'series'
     assert Query(metric='document_types').resolved_document_type is None
     assert Query(metric='top_players', document_type='series').resolved_document_type == 'series'
 
@@ -55,6 +57,9 @@ def test_pipeline_shapes():
     assert pipeline[-1] == {'$limit': 7} and pipeline[-2] == {'$sort': {'kills': -1, '_id': 1}}
     assert build_pipeline(Query(metric='document_types'))[-1] == {'$sort': {'_id.corpus_scope': 1, '_id.document_type': 1}}
     assert build_pipeline(Query(metric='series_scores'))[-1] == {'$sort': {'_id.best_of': 1, 'documents': -1, '_id.score': 1}}
+    teams = build_pipeline(Query(metric='top_teams', limit=5))
+    assert [next(iter(stage)) for stage in teams] == ['$match', '$project', '$unwind', '$match', '$group', '$sort', '$limit']
+    assert teams[-1] == {'$limit': 5}
 
 
 def test_map_reduce_command_uses_the_same_filter_and_inline_output():
@@ -62,7 +67,7 @@ def test_map_reduce_command_uses_the_same_filter_and_inline_output():
     command = build_map_reduce(query)
     assert list(command)[0] == 'mapReduce' and command['out'] == {'inline': 1}
     assert command['query'] == build_match(query)
-    for metric in ('map_pool', 'document_types', 'series_scores', 'top_players'):
+    for metric in ('map_pool', 'document_types', 'series_scores', 'top_players', 'top_teams'):
         source = map_function(metric)
         assert source.startswith('function () {') and 'emit(' in source and source.count('{') == source.count('}')
 
@@ -136,6 +141,12 @@ def test_derived_indicators():
     assert player['kd'] is None and player['avg_adr'] == 75.0 and player['avg_kast'] is None and player['kills_per_document'] == 15.0
 
 
+def test_team_win_share_uses_known_results_including_draws():
+    rows = derive_rows('top_teams', [{'series': 5, 'wins': 2, 'losses': 1, 'draws': 1},
+                                    {'series': 2, 'wins': 0, 'losses': 0, 'draws': 0}])
+    assert [(row['unknown_results'], row['win_share']) for row in rows] == [(1, 0.5), (2, None)]
+
+
 def test_compare_rows_tolerates_float_summation_order_only():
     a = [{'player_id': 'p', 'kills': 10, 'adr_sum': 0.1 + 0.2}]
     assert compare_rows(a, [{'player_id': 'p', 'kills': 10, 'adr_sum': 0.3}])['equal']
@@ -180,6 +191,9 @@ def test_http_endpoint_validation_and_errors():
     query = service.run.call_args.args[0]
     assert (query.metric, query.document_type, query.limit, query.engine, query.explain) == ('top_players', 'map', 5, 'both', True)
     assert client.get('/api/v1/distributed/map-reduce?metric=top_players').status_code == 422
+    assert client.get('/api/v1/distributed/map-reduce?metric=top_teams&explain=false').status_code == 200
+    query = service.run.call_args.args[0]
+    assert (query.resolved_document_type, query.explain) == ('series', False)
     assert client.get('/api/v1/distributed/map-reduce?metric=map_pool&document_type=series').status_code == 422
     assert client.get('/api/v1/distributed/map-reduce?limit=0').status_code == 422
     from pymongo.errors import ExecutionTimeout
@@ -200,11 +214,16 @@ def test_real_mongo_engines_agree_on_incomplete_v2_documents():
     player = lambda pid, kills, adr=70.5: {'player_id': pid, 'name': 'N' + pid, 'kills': kills, 'deaths': 10,
                                            'assists': 2, 'adr': adr, 'kast': 70.0}
     documents = [
-        doc('kaggle-cs', 'map', map_name='Mirage', score1=13, score2=7, winner='team1', players=[player('a', 20), player('b', 5, None)]),
+        doc('kaggle-cs', 'map', map_name='Mirage', score1=13, score2=7, winner='team1',
+            team1='A', team1_id='t1', players=[player('a', 20), player('b', 5, None)]),
         doc('kaggle-cs', 'map', map_name=None, score1=None, score2=None, winner=None),
         doc('synthetic-cs', 'map', map_name='Mirage', score1=11, score2=13, winner='team2', players=[player('a', 9.0)]),
-        doc('kaggle-cs', 'series', best_of=3, score1=2, score2=1, winner='team1', players=[player('a', 50)]),
-        doc('kaggle-cs', 'series', best_of=None, score1=0, score2=2, winner='team2'),
+        doc('kaggle-cs', 'series', best_of=3, score1=2, score2=1, winner='team1',
+            team1='A', team1_id='t1', team2='B', team2_id='t2', players=[player('a', 50)]),
+        doc('kaggle-cs', 'series', best_of=None, score1=0, score2=2, winner='team2',
+            team1='B', team1_id='t3', team2='  a  ', team2_id='t4'),
+        doc('synthetic-cs', 'series', best_of=3, score1=2, score2=1, winner='team1',
+            team1='Other A', team1_id='t1', team2='No ID', team2_id=None),
         {**doc('kaggle-cs', 'map', map_name='Nuke', score1=13, score2=0), 'metadata': {'template_version': '1', 'document_type': 'map'}},
     ]
 
@@ -217,7 +236,8 @@ def test_real_mongo_engines_agree_on_incomplete_v2_documents():
             results = {}
             for query in (Query(metric='map_pool', engine='both'), Query(metric='document_types', engine='both'),
                           Query(metric='series_scores', engine='both'),
-                          Query(metric='top_players', document_type='map', engine='both', limit=1)):
+                          Query(metric='top_players', document_type='map', engine='both', limit=1),
+                          Query(metric='top_teams', engine='both')):
                 result = await service.run(query)
                 assert result['comparison']['equal'], result['comparison']
                 if result['coverage']:
@@ -229,6 +249,11 @@ def test_real_mongo_engines_agree_on_incomplete_v2_documents():
             assert [(r['best_of'], r['score']) for r in results['series_scores']['rows']] == [(None, '2:0'), (3, '2:1')]
             [top] = results['top_players']['rows']
             assert (top['player_id'], top['kills'], top['documents']) == ('a', 29, 2)
+            teams = results['top_teams']['rows']
+            assert [(row['corpus_scope'], row['team_key'], row['name'], row['series'], row['wins'], row['losses'])
+                    for row in teams] == [('kaggle-cs', 'a', 'a', 2, 2, 0), ('kaggle-cs', 'b', 'B', 2, 0, 2),
+                                          ('synthetic-cs', 'no id', 'No ID', 1, 0, 1),
+                                          ('synthetic-cs', 'other a', 'Other A', 1, 1, 0)]
         finally:
             await client.drop_database(database.name)
             await client.close()

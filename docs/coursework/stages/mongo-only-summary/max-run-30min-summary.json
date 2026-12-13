@@ -1,0 +1,90 @@
+{
+  "scenario": {
+    "name": "E2-30min-pause",
+    "snapshot": "load-cs",
+    "rate": 0,
+    "steps": [
+      {
+        "run": 1800
+      },
+      {
+        "pause": 60
+      },
+      {
+        "run": 75
+      }
+    ],
+    "probe_rps": 0
+  },
+  "error": null,
+  "finished_at": "2026-12-12T18:05:40.585207+00:00",
+  "shards": [
+    "shard1RS",
+    "shard2RS",
+    "shard3RS"
+  ],
+  "events": [
+    {
+      "t": 0.05,
+      "event": "scenario",
+      "name": "E2-30min-pause",
+      "shards": [
+        "shard1RS",
+        "shard2RS",
+        "shard3RS"
+      ]
+    },
+    {
+      "t": 0.34,
+      "event": "job",
+      "id": "4ff36a67-0a8a-4452-9500-d3915347f4e6"
+    },
+    {
+      "t": 1802.45,
+      "event": "paused",
+      "drained": true
+    },
+    {
+      "t": 1862.48,
+      "event": "resumed"
+    },
+    {
+      "t": 1940.79,
+      "event": "paused",
+      "drained": true
+    }
+  ],
+  "phases": [
+    {
+      "phase": "1-run",
+      "seconds": 1799,
+      "documents": 1733500,
+      "median": 1000.0,
+      "first_minute": 1000.0,
+      "last_minute": 975.8
+    },
+    {
+      "phase": "3-run",
+      "seconds": 74,
+      "documents": 62000,
+      "median": 990.1,
+      "first_minute": 990.1,
+      "last_minute": 990.1
+    }
+  ],
+  "slowdown": {
+    "baseline": 1000.0,
+    "started_at": 1283.32,
+    "stored_at_start": 1359000
+  },
+  "verify": {
+    "job_id": "4ff36a67-0a8a-4452-9500-d3915347f4e6",
+    "confirmed": 1799500,
+    "found": 1799500,
+    "missing": 0,
+    "missing_sample": [],
+    "in_flight_found": 0,
+    "unexpected": 0,
+    "ok": true
+  }
+}

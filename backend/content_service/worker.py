@@ -10,6 +10,7 @@ import os
 from content_service.runtime import build_runtime, search_index_events_enabled
 from content_service.infrastructure.messaging.runtime_broker import Broker
 from contracts.messages import SEARCH_INDEX_QUEUE
+from contracts.live_logs import capture_live_logs
 
 ROLES = ('consume', 'dispatch')
 DISPATCH_BATCH = 50  # index events carry ~1.5 MB each at 500 documents
@@ -75,4 +76,5 @@ if __name__ == '__main__':
     import logging.config, yaml
     with open('deploy/config/runtime-logging.yaml') as source:
         logging.config.dictConfig(yaml.safe_load(source))
-    asyncio.run(run())
+    with capture_live_logs():
+        asyncio.run(run())

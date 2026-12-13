@@ -26,7 +26,7 @@ def indexable_document(document: dict) -> dict | None:
 
 def index_event(batch_id: str, documents, *, origin: str = 'store', event_id: str | None = None,
                 now: datetime | None = None) -> dict:
-    if origin not in ('store', 'backfill'):
+    if origin not in ('store', 'backfill', 'edit'):
         raise ValueError('Unknown index event origin')
     projected = [p for p in (indexable_document(d) for d in documents) if p is not None]
     return {'event_id': event_id or f'index:{batch_id}', 'event_type': SEARCH_INDEX_EVENT_TYPE,

@@ -20,7 +20,7 @@ class DocumentIndex(Protocol):
         """Create the versioned index and its alias if they do not exist."""
         ...
 
-    async def upsert(self, documents: list[dict]) -> dict:
+    async def upsert(self, documents: list[dict], *, visible: bool = False) -> dict:
         """Idempotent bulk upsert by id with external version; returns {indexed, stale}."""
         ...
 

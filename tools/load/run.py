@@ -68,6 +68,26 @@ class Run:
         response.raise_for_status()
         return response.json()
 
+    async def job_status(self) -> dict:
+        """Retry a transient transport failure on orchestration reads and record the interruption."""
+        for attempt in (1, 2):
+            try:
+                return await self.api('GET', f'/replays/{self.job}')
+            except httpx.TransportError as exc:
+                self.event('status_retry', attempt=attempt, error=str(exc))
+                await asyncio.sleep(attempt)
+        return await self.api('GET', f'/replays/{self.job}')
+
+    async def wait_for_ingestion(self) -> None:
+        async with asyncio.timeout(90):
+            while True:
+                try:
+                    response = await self.http.get(f'{self.options.ingestion_url}/health', timeout=3)
+                    response.raise_for_status()
+                    return
+                except httpx.HTTPError:
+                    await asyncio.sleep(2)
+
     # --------------------------------------------------------------- sampling
 
     async def connect_shards(self):
@@ -109,8 +129,8 @@ class Run:
                 if last_stored is not None and moment > last_moment:
                     row['docs_per_s'] = round((row['stored'] - last_stored) / (moment - last_moment), 1)
                 last_stored, last_moment = row['stored'], moment
-            except (PyMongoError, TimeoutError):
-                row['docs_per_s'] = 0.0 if self.writing else None  # the store answers nothing: no committed documents
+            except (PyMongoError, TimeoutError) as exc:
+                row['counter_error'] = type(exc).__name__
             if self.job:
                 try:
                     state = await self.api('GET', f'/replays/{self.job}')
@@ -118,6 +138,8 @@ class Run:
                 except httpx.HTTPError:
                     pass
             self.samples.append(row)
+            with (self.out / 'progress.jsonl').open('a', encoding='utf-8') as journal:
+                journal.write(json.dumps(row) + '\n')
             self.shard_rows += await asyncio.gather(*(self.shard_sample(name, moment) for name in self.direct))
             await asyncio.sleep(max(0, 1 - (self.now() - moment)))
 
@@ -145,7 +167,7 @@ class Run:
 
     async def drained(self):
         for _ in range(DRAIN_SECONDS):
-            if (await self.api('GET', f'/replays/{self.job}'))['backlog'] == 0:
+            if (await self.job_status())['backlog'] == 0:
                 return True
             await asyncio.sleep(1)
         return False
@@ -187,7 +209,7 @@ class Run:
         if kind == 'run':
             end = self.now() + value
             while self.now() < end:
-                state = await self.api('GET', f'/replays/{self.job}')
+                state = await self.job_status()
                 if state['status'] != 'running':
                     raise RuntimeError(f"Job is {state['status']}: {state.get('error')}")
                 await asyncio.sleep(min(5, max(.1, end - self.now())))
@@ -205,6 +227,8 @@ class Run:
             await self.resume()
 
     async def execute(self) -> dict:
+        self.out.mkdir(parents=True, exist_ok=True)
+        (self.out / 'progress.jsonl').write_text('', encoding='utf-8')
         await self.connect_shards()
         self.event('scenario', name=self.scenario['name'], shards=sorted(self.direct))
         background = [asyncio.create_task(self.sample()), asyncio.create_task(self.sample_sizes())]
@@ -212,6 +236,7 @@ class Run:
             background.append(asyncio.create_task(self.probe()))
         error = None
         try:
+            await self.wait_for_ingestion()
             job = await self.api('POST', '/replays', headers={'Idempotency-Key': str(uuid4())},
                                  json={'snapshot_id': self.scenario['snapshot'], 'target_rate': self.scenario['rate']})
             self.job, self.writing = job['id'], True
@@ -227,9 +252,9 @@ class Run:
         finally:
             if self.job:
                 try:
-                    job = await self.api('POST', f'/replays/{self.job}/cancel')
-                except httpx.HTTPError:
-                    pass
+                    await self.api('POST', f'/replays/{self.job}/cancel')
+                except httpx.HTTPError as exc:
+                    self.event('cancel_error', error=str(exc))
             for task in background:
                 task.cancel()
             for outcome in await asyncio.gather(*background, return_exceptions=True):
@@ -247,10 +272,13 @@ class Run:
             summary.setdefault('reads', {})[path] = {'requests': len(values) + failed, 'failed': failed,
                 **{f'p{int(share * 100)}_ms': percentile(values, share) for share in (.5, .95, .99)}}
         if self.job and not error and self.scenario.get('verify', True) and not any('purge_percent' in s for s in self.scenario['steps']):
-            state = await self.api('GET', f'/replays/{self.job}')
-            job = LoadJob(UUID(state['id']), datetime.fromisoformat(state['created_at']),
-                          'random' if state['snapshot_id'] == 'load-cs-random' else 'ordered')
-            summary['verify'] = await self.maintenance.verify(job, state['checkpoint'], state['attempted'])
+            try:
+                state = await self.job_status()
+                job = LoadJob(UUID(state['id']), datetime.fromisoformat(state['created_at']),
+                              'random' if state['snapshot_id'] == 'load-cs-random' else 'ordered')
+                summary['verify'] = await self.maintenance.verify(job, state['checkpoint'], state['attempted'])
+            except (httpx.HTTPError, PyMongoError) as exc:
+                summary['verify'] = {'ok': False, 'error': str(exc)}
         return summary
 
     def write(self, summary: dict):

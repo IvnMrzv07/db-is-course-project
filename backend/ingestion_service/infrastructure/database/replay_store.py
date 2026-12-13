@@ -1,3 +1,5 @@
+"""Durable MongoDB replay and transactional outbox for the ingestion service."""
+import asyncio
 import hashlib
 import json
 import logging
@@ -6,7 +8,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4, uuid5, UUID
 from datetime import datetime, timezone, timedelta
-from ingestion_service.infrastructure.database import partitioning
+
+from pymongo import ASCENDING, DESCENDING, IndexModel, ReturnDocument
+from pymongo.errors import ConnectionFailure, OperationFailure, PyMongoError
+from pymongo.read_concern import ReadConcern
+from pymongo.write_concern import WriteConcern
+
+from ingestion_service.application.ports.replay_store import ReplayStoreUnavailable
 from ingestion_service.infrastructure.datasets.load_generator import load_snapshots
 
 class Conflict(Exception):
@@ -24,18 +32,20 @@ class ProductionLimits:
     batch_size: int = 500
     max_outstanding: int = 20_000
     load_documents: int = 20_000_000  # size of one `load-cs` job
+    retention_days: int = 7
 
     def __post_init__(self):
         # Content rejects batches above 1,000 documents; job counters are 32-bit integers.
         if not 1 <= self.batch_size <= 1000 or self.max_outstanding < self.batch_size \
-                or not 1 <= self.load_documents < 2**31:
+                or not 1 <= self.load_documents < 2**31 or self.retention_days < 1:
             raise ValueError('Invalid replay production limits')
 
     @classmethod
     def from_env(cls, env=os.environ):
         return cls(batch_size=int(env.get('REPLAY_BATCH_SIZE', cls.batch_size)),
                    max_outstanding=int(env.get('REPLAY_MAX_OUTSTANDING', cls.max_outstanding)),
-                   load_documents=int(env.get('LOAD_DOCUMENTS', cls.load_documents)))
+                   load_documents=int(env.get('LOAD_DOCUMENTS', cls.load_documents)),
+                   retention_days=int(env.get('REPLAY_RETENTION_DAYS', cls.retention_days)))
 
     def size_for(self, target_rate: int) -> int:
         """About ten batches per second for paced jobs; the full batch size at MAX (rate 0)."""
@@ -87,27 +97,60 @@ class PreparedSnapshot:
             raise ValueError('Prepared corpus count mismatch')
         return snapshot
 
-class PostgresReplayStore:
-    def __init__(self, pool, data_dir, partition_policy=None, limits=None):
-        self.pool = pool
+ACTIVE_JOBS = ('running', 'paused')
+INCOMPLETE_BATCHES = {'status': {'$in': ['pending', 'failed', 'cancelled']}}
+CLAIMABLE_OUTBOX = {'outbox_state': {'$in': ['ready', 'claimed']}}
+OUTBOX_ORDER = [('lease_until', ASCENDING), ('created_at', ASCENDING), ('_id', ASCENDING)]
+CLAIM_DURATION = timedelta(seconds=30)
+COMMIT_TIMEOUT_SECONDS = 20
+TRANSIENT_MONGO_CODES = {
+    6, 7, 89, 9001,            # Network or host unavailable.
+    91, 11600, 11602,          # Shutdown or interruption during reconfiguration.
+    133, 189, 10107, 13435, 13436,  # Read preference could not select a server or primary changed.
+    50, 64, 202, 262,          # Read, write concern or network deadline expired.
+    112, 246, 251, 290,        # Contention, unavailable snapshot or interrupted transaction.
+    63, 150, 13388,            # Routing needs a refresh.
+}
+TRANSIENT_MONGO_LABELS = ('TransientTransactionError', 'UnknownTransactionCommitResult', 'RetryableWriteError')
+log = logging.getLogger(__name__)
+
+
+def mongo_temporarily_unavailable(error: PyMongoError) -> bool:
+    return (isinstance(error, ConnectionFailure) or error.timeout
+            or any(error.has_error_label(label) for label in TRANSIENT_MONGO_LABELS)
+            or isinstance(error, OperationFailure) and error.code in TRANSIENT_MONGO_CODES)
+
+
+class MongoReplayStore:
+    def __init__(self, database, data_dir, limits=None):
+        self.database = database
         self.data_dir = Path(data_dir)
         self.catalog = {}
         self.limits = limits or ProductionLimits()
-        self.partition_policy = partition_policy or partitioning.PartitionPolicy()
-        self._ready_days = frozenset()
+        if database is not None:
+            options = {'read_concern': ReadConcern('majority'), 'write_concern': WriteConcern('majority')}
+            self.jobs = database.get_collection('replay_jobs', **options)
+            self.batches = database.get_collection('replay_batches', **options)
+            self.control = database.get_collection('replay_control', **options)
 
-    async def initialize(self):
-        async with self.pool.acquire() as connection:
-            async with connection.transaction():
-                await connection.execute('SELECT pg_advisory_xact_lock($1)', partitioning.MIGRATION_LOCK)
-                await connection.execute(Path(__file__).with_name('migrations').joinpath('001_replay.sql').read_text())
-                now = datetime.now(timezone.utc)
-                report = await partitioning.migrate(connection, partitioning.migration_sql(), now, self.partition_policy.ahead_days)
-                await connection.execute(Path(__file__).with_name('migrations').joinpath('003_high_load.sql').read_text())
-                if report['converted'] or report['created']:
-                    logging.getLogger(__name__).info('Replay partitioning migration: %s', report)
-        self._ready_days = frozenset(partitioning.days_to_ensure(now, self.partition_policy.ahead_days))
-        # Verify immutable prepared input once per process.
+    async def initialize(self, *, load_catalog=True):
+        await self.jobs.create_indexes([
+            IndexModel('idempotency_key', unique=True),
+            IndexModel([('created_at', DESCENDING), ('_id', ASCENDING)], name='job_history'),
+            IndexModel([('next_at', ASCENDING), ('_id', ASCENDING)], name='due_jobs',
+                       partialFilterExpression={'status': 'running'}),
+        ])
+        await self.batches.create_indexes([
+            IndexModel([('job_id', ASCENDING), ('start_offset', ASCENDING)], name='incomplete_checkpoint',
+                       partialFilterExpression=INCOMPLETE_BATCHES),
+            IndexModel(OUTBOX_ORDER, name='dispatch_due', partialFilterExpression=CLAIMABLE_OUTBOX),
+            IndexModel('job_id', name='cancel_ready', partialFilterExpression={'outbox_state': 'ready'}),
+            IndexModel('expires_at', expireAfterSeconds=0, name='completed_batch_retention',
+                       partialFilterExpression={'status': 'completed', 'outbox_state': 'published'}),
+        ])
+        await self.control.update_one({'_id': 'jobs'}, {'$setOnInsert': {'revision': 0}}, upsert=True)
+        if not load_catalog:
+            return
         for name in SNAPSHOTS:
             manifest_path = self.data_dir / f'{name}.manifest.json'
             if manifest_path.exists():
@@ -116,6 +159,16 @@ class PostgresReplayStore:
                     raise ValueError('Prepared manifest does not match its snapshot')
                 self.catalog[name] = (manifest, PreparedSnapshot.load(self.data_dir / f'{name}.jsonl', manifest))
         self.catalog.update(load_snapshots(self.data_dir, self.limits.load_documents))
+
+    async def _transaction(self, operation):
+        async with asyncio.timeout(COMMIT_TIMEOUT_SECONDS):
+            async with self.database.client.start_session() as session:
+                return await session.with_transaction(operation, read_concern=ReadConcern('snapshot'),
+                                                      write_concern=WriteConcern('majority'))
+
+    async def _lock_job_creation(self, session):
+        # Updating the same singleton fences history deletion against new jobs, including concurrent starts.
+        await self.control.update_one({'_id': 'jobs'}, {'$inc': {'revision': 1}}, session=session)
 
     async def snapshots(self):
         return [{'id': name, 'documents': manifest['accepted'], 'validation_rejected': manifest['rejected'],
@@ -127,7 +180,7 @@ class PostgresReplayStore:
         if row is None:
             return None
         result = dict(row)
-        result['id'] = str(result['id'])
+        result['id'] = result.pop('_id')
         result['attempted'] = result['produced']
         result['backlog'] = result['produced'] - result['inserted'] - result['duplicates'] - result['rejected']
         for name in ('created_at', 'updated_at', 'next_at'):
@@ -138,126 +191,139 @@ class PostgresReplayStore:
         if snapshot_id not in self.catalog:
             raise ValueError('Unknown prepared snapshot')
         manifest, records = self.catalog[snapshot_id]
-        request_hash = hashlib.sha256(f"{snapshot_id}:{manifest['jsonl_sha256']}:{rate}".encode()).hexdigest()
-        async with self.pool.acquire() as connection:
-            async with connection.transaction():
-                await connection.execute("""INSERT INTO replay_jobs
-                  (id,idempotency_key,request_hash,snapshot_id,snapshot_hash,total,status,target_rate,validation_rejected)
-                  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(idempotency_key) DO NOTHING""",
-                  uuid4(),key,request_hash,snapshot_id,manifest['jsonl_sha256'],len(records),
-                  'running' if records else 'completed',rate,manifest['rejected'])
-                row = await connection.fetchrow('SELECT * FROM replay_jobs WHERE idempotency_key=$1',key)
-                if row['request_hash'] != request_hash:
+        snapshot_hash = manifest['jsonl_sha256']
+        request_hash = hashlib.sha256(f'{snapshot_id}:{snapshot_hash}:{rate}'.encode()).hexdigest()
+        job_id = str(uuid4())
+
+        async def create(session):
+            await self._lock_job_creation(session)
+            existing = await self.jobs.find_one({'idempotency_key': key}, session=session)
+            if existing:
+                if existing['request_hash'] != request_hash:
                     raise Conflict('Idempotency key already used with different parameters')
-                return self.view(row)
+                return existing
+            now = datetime.now(timezone.utc)
+            job = {
+                '_id': job_id, 'idempotency_key': key, 'request_hash': request_hash, 'snapshot_id': snapshot_id,
+                'snapshot_hash': snapshot_hash, 'total': len(records), 'status': 'running' if records else 'completed',
+                'target_rate': rate, 'validation_rejected': manifest['rejected'], 'produced': 0, 'inserted': 0,
+                'duplicates': 0, 'rejected': 0, 'checkpoint': 0, 'next_at': now, 'created_at': now,
+                'updated_at': now, 'error': None,
+            }
+            await self.jobs.insert_one(job, session=session)
+            return await self.jobs.find_one({'_id': job_id}, session=session)
+
+        return self.view(await self._transaction(create))
 
     async def get_job(self, job_id):
-        return self.view(await self.pool.fetchrow('SELECT * FROM replay_jobs WHERE id=$1',UUID(str(job_id))))
+        return self.view(await self.jobs.find_one({'_id': str(UUID(str(job_id)))}))
 
     async def list_jobs(self, page, page_size):
-        rows = await self.pool.fetch('SELECT * FROM replay_jobs ORDER BY created_at DESC,id LIMIT $1 OFFSET $2',page_size,(page-1)*page_size)
-        return {'items': [self.view(row) for row in rows], 'total': await self.pool.fetchval('SELECT count(*) FROM replay_jobs')}
+        rows = await self.jobs.find(sort=[('created_at', DESCENDING), ('_id', ASCENDING)],
+                                    skip=(page - 1) * page_size, limit=page_size).to_list()
+        return {'items': [self.view(row) for row in rows], 'total': await self.jobs.count_documents({})}
 
     async def change_job(self, job_id, action, rate=None):
-        async with self.pool.acquire() as connection:
-            async with connection.transaction():
-                row = await connection.fetchrow('SELECT * FROM replay_jobs WHERE id=$1 FOR UPDATE',UUID(str(job_id)))
-                if not row:
-                    raise LookupError('Job not found')
-                if row['status'] not in ('running','paused'):
-                    raise Conflict('Completed or failed job cannot be changed; start a new replay to retry')
-                if action == 'pause' and row['status'] != 'running' or action == 'resume' and row['status'] != 'paused':
-                    raise Conflict('Invalid state transition')
-                status = row['status'] if action == 'rate' else ('paused' if action == 'pause' else 'running')
-                updated = await connection.fetchrow('UPDATE replay_jobs SET status=$2,target_rate=$3,next_at=now(),updated_at=now() WHERE id=$1 RETURNING *',
-                    row['id'],status,rate if action == 'rate' else row['target_rate'])
-                return self.view(updated)
+        job_id = str(UUID(str(job_id)))
+
+        async def change(session):
+            row = await self.jobs.find_one({'_id': job_id}, session=session)
+            if not row:
+                raise LookupError('Job not found')
+            if row['status'] not in ACTIVE_JOBS:
+                raise Conflict('Completed or failed job cannot be changed; start a new replay to retry')
+            if (action == 'pause' and row['status'] != 'running') or (action == 'resume' and row['status'] != 'paused'):
+                raise Conflict('Invalid state transition')
+            state = row['status'] if action == 'rate' else {'pause': 'paused', 'resume': 'running'}[action]
+            now = datetime.now(timezone.utc)
+            return await self.jobs.find_one_and_update(
+                {'_id': job_id},
+                {'$set': {'status': state, 'target_rate': rate if action == 'rate' else row['target_rate'],
+                          'next_at': now, 'updated_at': now}},
+                return_document=ReturnDocument.AFTER, session=session)
+
+        return self.view(await self._transaction(change))
 
     async def cancel_job(self, job_id):
-        """Stop a job for good: staged but unpublished batches are dropped, published ones still complete."""
-        async with self.pool.acquire() as connection:
-            async with connection.transaction():
-                row = await connection.fetchrow('SELECT * FROM replay_jobs WHERE id=$1 FOR UPDATE',UUID(str(job_id)))
-                if not row:
-                    raise LookupError('Job not found')
-                if row['status'] not in ('running','paused'):
-                    raise Conflict('Only a running or paused job can be cancelled')
-                dropped = await connection.fetch("""UPDATE replay_outbox SET sent=true WHERE NOT sent AND created_at>=$2
-                    AND id IN (SELECT id FROM replay_batches WHERE job_id=$1 AND created_at>=$2 AND status='pending') RETURNING id,created_at""",
-                    row['id'],row['created_at'])
-                await connection.executemany("UPDATE replay_batches SET status='cancelled' WHERE id=$1 AND created_at=$2",
-                    [(batch['id'],batch['created_at']) for batch in dropped])
-                return self.view(await connection.fetchrow("UPDATE replay_jobs SET status='cancelled',updated_at=now() WHERE id=$1 RETURNING *",row['id']))
+        """Cancel items still ready to send while already claimed batches may finish."""
+        job_id = str(UUID(str(job_id)))
+
+        async def cancel(session):
+            row = await self.jobs.find_one({'_id': job_id}, session=session)
+            if not row:
+                raise LookupError('Job not found')
+            if row['status'] not in ACTIVE_JOBS:
+                raise Conflict('Only a running or paused job can be cancelled')
+            updated = await self.jobs.find_one_and_update(
+                {'_id': job_id}, {'$set': {'status': 'cancelled', 'updated_at': datetime.now(timezone.utc)}},
+                return_document=ReturnDocument.AFTER, session=session)
+            await self.batches.update_many(
+                {'job_id': job_id, 'outbox_state': 'ready', 'status': 'pending'},
+                {'$set': {'outbox_state': 'cancelled', 'status': 'cancelled'}, '$unset': {'lease_until': ''}},
+                session=session)
+            return updated
+
+        return self.view(await self._transaction(cancel))
 
     async def purge_jobs(self):
-        """Delete the whole replay history; refused while a job could still produce or publish."""
-        async with self.pool.acquire() as connection:
-            async with connection.transaction():
-                await connection.execute('LOCK TABLE replay_jobs IN ACCESS EXCLUSIVE MODE')
-                active = await connection.fetchval("SELECT count(*) FROM replay_jobs WHERE status IN ('running','paused')")
-                if active:
-                    raise Conflict(f'{active} active job(s): cancel them first')
-                deleted = await connection.fetchval('SELECT count(*) FROM replay_jobs')
-                await connection.execute('TRUNCATE replay_outbox, replay_batches, replay_jobs')
-                return deleted
+        """Delete replay history when no active job can stage a batch."""
+        async def purge(session):
+            await self._lock_job_creation(session)
+            active = await self.jobs.count_documents({'status': {'$in': list(ACTIVE_JOBS)}}, session=session)
+            if active:
+                raise Conflict(f'{active} active job(s): cancel them first')
+            await self.batches.delete_many({}, session=session)
+            return (await self.jobs.delete_many({}, session=session)).deleted_count
 
-    async def ensure_partitions(self, now=None):
-        """Create today's and upcoming partitions (also called on write after a UTC day rollover)."""
-        now = now or datetime.now(timezone.utc)
-        async with self.pool.acquire() as connection:
-            async with connection.transaction():
-                await connection.execute('SELECT pg_advisory_xact_lock($1)', partitioning.MAINTENANCE_LOCK)
-                created = await partitioning.ensure_partitions(connection, now, self.partition_policy.ahead_days)
-        self._ready_days = frozenset(partitioning.days_to_ensure(now, self.partition_policy.ahead_days))
-        return created
-
-    async def maintain_partitions(self, now=None, dry_run=False):
-        """Background cycle: create upcoming partitions and drop expired ones (retention)."""
-        result = await partitioning.maintain(self.pool, self.partition_policy, now=now, dry_run=dry_run)
-        if not dry_run:
-            self._ready_days = frozenset(partitioning.days_to_ensure(datetime.fromisoformat(result['now']),
-                                                                     self.partition_policy.ahead_days))
-        return result
+        return await self._transaction(purge)
 
     async def produce(self):
-        if partitioning.utc_day(datetime.now(timezone.utc)) not in self._ready_days:
-            try:  # rows would still be accepted by the DEFAULT partition, so never block producing
-                await self.ensure_partitions()
-            except Exception:
-                logging.getLogger(__name__).exception('On-write partition creation failed; using DEFAULT partition')
-        async with self.pool.acquire() as connection:
-            async with connection.transaction():
-                job = await connection.fetchrow("""SELECT * FROM replay_jobs WHERE status='running' AND produced<total
-                    AND next_at<=now() AND produced-inserted-duplicates-rejected<$1
-                    ORDER BY next_at LIMIT 1 FOR UPDATE SKIP LOCKED""", self.limits.max_outstanding)
-                if not job:
-                    return False
-                if self._records(job['snapshot_id'], job['snapshot_hash']) is None:
-                    await connection.execute("UPDATE replay_jobs SET status='failed',error='Snapshot changed',updated_at=now() WHERE id=$1",job['id'])
-                    return False
-                start = job['produced']
-                end = min(job['total'], start + self.limits.size_for(job['target_rate']))
-                batch_id = uuid5(job['id'],str(start))
-                # Reference only: the input is immutable, so the dispatcher rebuilds the documents when it publishes.
-                # Full payloads stayed here for the whole retention period (~3 KB per document).
-                reference = {'schema_version': 2, 'batch_id': str(batch_id), 'job_id': str(job['id']),
-                    'prepared_at': job['created_at'].isoformat(), 'snapshot_id': job['snapshot_id'],
-                    'snapshot_hash': job['snapshot_hash'], 'start': start, 'end': end}
-                # Same created_at for batch and outbox row: composite FK, identical day partition.
-                created_at = await connection.fetchval('INSERT INTO replay_batches(id,job_id,start_offset,end_offset) VALUES($1,$2,$3,$4) RETURNING created_at',
-                    batch_id,job['id'],start,end)
-                await connection.execute('INSERT INTO replay_outbox(id,payload,created_at) VALUES($1,$2::jsonb,$3)',batch_id,json.dumps(reference),created_at)
-                await connection.execute('UPDATE replay_jobs SET produced=$2,next_at=$3,updated_at=now() WHERE id=$1',
-                    job['id'],end,next_production(job['next_at'],datetime.now(timezone.utc),end-start,job['target_rate']))
-                logging.getLogger(__name__).debug('Staged job=%s batch=%s end=%s', job['id'], batch_id, end)
-                return True
+        async def stage(session):
+            now = datetime.now(timezone.utc)
+            job = await self.jobs.find_one(
+                {'status': 'running', 'next_at': {'$lte': now},
+                 '$expr': {'$and': [{'$lt': ['$produced', '$total']},
+                                    {'$lt': [{'$subtract': ['$produced', {'$add': ['$inserted', '$duplicates', '$rejected']}]},
+                                             self.limits.max_outstanding]}]}},
+                sort=[('next_at', ASCENDING), ('_id', ASCENDING)], session=session)
+            if job is None:
+                return None
+            job_id = job['_id']
+            if self._records(job['snapshot_id'], job['snapshot_hash']) is None:
+                await self.jobs.update_one({'_id': job_id},
+                                           {'$set': {'status': 'failed', 'error': 'Snapshot changed', 'updated_at': now}},
+                                           session=session)
+                return None
+            start = job['produced']
+            end = min(job['total'], start + self.limits.size_for(job['target_rate']))
+            batch_id = str(uuid5(UUID(job_id), str(start)))
+            # Immutable snapshot references keep the outbox small even when the volume reaches many GB.
+            reference = {
+                'schema_version': 2, 'batch_id': batch_id, 'job_id': job_id, 'prepared_at': job['created_at'].isoformat(),
+                'snapshot_id': job['snapshot_id'], 'snapshot_hash': job['snapshot_hash'], 'start': start, 'end': end,
+            }
+            await self.jobs.update_one(
+                {'_id': job_id}, {'$set': {'produced': end, 'updated_at': now,
+                                          'next_at': next_production(job['next_at'], now, end - start, job['target_rate'])}},
+                session=session)
+            await self.batches.insert_one(
+                {'_id': batch_id, 'job_id': job_id, 'start_offset': start, 'end_offset': end, 'created_at': now,
+                 'status': 'pending', 'outbox_state': 'ready', 'lease_until': now, 'payload': reference},
+                session=session)
+            return job_id, batch_id, end
+
+        staged = await self._transaction(stage)
+        if staged is None:
+            return False
+        log.debug('Staged job=%s batch=%s end=%s', *staged)
+        return True
 
     def _records(self, snapshot_id, snapshot_hash):
         manifest, records = self.catalog.get(snapshot_id, (None, None))
         return records if manifest and manifest['jsonl_sha256'] == snapshot_hash else None
 
     def materialize(self, payload):
-        """Build the Content message from a staged reference (rows staged before references carry documents)."""
+        """Build the Content message from a staged reference or accept a legacy full payload."""
         if 'documents' in payload:
             return payload
         records = self._records(payload['snapshot_id'], payload['snapshot_hash'])
@@ -270,52 +336,99 @@ class PostgresReplayStore:
         return {'schema_version': 1, 'batch_id': payload['batch_id'], 'job_id': payload['job_id'],
                 'checkpoint': payload['end'], 'prepared_at': payload['prepared_at'], 'documents': documents}
 
+    async def _fail_dispatch(self, row, own_claim):
+        async def fail(session):
+            changed = await self.batches.update_one(
+                {**own_claim, 'status': 'pending'},
+                {'$set': {'outbox_state': 'cancelled', 'status': 'failed'}, '$unset': {'lease_token': '', 'lease_until': ''}},
+                session=session)
+            if changed.modified_count:
+                await self.jobs.update_one(
+                    {'_id': row['job_id'], 'status': {'$in': list(ACTIVE_JOBS)}},
+                    {'$set': {'status': 'failed', 'error': 'Snapshot changed', 'updated_at': datetime.now(timezone.utc)}},
+                    session=session)
+
+        await self._transaction(fail)
+
     async def dispatch(self, publish, limit=20):
-        """Publish staged batches; a row is marked sent only after the broker confirmed it."""
-        async with self.pool.acquire() as connection:
-            async with connection.transaction():
-                rows = await connection.fetch('SELECT id,created_at,payload FROM replay_outbox WHERE NOT sent ORDER BY created_at LIMIT $1 FOR UPDATE SKIP LOCKED', limit)
-                for row in rows:
-                    payload = json.loads(row['payload'])
-                    try:
-                        message = self.materialize(payload)
-                    except SnapshotChanged:
-                        # Never publishable again: fail the job visibly instead of retrying this row forever.
-                        job_id = UUID(payload['job_id'])
-                        await connection.execute("UPDATE replay_jobs SET status='failed',error='Snapshot changed',updated_at=now() WHERE id=$1 AND status IN ('running','paused')",job_id)
-                        await connection.execute("UPDATE replay_batches SET status='failed' WHERE id=$1 AND created_at=$2",row['id'],row['created_at'])
-                    else:
-                        await publish('corpus.store', message)
-                    # (id, created_at) is the partitioned primary key: the update touches one partition.
-                    await connection.execute('UPDATE replay_outbox SET sent=true WHERE id=$1 AND created_at=$2',row['id'],row['created_at'])
-                return len(rows)
+        """Claim durably before publishing, then mark confirmed delivery; crash recovery may redeliver."""
+        processed = 0
+        for _ in range(limit):
+            now = datetime.now(timezone.utc)
+            token = uuid4().hex
+            row = await self.batches.find_one_and_update(
+                {**CLAIMABLE_OUTBOX, 'lease_until': {'$lte': now}},
+                {'$set': {'outbox_state': 'claimed', 'lease_token': token, 'lease_until': now + CLAIM_DURATION}},
+                sort=OUTBOX_ORDER, return_document=ReturnDocument.AFTER)
+            if row is None:
+                break
+            own_claim = {'_id': row['_id'], 'outbox_state': 'claimed', 'lease_token': token}
+            try:
+                message = self.materialize(row['payload'])
+            except SnapshotChanged:
+                await self._fail_dispatch(row, own_claim)
+            else:
+                try:
+                    await publish('corpus.store', message)
+                except Exception:
+                    # It is unknown whether the broker accepted the message, so cancellation still cannot drop it.
+                    await self.batches.update_one(own_claim, {'$set': {'lease_until': datetime.now(timezone.utc)}})
+                    raise
+                await self.batches.update_one(
+                    own_claim, {'$set': {'outbox_state': 'published'}, '$unset': {'lease_token': '', 'lease_until': ''}})
+            processed += 1
+        return processed
 
     async def complete(self, result):
-        async with self.pool.acquire() as connection:
-            async with connection.transaction():
-                job_id, batch_id = UUID(result['job_id']), UUID(result['batch_id'])
-                job = await connection.fetchrow('SELECT * FROM replay_jobs WHERE id=$1 FOR UPDATE',job_id)
-                if not job:
-                    raise ValueError('Unknown completion batch')
-                # A batch is never older than its job: created_at >= job.created_at prunes older partitions.
-                batch = await connection.fetchrow('SELECT * FROM replay_batches WHERE id=$1 AND job_id=$2 AND created_at>=$3 FOR UPDATE',
-                    batch_id,job_id,job['created_at'])
-                if not batch:
-                    raise ValueError('Unknown completion batch')
-                if batch['status'] != 'pending':
-                    return
-                if result.get('error'):
-                    await connection.execute("UPDATE replay_batches SET status='failed' WHERE id=$1 AND created_at=$2",batch_id,batch['created_at'])
-                    await connection.execute("UPDATE replay_jobs SET status='failed',error=$2,updated_at=now() WHERE id=$1",job_id,result['error'][:1000])
-                    return
-                counts = [result[k] for k in ('inserted','duplicates','rejected')]
-                if any(not isinstance(v,int) or v<0 for v in counts) or sum(counts)!=batch['end_offset']-batch['start_offset'] or result['checkpoint']!=batch['end_offset']:
-                    raise ValueError('Invalid completion counts')
-                await connection.execute("UPDATE replay_batches SET status='completed' WHERE id=$1 AND created_at=$2",batch_id,batch['created_at'])
-                checkpoint = await connection.fetchval("SELECT min(start_offset) FROM replay_batches WHERE job_id=$1 AND created_at>=$2 AND status!='completed'",
-                    job_id,job['created_at'])
-                checkpoint = job['produced'] if checkpoint is None else checkpoint
-                status = 'completed' if checkpoint==job['total'] else job['status']
-                await connection.execute('UPDATE replay_jobs SET inserted=inserted+$2,duplicates=duplicates+$3,rejected=rejected+$4,checkpoint=$5,status=$6,updated_at=now() WHERE id=$1',
-                    job_id,*counts,checkpoint,status)
-                logging.getLogger(__name__).info('Completed batch=%s job=%s checkpoint=%s status=%s', batch_id, job_id, checkpoint, status)
+        job_id, batch_id = str(UUID(result['job_id'])), str(UUID(result['batch_id']))
+
+        async def complete_batch(session):
+            job = await self.jobs.find_one({'_id': job_id}, session=session)
+            batch = await self.batches.find_one({'_id': batch_id, 'job_id': job_id}, session=session)
+            if job is None or batch is None:
+                raise ValueError('Unknown completion batch')
+            if batch['status'] != 'pending':
+                return None
+
+            now = datetime.now(timezone.utc)
+            # Completion itself proves broker delivery, even if the dispatcher crashed before recording its confirm.
+            sent_update = {'outbox_state': 'published'}
+            clear_lease = {'$unset': {'lease_token': '', 'lease_until': ''}}
+            if result.get('error'):
+                await self.batches.update_one({'_id': batch_id},
+                                              {'$set': {**sent_update, 'status': 'failed'}, **clear_lease}, session=session)
+                if job['status'] in ACTIVE_JOBS:
+                    await self.jobs.update_one(
+                        {'_id': job_id}, {'$set': {'status': 'failed', 'error': result['error'][:1000], 'updated_at': now}},
+                        session=session)
+                return None
+
+            counts = {key: result[key] for key in ('inserted', 'duplicates', 'rejected')}
+            if (any(type(value) is not int or value < 0 for value in counts.values())
+                    or sum(counts.values()) != batch['end_offset'] - batch['start_offset']
+                    or result['checkpoint'] != batch['end_offset']):
+                raise ValueError('Invalid completion counts')
+            await self.batches.update_one(
+                {'_id': batch_id}, {'$set': {**sent_update, 'status': 'completed',
+                                            'expires_at': now + timedelta(days=self.limits.retention_days)}, **clear_lease},
+                session=session)
+            outstanding = await self.batches.find_one(
+                {'job_id': job_id, **INCOMPLETE_BATCHES}, projection={'start_offset': 1},
+                sort=[('start_offset', ASCENDING)], session=session)
+            checkpoint = job['produced'] if outstanding is None else outstanding['start_offset']
+            status = 'completed' if checkpoint == job['total'] and job['status'] in ACTIVE_JOBS else job['status']
+            await self.jobs.update_one(
+                {'_id': job_id}, {'$inc': counts, '$set': {'checkpoint': checkpoint, 'status': status, 'updated_at': now}},
+                session=session)
+            return checkpoint, status
+
+        try:
+            state = await self._transaction(complete_batch)
+        except TimeoutError as exc:
+            raise ReplayStoreUnavailable(f'No replay commit within {COMMIT_TIMEOUT_SECONDS} s') from exc
+        except PyMongoError as exc:
+            if mongo_temporarily_unavailable(exc):
+                raise ReplayStoreUnavailable(f'{type(exc).__name__}: {str(exc)[:200]}') from exc
+            raise
+        if state is not None:
+            log.info('Completed batch=%s job=%s checkpoint=%s status=%s', batch_id, job_id, *state)

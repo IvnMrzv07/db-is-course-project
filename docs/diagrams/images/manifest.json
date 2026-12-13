@@ -1,12 +1,12 @@
 [
   {
     "name": "analytics-classes",
-    "width": 5794,
-    "height": 1536
+    "width": 5394,
+    "height": 1812
   },
   {
     "name": "competition-classes",
-    "width": 3582,
+    "width": 3584,
     "height": 3564
   },
   {
@@ -16,23 +16,23 @@
   },
   {
     "name": "document-flow",
-    "width": 4064,
-    "height": 1846
+    "width": 6378,
+    "height": 3574
   },
   {
     "name": "identity-classes",
-    "width": 4398,
+    "width": 4382,
     "height": 2536
   },
   {
     "name": "ingestion-classes",
-    "width": 6530,
+    "width": 6522,
     "height": 2596
   },
   {
     "name": "modules",
-    "width": 1844,
-    "height": 2348
+    "width": 3018,
+    "height": 2854
   },
   {
     "name": "search-classes",
@@ -41,17 +41,17 @@
   },
   {
     "name": "stage5-class-architecture",
-    "width": 1736,
-    "height": 1490
+    "width": 4478,
+    "height": 2228
   },
   {
     "name": "stage5-system-dataflow",
-    "width": 1844,
-    "height": 2348
+    "width": 3018,
+    "height": 2854
   },
   {
     "name": "target-modules",
-    "width": 5388,
-    "height": 2312
+    "width": 6378,
+    "height": 2318
   }
 ]

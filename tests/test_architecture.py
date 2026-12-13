@@ -114,9 +114,9 @@ class ArchitectureTests(unittest.TestCase):
 
     def test_structural_adapters_match_port_signatures(self):
         pairs = [
-            ('analytics', 'statistics_reader', 'StatisticsReader', 'database', 'PostgresStatisticsReader'),
+            ('analytics', 'statistics_reader', 'StatisticsReader', 'database', 'StatisticsReaderAdapter'),
             ('analytics', 'comparison_cache', 'ComparisonCache', 'cache', 'RedisComparisonCache'),
-            ('analytics', 'relationship_reader', 'RelationshipReader', 'database', 'PostgresRelationshipReader'),
+            ('analytics', 'relationship_reader', 'RelationshipReader', 'database', 'RelationshipReaderAdapter'),
             ('search', 'search_reader', 'SearchReader', 'search', 'ElasticsearchReader'),
             ('search', 'search_cache', 'SearchCache', 'cache', 'RedisSearchCache'),
             ('search', 'search_history', 'SearchHistory', 'search', 'ElasticsearchHistory'),
@@ -137,8 +137,8 @@ class ArchitectureTests(unittest.TestCase):
 
 class StubBehaviorTests(unittest.IsolatedAsyncioTestCase):
     async def test_unimplemented_repository_does_not_report_success(self):
-        from competition_service.infrastructure.database.repositories.postgres_player_repository import PostgresPlayerRepository
-        repository = PostgresPlayerRepository(connection_url='unused')
+        from competition_service.infrastructure.database.repositories.player_repository_adapter import PlayerRepositoryAdapter
+        repository = PlayerRepositoryAdapter(connection_url='unused')
         with self.assertRaises(NotImplementedError):
             await repository.get(uuid4())
 

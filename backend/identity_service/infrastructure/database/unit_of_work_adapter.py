@@ -9,7 +9,7 @@ from identity_service.application.ports.unit_of_work import UnitOfWork
 
 
 @dataclass(kw_only=True)
-class PostgresUnitOfWork(UnitOfWork):
+class DatabaseUnitOfWork(UnitOfWork):
     """Transaction adapter stub. Bootstrap opens no connections.
 
     Runtime implementation must bind injected repositories to a request/job-scoped

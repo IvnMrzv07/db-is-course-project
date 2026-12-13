@@ -1,0 +1,29 @@
+{
+  "restored": {
+    "content": {
+      "outbox": 3194,
+      "corpus_counters": 195,
+      "committed_batches": 3194,
+      "source_documents": 100000
+    },
+    "ingestion": {
+      "replay_batches": 3194,
+      "replay_jobs": 4,
+      "replay_control": 1
+    }
+  },
+  "archive_inventory": {
+    "content": {
+      "source_documents": 100000,
+      "outbox": 3194,
+      "committed_batches": 3194,
+      "corpus_counters": 195
+    },
+    "ingestion": {
+      "replay_control": 1,
+      "replay_jobs": 4,
+      "replay_batches": 3194
+    }
+  },
+  "verified": true
+}

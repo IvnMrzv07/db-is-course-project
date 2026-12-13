@@ -2,10 +2,15 @@ import asyncio
 import logging
 from ingestion_service.runtime import build_runtime
 from ingestion_service.infrastructure.messaging.runtime_broker import Broker
+from contracts.live_logs import capture_live_logs
 
 async def run():
-    pool, store, controller = await build_runtime()
-    broker = await Broker().connect()
+    client, store, _ = await build_runtime()
+    try:
+        broker = await Broker().connect()
+    except BaseException:
+        await client.close()
+        raise
     async def produce():
         while True:
             produced = False
@@ -22,15 +27,7 @@ async def run():
             except Exception:
                 logging.exception('Ingestion outbox dispatch failed; retained for retry')
             await asyncio.sleep(0 if published else .05)
-    async def maintain_partitions():
-        # Creates upcoming day partitions and drops expired ones (retention); see partitioning.py.
-        while True:
-            try:
-                await store.maintain_partitions()
-            except Exception:
-                logging.exception('Partition maintenance failed; retried next cycle')
-            await asyncio.sleep(store.partition_policy.interval_seconds)
-    tasks = [asyncio.create_task(produce()),asyncio.create_task(dispatch()),asyncio.create_task(maintain_partitions()),
+    tasks = [asyncio.create_task(produce()),asyncio.create_task(dispatch()),
              asyncio.create_task(broker.consume('corpus.completed',store.complete))]
     try:
         await asyncio.gather(*tasks)
@@ -38,11 +35,14 @@ async def run():
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks,return_exceptions=True)
-        await broker.close()
-        await pool.close()
+        try:
+            await broker.close()
+        finally:
+            await client.close()
 
 if __name__ == '__main__':
     import logging.config, yaml
     with open('deploy/config/runtime-logging.yaml') as source:
         logging.config.dictConfig(yaml.safe_load(source))
-    asyncio.run(run())
+    with capture_live_logs():
+        asyncio.run(run())

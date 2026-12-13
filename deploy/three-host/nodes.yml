@@ -1,0 +1,46 @@
+name: cs-three-host
+
+x-mongo: &mongo
+  image: mongo:7.0
+  restart: unless-stopped
+
+services:
+  replica:
+    <<: *mongo
+    profiles: [replica]
+    command: [mongod, --replSet, demoRS, --bind_ip_all, --wiredTigerCacheSizeGB, '${NODE_CACHE_GB:-0.5}']
+    ports: ['${PRIVATE_IP:?Set the private bind address}:27017:27017']
+    volumes: [replica_data:/data/db]
+  shard:
+    <<: *mongo
+    profiles: [shard]
+    command: [mongod, --shardsvr, --replSet, 'shard${NODE_NUMBER:?Set the node number}RS', --port, '27018', --bind_ip_all, --wiredTigerCacheSizeGB, '${NODE_CACHE_GB:-0.5}']
+    ports: ['${PRIVATE_IP:?Set the private bind address}:27018:27018']
+    volumes: [shard_data:/data/db]
+  config:
+    <<: *mongo
+    profiles: [router]
+    command: [mongod, --configsvr, --replSet, cfgRS, --port, '27019', --bind_ip_all, --wiredTigerCacheSizeGB, '0.25']
+    ports: ['${PRIVATE_IP:?Set the private bind address}:27019:27019']
+    volumes: [config_data:/data/configdb]
+  router:
+    <<: *mongo
+    profiles: [router]
+    command: [mongos, --configdb, 'cfgRS/${MONGO_HOST_1:?Set the private DNS name}:27019', --bind_ip_all]
+    ports: ['${PRIVATE_IP:?Set the private bind address}:27017:27017']
+    depends_on: [config]
+  init:
+    image: mongo:7.0
+    profiles: [bootstrap]
+    environment:
+      DEMO_MODE: ${DEMO_MODE:-replica}
+      MONGO_HOST_1: ${MONGO_HOST_1:?Set the first private DNS name}
+      MONGO_HOST_2: ${MONGO_HOST_2:?Set the second private DNS name}
+      MONGO_HOST_3: ${MONGO_HOST_3:?Set the third private DNS name}
+    volumes: ['./init.js:/init.js:ro']
+    entrypoint: [mongosh, --nodb, --quiet, --file, /init.js]
+
+volumes:
+  replica_data:
+  shard_data:
+  config_data:

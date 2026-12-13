@@ -1,0 +1,6 @@
+# Match the initial phase of E2-local-pause for a short one-shard comparison.
+name: E3-local-single
+snapshot: load-cs
+rate: 0
+steps:
+  - run: 75

@@ -11,8 +11,17 @@ class StoreUnavailable(Exception):
     """
 
 
+class EditConflict(Exception):
+    """The document has changed since the operator loaded it."""
+
+
+class DocumentNotEditable(Exception):
+    """Only published documents in the prepared synthetic corpus are editable."""
+
+
 class CorpusStore(Protocol):
     async def browse(self, query: DocumentQuery) -> dict: ...
     async def read(self, document_id: UUID) -> dict | None: ...
     async def statistics(self) -> dict: ...
     async def persist_batch(self, batch: dict) -> dict: ...
+    async def edit(self, document_id: UUID, version: int, title: str, text: str) -> dict: ...

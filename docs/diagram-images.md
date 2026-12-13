@@ -1,12 +1,18 @@
 # Diagram Images
 
-All eight docs/diagrams are available as high-resolution PNGs. These exports were rendered from the Mermaid sources and visually inspected.
+The diagrams are available as high-resolution PNGs rendered from the Mermaid sources. [Diagram scope and editable sources](diagrams.md)
 
-## Modules
+## Running Modules
 
 [PNG](diagrams/images/modules.png)
 
 ![Modules](diagrams/images/modules.png)
+
+## Runtime Classes
+
+[PNG](diagrams/images/stage5-class-architecture.png)
+
+![Runtime classes for Content, Ingestion and Search](diagrams/images/stage5-class-architecture.png)
 
 ## Competition Classes
 

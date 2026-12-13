@@ -1,24 +1,51 @@
 sequenceDiagram
     actor Operator
-    participant UI as React UI
-    participant I as Ingestion API / worker
-    participant P as PostgreSQL
+    participant UI as React UI / Nginx
+    participant IA as Ingestion API
+    participant IW as Ingestion worker
+    participant J as MongoDB ingestion
     participant Q as RabbitMQ
-    participant C as Content worker / API
-    participant M as MongoDB
+    participant CW as Content worker
+    participant D as Content dispatcher
+    participant M as MongoDB content
+    participant CA as Content API
+    participant S as Search API / worker
+    participant ES as Elasticsearch
+
     Operator->>UI: Start replay
-    UI->>I: POST /api/v1/replays
-    I->>P: Persist job
-    I-->>UI: 202 job ID
-    I->>P: Persist batch + outbox + produced offset
-    P-->>Q: Outbox publish with confirmation
-    Q->>C: Corpus batch
-    C->>M: Transaction: documents + receipt + outbox + counter
-    C-->>Q: ACK after commit
-    M-->>Q: Completion outbox publish
-    Q->>I: Completion
-    I->>P: Idempotent progress update
-    UI->>C: GET /api/v1/documents
-    C->>M: Repository query
-    M-->>C: Documents
-    C-->>UI: Page of documents
+    UI->>IA: POST /api/v1/replays
+    IA->>J: Persist job with idempotency key
+    IA-->>UI: 202 with job ID
+    IW->>J: Commit batch, outbox reference and produced offset
+    IW->>Q: Publish corpus.store and await confirm
+    IW->>J: Mark outbox row sent
+    Q->>CW: Deliver corpus.store
+    CW->>M: Transaction: documents, receipt, counter and outbox
+    CW-->>Q: ACK after commit
+    D->>M: Read unsent outbox rows
+    par Import progress
+        D->>Q: Publish corpus.completed and await confirm
+        Q->>IW: Deliver corpus.completed
+        IW->>J: Count completion once and advance checkpoint
+    and Search indexing
+        opt Indexable batch on cs-sharded
+            D->>Q: Publish search.index and await confirm
+            Q->>S: Deliver search.index
+            S->>ES: Bulk upsert by document ID and version
+            S-->>Q: ACK successful indexing
+        end
+    end
+    Note over D,M: Mark sent after confirm
+
+    UI->>CA: GET /api/v1/documents
+    CA->>M: Browse corpus
+    M-->>CA: Matching page
+    CA-->>UI: Corpus documents
+    UI->>CA: GET /api/v1/distributed/map-reduce
+    CA->>M: Aggregate documents by player, team or map
+    M-->>CA: Merge shard results
+    CA-->>UI: Statistics and distributed query results
+    UI->>S: GET /api/v1/search
+    S->>ES: Full-text query
+    ES-->>S: Ranked hits and highlights
+    S-->>UI: Matching documents

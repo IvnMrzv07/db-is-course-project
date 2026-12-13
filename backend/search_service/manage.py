@@ -1,6 +1,7 @@
 """Index maintenance: `python -m search_service.manage ensure|recreate|status [--wait-count N --timeout S]`.
 
-`recreate` drops and recreates the versioned index (empty); refill it with `python -m content_service.reindex`.
+`recreate` starts an empty index, invalidates cached results, and clears recent queries.
+Refill the index with `python -m content_service.reindex`.
 `status --wait-count N` polls until the index holds N documents (used to time the backfill).
 """
 import argparse
@@ -9,7 +10,7 @@ import json
 import time
 
 from search_service.application.ports.document_index import SearchBackendUnavailable
-from search_service.runtime import build_index
+from search_service.runtime import build_index, build_state
 
 
 async def main(arguments=None):
@@ -19,11 +20,14 @@ async def main(arguments=None):
     parser.add_argument('--timeout', type=float, default=900)
     options = parser.parse_args(arguments)
     index = build_index()
+    state = build_state() if options.command == 'recreate' else None
     try:
         if options.command == 'ensure':
             result = await index.ensure_index()
         elif options.command == 'recreate':
             result = await index.recreate_index()
+            if state:
+                await state.clear()
         else:
             started = time.perf_counter()
             while True:
@@ -39,6 +43,8 @@ async def main(arguments=None):
             result['waited_seconds'] = round(time.perf_counter() - started, 1)
     finally:
         await index.close()
+        if state:
+            await state.close()
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return result
 

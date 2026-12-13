@@ -157,7 +157,7 @@ class IndexSourceDocuments:
     """`search.index` event (JSON on the wire): Content -> Search, after the owning transaction commits.
 
     Wire form: {event_id, event_type, schema_version, producer, occurred_at, origin, batch_id, documents[]},
-    where origin is "store" (transactional outbox) or "backfill" (full reindex). event_id is
+    where origin is "store", "edit" or "backfill" (full reindex). event_id is
     deterministic for outbox events (`index:<batch_id>`), so a replayed publish is the same event.
     """
 
@@ -166,7 +166,7 @@ class IndexSourceDocuments:
     schema_version: int
     producer: str
     occurred_at: datetime
-    origin: Literal["store", "backfill"]
+    origin: Literal["store", "backfill", "edit"]
     batch_id: str
     documents: tuple[IndexableSourceDocument, ...]
 

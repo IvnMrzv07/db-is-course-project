@@ -1,0 +1,16 @@
+{
+  "documents": 100000,
+  "edit_id": "00002129-2029-57d8-aee5-e404c812012c",
+  "old_version": 1,
+  "new_version": 2,
+  "new_query": "defence7519354e6dc049c6",
+  "observed_index_update_seconds": 2.13,
+  "cache_equivalent_queries": true,
+  "cached_empty_invalidated": true,
+  "stale_edit_status": 409,
+  "factual_edit_status": 403,
+  "missing_token_status": 401,
+  "recent_history": true,
+  "live_log_level_change": true,
+  "live_log_search": true
+}

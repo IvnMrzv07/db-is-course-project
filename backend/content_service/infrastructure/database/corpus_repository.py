@@ -3,11 +3,14 @@ import asyncio
 import re
 from datetime import datetime, timezone, timedelta
 from uuid import UUID
+from beanie import init_beanie
+from pymongo import ReturnDocument
 from pymongo.errors import PyMongoError
 from content_service.application.dtos.document_query import DocumentQuery
-from content_service.application.ports.corpus_store import StoreUnavailable
-from content_service.application.services.commands.search_index_events import index_event
+from content_service.application.ports.corpus_store import DocumentNotEditable, EditConflict, StoreUnavailable
+from content_service.application.services.commands.search_index_events import DOCUMENT_FIELDS, index_event
 from content_service.infrastructure.database.availability import is_unavailable
+from content_service.infrastructure.database.models.corpus_document import CorpusDocument
 from contracts.load_ids import LOAD_SCOPE
 from contracts.messages import SEARCH_INDEX_QUEUE
 
@@ -86,6 +89,11 @@ class MongoCorpusRepository:
                  commit_timeout: float = COMMIT_TIMEOUT_SECONDS):
         self.db = database
         self.documents = database.source_documents
+        # Beanie binds database settings to the class. Give each repository its own binding.
+        class BoundCorpusDocument(CorpusDocument):
+            pass
+
+        self.document_model = BoundCorpusDocument
         # When enabled (cs-sharded stand), every committed batch also stages a `search.index` event
         # in the same transaction, so the search index can never miss a committed document.
         self.index_events = index_events
@@ -117,6 +125,7 @@ class MongoCorpusRepository:
                         raise
         for scope in CORPUS_SCOPES:
             await self.db.corpus_counters.update_one({'_id':scope}, {'$setOnInsert':{'stored_documents':0}}, upsert=True)
+        await init_beanie(database=self.db, document_models=[self.document_model], skip_indexes=True)
 
     async def browse(self, query):
         where = mongo_filter(query)
@@ -151,7 +160,10 @@ class MongoCorpusRepository:
             return seen
 
     async def read(self, document_id: UUID):
-        return public(await self.documents.find_one({'_id': str(document_id), 'publication_status': 'published'}, max_time_ms=2000))
+        document = await self.document_model.find_one(
+            {'_id': str(document_id), 'publication_status': 'published'}, max_time_ms=2000,
+        )
+        return document.model_dump(exclude_unset=True, by_alias=False) if document is not None else None
 
     async def statistics(self):
         now = datetime.now(timezone.utc)
@@ -181,11 +193,15 @@ class MongoCorpusRepository:
                 require_same_snapshot(unique.setdefault(document['_id'], document), document)
             # One read and one bulk insert per batch. Two statements per document cost ~200 round trips through
             # mongos per 100 documents and limited a writer to ~1,000 documents/s.
-            stored = set()
-            async for existing in self.documents.find({'_id': {'$in': list(unique)}},
-                                                      {f'metadata.{field}': 1 for field in SNAPSHOT_FIELDS}, session=session):
+            index_ids = {key for key, doc in unique.items() if doc['corpus_scope'] in self.index_scopes} if self.index_events else set()
+            projection = {f'metadata.{field}': 1 for field in SNAPSHOT_FIELDS}
+            if index_ids:
+                # Replays must publish the latest persisted revision, including edits.
+                projection = dict.fromkeys((*DOCUMENT_FIELDS, 'version', 'publication_status'), 1)
+            stored = {}
+            async for existing in self.documents.find({'_id': {'$in': list(unique)}}, projection, session=session):
                 require_same_snapshot(existing, unique[existing['_id']])
-                stored.add(existing['_id'])
+                stored[existing['_id']] = existing
             new = [document for key, document in unique.items() if key not in stored]
             if new:
                 await self.documents.insert_many(new, ordered=False, session=session)
@@ -201,7 +217,7 @@ class MongoCorpusRepository:
             await self.db.committed_batches.insert_one({'_id': batch['batch_id'], 'committed_at': now,
                 'inserted': inserted, 'result': result}, session=session)
             await self.db.outbox.insert_one({'_id': batch['batch_id'], 'payload': result, 'sent': False}, session=session)
-            indexable = [d for d in batch['documents'] if d['corpus_scope'] in self.index_scopes] if self.index_events else []
+            indexable = [stored.get(key, doc) for key, doc in unique.items() if key in index_ids]
             if indexable:
                 # All batch documents (new and duplicate): indexing is idempotent by id + external version,
                 # so a replay of an already stored snapshot also repairs a lagging or rebuilt index.
@@ -209,6 +225,37 @@ class MongoCorpusRepository:
                                                  'payload': index_event(batch['batch_id'], indexable, now=now),
                                                  'sent': False}, session=session)
             return result
+        return await self._write_transaction(transaction)
+
+    async def edit(self, document_id: UUID, version: int, title: str, text: str) -> dict:
+        key = str(document_id)
+
+        async def transaction(session):
+            now = datetime.now(timezone.utc)
+            updated = await self.documents.find_one_and_update({
+                '_id': key, 'version': version, 'corpus_scope': 'synthetic-cs',
+                'is_synthetic': True, 'publication_status': 'published',
+            }, {'$set': {'title': title, 'text': text, 'edited_at': now}, '$inc': {'version': 1}},
+                session=session, return_document=ReturnDocument.AFTER)
+            if updated is None:
+                current = await self.documents.find_one({'_id': key, 'publication_status': 'published'}, session=session)
+                if current is None:
+                    raise LookupError('Document not found')
+                if current.get('corpus_scope') != 'synthetic-cs' or current.get('is_synthetic') is not True:
+                    raise DocumentNotEditable('Only published synthetic-cs documents can be edited')
+                raise EditConflict('Document version changed. Reopen the document before saving.')
+
+            index_queued = self.index_events and updated['corpus_scope'] in self.index_scopes
+            if index_queued:
+                event_id = f"index:edit:{key}:{updated['version']}"
+                payload = index_event(key, [updated], origin='edit', event_id=event_id, now=now)
+                await self.db.outbox.insert_one({'_id': event_id, 'queue': SEARCH_INDEX_QUEUE,
+                                                 'payload': payload, 'sent': False}, session=session)
+            return {'document': public(updated), 'index_queued': index_queued}
+
+        return await self._write_transaction(transaction)
+
+    async def _write_transaction(self, transaction):
         from pymongo.write_concern import WriteConcern
         from pymongo.read_concern import ReadConcern
         try:

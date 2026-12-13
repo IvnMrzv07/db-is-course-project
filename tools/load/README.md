@@ -7,6 +7,8 @@ Questions answered by the scenarios in `scenarios/`:
 | `E1-ordered`, `E1-random` | Does the write speed fall with time, when, and how do ordered IDs, indexes (`reset --lean-indexes`) and cache size change it? |
 | `E2-pause`, `E2-restart`, `E2-purge` | After a slowdown: does a pause, a cold restart or deleting half of the data bring the speed back? |
 | `E3-nodes` | One node against three (`--shards 1` with `WT_CACHE_GB=3` and `1`, `--shards 3` with `WT_CACHE_GB=1`) |
+| `E2-30min-pause` | One continuous 30-minute MAX phase, then a drained pause and a 75-second restart on the same data. |
+| `E2-local-pause`, `E3-local-single` | Short checks with matching 75-second first phases for the three- and one-shard stands. |
 
 ```sh
 python tools/ops/cs_ops.py up
@@ -22,7 +24,31 @@ For the one-shard stand use `python tools/ops/cs_ops.py --shards 1 up` and run t
 `SHARDS=shard1 docker compose -p cs-single -f deploy/docker-compose.sharded.yml --env-file .env run --rm loadtest ...`.
 
 - The speed is the change of the committed counters in MongoDB per second, not the broker rate.
+- The runner waits for Ingestion health before starting the replay, so application startup time stays outside the write phase.
+- A missing counter sample is marked with `counter_error`. The next available sample measures the average change across the gap.
+- `progress.jsonl` preserves samples during the run. Use the Compose mount at `/out` to keep it on the host even if the Docker session ends before `summary.json` is written.
 - A slowdown means: the 60-second median stays below 80 % of the median of minutes 2–5 for at least two minutes.
 - The job is cancelled at the end; runs without deletion finish with `verify` (exit code 1 on any loss).
+- A temporary connection failure while polling job state is recorded as `status_retry`. Persistent failures and failed verification remain visible in `summary.json`.
 - `restart_shards` uses the `shutdown` command and relies on `restart: unless-stopped`.
 - One laptop shares its disk and CPU between all shards, and a fanless one throttles: read the results together with the host probe.
+
+## Full-text search and concurrent edits
+
+Load the factual and prepared synthetic corpora on the isolated sharded stand. Measure the same query mix through the web port with warm Redis and with the cache bypassed. Run the same commands while `load-cs` is writing in MAX for the under-load comparison.
+
+```sh
+python tools/load/search_latency.py --rps 12 --seconds 45 --out artifacts/load/search-cache.json
+python tools/load/search_latency.py --rps 12 --seconds 45 --engine-only --out artifacts/load/search-engine.json
+```
+
+For the modification comparison start with an empty `load-cs` corpus on the test stand. Both runs use the regular import path. The edit run calls the same versioned document endpoint as the UI, using prepared synthetic documents.
+
+```sh
+python tools/load/edit_workload.py --seconds 75 --out artifacts/load/edits-baseline.json
+python tools/ops/cs_ops.py purge --dry-run
+python tools/ops/cs_ops.py purge --percent 100 --yes
+python tools/load/edit_workload.py --seconds 75 --edits-rps 12 --out artifacts/load/edits-concurrent.json
+```
+
+On the sharded stand, `reset` recreates the Elasticsearch index, invalidates stored search responses, and clears recent queries in Redis. `purge` acts on generated load documents.

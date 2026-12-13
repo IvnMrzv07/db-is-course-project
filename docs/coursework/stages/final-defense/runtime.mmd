@@ -1,0 +1,22 @@
+flowchart TB
+    SRC[Підготовлений корпус] --> ING[Ingestion]
+    UI[React Web] -->|імпорт| ING
+    UI -->|картки, правки й журнал| CONTENT[Content API і воркер]
+    UI -->|пошук та історія| SEARCH[Search API]
+    ING <-->|батчі та підтвердження| MQ[RabbitMQ]
+    CONTENT <-->|батчі та події| MQ
+    ING <--> DATA[(MongoDB)]
+    CONTENT <--> DATA
+    CONTENT <-->|записи й рівні| LOGS[(Том логів)]
+    MQ -->|search.index| WORKER[Індексатор]
+    SEARCH <--> ES[(Elasticsearch)]
+    SEARCH <-->|кеш та історія| REDIS[(Redis)]
+    WORKER --> ES
+    WORKER -.-> REDIS
+
+    classDef storage fill:#e6f1ed,stroke:#32765e,color:#173e31,stroke-width:1.3px
+    classDef service fill:#eff4f9,stroke:#537796,color:#1d384e,stroke-width:1.3px
+    classDef surface fill:#f7ede1,stroke:#9e6e43,color:#5f3f24,stroke-width:1.3px
+    class DATA,ES,REDIS,LOGS storage
+    class ING,CONTENT,SEARCH,WORKER,MQ service
+    class SRC,UI surface

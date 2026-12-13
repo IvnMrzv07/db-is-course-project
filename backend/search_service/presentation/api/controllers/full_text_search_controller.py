@@ -12,8 +12,8 @@ class FullTextSearchController:
 
     service: FullTextSearchService
 
-    async def search(self, query: FullTextQuery) -> dict:
-        return await self.service.search(query)
+    async def search(self, query: FullTextQuery, *, cache: bool = True) -> dict:
+        return await self.service.search(query, cache=cache)
 
     async def status(self) -> dict:
         return await self.service.status()

@@ -1,0 +1,25 @@
+{
+  "collections": {
+    "content": {
+      "source_documents": 100000,
+      "outbox": 3194,
+      "committed_batches": 3194,
+      "corpus_counters": 195
+    },
+    "ingestion": {
+      "replay_control": 1,
+      "replay_jobs": 4,
+      "replay_batches": 3194
+    }
+  },
+  "archives": {
+    "content.archive.gz": {
+      "bytes": 37176940,
+      "sha256": "87d2c6bc8244c29a76ee6c6727214ee824e19dbe40195cdcb7317c65409e7e50"
+    },
+    "ingestion.archive.gz": {
+      "bytes": 164782,
+      "sha256": "f00fd11a8ff0cef762d07fb7fcec655246faa9fd6cea5011948277b8d3531b2a"
+    }
+  }
+}

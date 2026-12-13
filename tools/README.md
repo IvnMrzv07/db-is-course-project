@@ -53,7 +53,7 @@ The current frontend screenshots under `docs/coursework/stages/stage12-summary/`
 - `verify_polished_ui.cjs`: live Chrome and Edge, keyboard focus, mobile dialog, translated errors, integer rate controls and axe-core checks. Install `axe-core` in `.diagram-renderer`; requires `OPERATOR_TOKEN` and Playwright environment as above.
 - `verify_document_text.cjs`: confirms presentation preserves all prepared document text, ignoring whitespace between paragraphs. Uses the frontend TypeScript dependency.
 - `verify_stack_resilience.py`: isolated `cs-acceptance` faults, concurrent imports, poison messages and real completion redrive. See the root README for its 1,000-document fixture and clean-volume prerequisite.
-- `verify_ui_outages.cjs`: real MongoDB/PostgreSQL outages and import history pagination on port 8081. Never targets the main demo.
+- `verify_ui_outages.cjs`: MongoDB outage and recovery for documents and import history on port 8081, plus pagination on the isolated acceptance stack.
 - `refresh_verified_report.py`: updates the existing stage report only when its JSON evidence exists; preserves a pre-edit backup in `artifacts/report-work`. Render and inspect after running, and update the Word contents fields.
 
 Backups used for the acceptance run are retained under ignored `artifacts/test-results/`; restored copies live in the isolated project's `restore_acceptance` databases. They are not published with the repository.

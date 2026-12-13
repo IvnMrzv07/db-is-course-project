@@ -1,5 +1,7 @@
 # Project Decision Register
 
+The register records decisions at the planning and earlier implementation stages. Read the [current runtime](mongo-runtime.md) for the MongoDB Ingestion cutover, replica configuration and ODM.
+
 ## Status and interpretation
 
 This register consolidates the decisions accepted during project planning through 2026-09-14. It separates agreed scope and architecture from details still requiring design or external access.

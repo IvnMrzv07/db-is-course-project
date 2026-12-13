@@ -1,0 +1,247 @@
+{
+  "scenario": {
+    "name": "E2-30min-pause",
+    "snapshot": "load-cs",
+    "rate": 0,
+    "steps": [
+      {
+        "run": 1800
+      },
+      {
+        "pause": 60
+      },
+      {
+        "run": 75
+      }
+    ],
+    "probe_rps": 0
+  },
+  "error": "ConnectError: [Errno -3] Temporary failure in name resolution",
+  "finished_at": "2026-12-13T10:33:24.227322+00:00",
+  "shards": [
+    "shard1RS",
+    "shard2RS",
+    "shard3RS"
+  ],
+  "events": [
+    {
+      "t": 0.1,
+      "event": "scenario",
+      "name": "E2-30min-pause",
+      "shards": [
+        "shard1RS",
+        "shard2RS",
+        "shard3RS"
+      ]
+    },
+    {
+      "t": 0.51,
+      "event": "job",
+      "id": "2206e6b8-b31a-4a71-a4a3-1b1051364e92"
+    },
+    {
+      "t": 229.0,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 495.54,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 548.94,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 752.69,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 774.02,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 831.31,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 865.09,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 894.54,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 923.68,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 935.13,
+      "event": "status_retry",
+      "attempt": 2,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 958.33,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 997.01,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1024.42,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1060.15,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1099.5,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1110.84,
+      "event": "status_retry",
+      "attempt": 2,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1137.13,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1148.44,
+      "event": "status_retry",
+      "attempt": 2,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1177.94,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1195.04,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1221.31,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1232.92,
+      "event": "status_retry",
+      "attempt": 2,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1267.08,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1293.13,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1305.65,
+      "event": "status_retry",
+      "attempt": 2,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1346.41,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1378.23,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1390.62,
+      "event": "status_retry",
+      "attempt": 2,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1424.53,
+      "event": "status_retry",
+      "attempt": 1,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1436.78,
+      "event": "status_retry",
+      "attempt": 2,
+      "error": "[Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1450.3,
+      "event": "error",
+      "error": "ConnectError: [Errno -3] Temporary failure in name resolution"
+    },
+    {
+      "t": 1461.45,
+      "event": "cancel_error",
+      "error": "[Errno -3] Temporary failure in name resolution"
+    }
+  ],
+  "phases": [
+    {
+      "phase": "1-run",
+      "seconds": 1409,
+      "documents": 569500,
+      "median": 500.0,
+      "first_minute": 500.0,
+      "last_minute": 500.0
+    }
+  ],
+  "slowdown": {
+    "baseline": 500.0,
+    "started_at": null
+  }
+}

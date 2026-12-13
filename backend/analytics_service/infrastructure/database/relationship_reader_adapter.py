@@ -9,7 +9,7 @@ from analytics_service.application.dtos.relationship_dto import RelationshipDTO
 
 
 @dataclass(kw_only=True)
-class PostgresRelationshipReader:
+class RelationshipReaderAdapter:
     """Concrete technology adapter stub; all I/O remains unimplemented.
 
     Relationships are derived from match lineups with bounded recursive SQL

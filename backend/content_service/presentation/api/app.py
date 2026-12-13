@@ -1,24 +1,36 @@
 from contextlib import asynccontextmanager
+import logging
+from typing import Literal
 from uuid import UUID
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Path, Query
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
 from pymongo.errors import PyMongoError
-from content_service.runtime import build_runtime, build_cluster_controller, build_distributed_controller
+from content_service.runtime import build_runtime, build_cluster_controller, build_distributed_controller, build_player_profiles
 from content_service.application.dtos.document_query import DocumentQuery
 from content_service.application.dtos.distributed_query import DistributedAggregationQuery
+from content_service.application.ports.corpus_store import DocumentNotEditable, EditConflict, StoreUnavailable
+from contracts.operator_access import operator
+from contracts.live_logs import LEVELS, SERVICES, capture_live_logs, log_directory, read_logs, service_level, set_service_level
 
 @asynccontextmanager
 async def lifespan(app):
-    client, repository, controller, commands = await build_runtime()
-    app.state.controller = controller
-    app.state.distributed = build_distributed_controller(client)
-    app.state.cluster = build_cluster_controller(client)
-    app.state.client = client
-    yield
-    await client.close()
+    with capture_live_logs():
+        client, _, controller, commands = await build_runtime()
+        app.state.controller = controller
+        app.state.commands = commands
+        app.state.distributed = build_distributed_controller(client)
+        app.state.cluster = build_cluster_controller(client)
+        app.state.players = build_player_profiles(client)
+        app.state.client = client
+        try:
+            yield
+        finally:
+            await client.close()
 
 app = FastAPI(title='Content API', lifespan=lifespan)
 
+@app.exception_handler(StoreUnavailable)
 @app.exception_handler(PyMongoError)
 async def database_error(request, exc):
     return JSONResponse(status_code=503, content={'detail': 'Document database unavailable or query timed out'})
@@ -45,13 +57,76 @@ async def documents(q: str = Query('', max_length=200), document_type: str | Non
 @app.get('/api/v1/documents/{document_id}')
 async def document(document_id: UUID):
     result = await app.state.controller.get(document_id)
+    logging.getLogger(__name__).debug('Document lookup id=%s found=%s', document_id, result is not None)
     if result is None:
         raise HTTPException(404, 'Document not found')
     return result
 
+
+class EditDocumentBody(BaseModel):
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    version: int = Field(ge=1, le=2**53 - 2, strict=True)
+    title: str = Field(min_length=1, max_length=240)
+    text: str = Field(min_length=1, max_length=16_000)
+
+
+@app.patch('/api/v1/documents/{document_id}', dependencies=[Depends(operator)])
+async def edit_document(document_id: UUID, body: EditDocumentBody):
+    try:
+        return await app.state.commands.edit(document_id, body.version, body.title, body.text)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except DocumentNotEditable as exc:
+        raise HTTPException(403, str(exc)) from exc
+    except EditConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+class LogLevelBody(BaseModel):
+    level: Literal['DEBUG', 'INFO', 'WARNING', 'ERROR']
+
+
+@app.get('/api/v1/logs', dependencies=[Depends(operator)])
+def logs(service: str | None = None, level: str | None = None, q: str = Query('', max_length=120),
+         limit: int = Query(75, ge=1, le=150)):
+    directory = log_directory()
+    if directory is None:
+        raise HTTPException(503, 'Live logs are unavailable')
+    if (service and service not in SERVICES) or (level and level not in LEVELS):
+        raise HTTPException(422, 'Unknown log service or level')
+    return {'items': read_logs(directory, service, level, q, limit),
+            'levels': {name: service_level(directory, name) for name in SERVICES}}
+
+
+@app.patch('/api/v1/logs/{service}/level', dependencies=[Depends(operator)])
+def change_log_level(service: str, body: LogLevelBody):
+    directory = log_directory()
+    if directory is None:
+        raise HTTPException(503, 'Live logs are unavailable')
+    try:
+        set_service_level(directory, service, body.level)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except OSError as exc:
+        raise HTTPException(503, 'Could not save log level') from exc
+    return {'service': service, 'level': body.level}
+
 @app.get('/api/v1/corpus/statistics')
 async def statistics():
     return await app.state.controller.statistics()
+
+
+@app.get('/api/v1/corpus/players')
+async def players(q: str = Query('', max_length=100), country: str | None = Query(None, pattern=r'^[A-Z]{2}$')):
+    return await app.state.players.list_players(q, country)
+
+
+@app.get('/api/v1/corpus/players/{player_id}')
+async def player(player_id: str = Path(min_length=1, max_length=64)):
+    profile = await app.state.players.get(player_id)
+    if profile is None:
+        raise HTTPException(404, 'Player not found in the factual corpus')
+    return profile
 
 @app.get('/api/v1/cluster/status')
 async def cluster_status():

@@ -39,7 +39,7 @@ classDiagram
         update(entity, expected_version)
         delete(entity_id, expected_version)
     }
-    class PostgresMatchRepository {
+    class MatchRepositoryAdapter {
         str connection_url
     }
     class UnitOfWork {
@@ -48,7 +48,7 @@ classDiagram
         commit()
         rollback()
     }
-    class PostgresUnitOfWork {
+    class DatabaseUnitOfWork {
         str connection_url
     }
     class Match {
@@ -94,8 +94,8 @@ classDiagram
     MatchCommandService --> UnitOfWork
     MatchQueryService --> MatchRepository
     MatchQueryService --> MatchDTO
-    PostgresMatchRepository ..|> MatchRepository
-    PostgresUnitOfWork ..|> UnitOfWork
+    MatchRepositoryAdapter ..|> MatchRepository
+    DatabaseUnitOfWork ..|> UnitOfWork
     MatchRepository --> Match
     Match *-- MapResult
     MapResult *-- PlayerMapStats

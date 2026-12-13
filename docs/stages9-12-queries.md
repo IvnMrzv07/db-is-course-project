@@ -1,16 +1,16 @@
 # Stages 9–12 query catalogue
 
-## MongoDB queries
+## Content MongoDB queries
 
-All queries target Content-owned collections, use sessions for batch writes and bounded execution for public reads. `_id` is a stable UUID string. The services issue no sharding or partitioning commands; in the optional sharded variant, sharding is configured by `deploy/mongo-sharded-init.sh`, not by Content. The only exception is the operator command `content_service.manage reset`, which drops and reshards the collection.
+Content reads its own collections and uses MongoDB sessions for batch writes. Public queries have explicit time limits. `_id` is a stable UUID string. The sharded stand configures the shard key through `deploy/mongo-sharded-init.sh`. The operator command `content_service.manage reset` recreates the sharded collection after dropping it.
 
 ### Public reads and filters
 
-`GET /documents?q=Alpha&document_type=map&page=1&page_size=20` returns `{items, total, page, page_size, degraded}`; `degraded: true` means a shard did not answer and the list is partial. `GET /documents/{id}` returns the full document or 404. Literal search is escaped before `$regex` with option `i`. Dates include the full end date. Exact team matching covers both team fields. Every list query is restricted to one `corpus_scope` (`kaggle-cs` by default; `&corpus_scope=synthetic-cs` selects the generated load corpus), so factual and synthetic documents are never mixed in one result. `GET /corpus/statistics` returns `stored_documents` (sum over scopes) and `stored_by_scope`.
+`GET /documents?q=Alpha&document_type=map&page=1&page_size=20` returns `{items, total, page, page_size, degraded}`. `degraded: true` means at least one shard did not answer and the list is partial. `GET /documents/{id}` loads a published document through Beanie or returns 404. Literal search is escaped before `$regex` with option `i`. Dates include the full end date. Exact team matching covers both team fields. Each list query has one `corpus_scope`, defaulting to `kaggle-cs`. The `synthetic-cs` prepared corpus and the generated `load-cs` corpus are separate scopes. `GET /corpus/statistics` returns total and per-scope committed counts.
 
 ### Distributed map-reduce (`GET /distributed/map-reduce`)
 
-Read-only aggregation over `metadata.template_version = "2"` documents of both scopes (`corpus_scope=all|kaggle-cs|synthetic-cs`, default `all`). Parameters: `metric`, `document_type`, `engine=aggregate|mapreduce|both`, `limit` (1–100, `top_players` only), `explain` (default `true`). The filter is `{corpus_scope: {$in: [...]} | scope, publication_status: "published", "metadata.template_version": "2", "metadata.document_type"?}`; on every shard it uses the `{corpus_scope, metadata.document_type, _id}` or `{corpus_scope, publication_status, _id}` index.
+Read-only aggregation runs on published documents with `metadata.template_version = "2"` in `kaggle-cs`, `synthetic-cs` or both (`corpus_scope=all` by default). Parameters include `metric`, `document_type`, `engine=aggregate|mapreduce|both`, `limit` (1–100 for `top_players` and `top_teams`) and `explain` (default `true`). The ordinary plans use the indexes on `(corpus_scope, metadata.document_type, _id)` or `(corpus_scope, publication_status, _id)` to apply the scope and type filters.
 
 | `metric` | Documents | Group key | Raw sums |
 |---|---|---|---|
@@ -18,6 +18,7 @@ Read-only aggregation over `metadata.template_version = "2"` documents of both s
 | `document_types` | optional type filter | `(corpus_scope, document_type)` | documents, with_players, player_rows, wins |
 | `series_scores` | `series` only (fixed) | `(best_of, "max:min")` | documents, wins |
 | `top_players` | `document_type` **required** | `metadata.players.player_id` after `$unwind` | name (`$max`), documents, kills, deaths, assists, ADR/KAST sum and count |
+| `top_teams` | `series` only (fixed) | `(corpus_scope, team_id, unidentified_name)` | team name, series, wins, losses, draws |
 
 - Series totals already include their maps, so player and score metrics never mix the two types; `document_types` only counts them in separate rows. Invalid combinations return 422.
 - `aggregate`: mongos splits the pipeline into `shardsPart` (`$match` + partial `$group`, i.e. map + combine) and `mergerPart` (`$mergeCursors` + merging `$group` + `$sort`; for `top_players` the `$limit` is folded into the sort).
@@ -26,14 +27,6 @@ Read-only aggregation over `metadata.template_version = "2"` documents of both s
 - Derived indicators (averages, shares, K/D) are computed once in the application layer from the raw sums.
 - Response: `rows`, `matched_documents` (`countDocuments` with the same filter), `coverage` (Σ group counter = matched), `comparison` (`aggregate` vs `mapreduce`, field by field; floats with `rel_tol 1e-9`), `executions[]` (`elapsed_ms`, `groups_returned`, `plan` = per-shard summary of `explain` with `executionStats`), `topology` (`$collStats {count: {}}` per shard).
 - Limits: `maxTimeMS = 60000`; nginx allows 90 s on `/api/v1/distributed/`. `explain=true` executes the query a second time.
-
-
-
-
-
-
-
-
 
 ### content_service/infrastructure/database/corpus_repository.py — mongo_filter
 
@@ -90,6 +83,7 @@ async def initialize(self, *, lean_indexes: bool | None = None):
                         raise
         for scope in CORPUS_SCOPES:
             await self.db.corpus_counters.update_one({'_id':scope}, {'$setOnInsert':{'stored_documents':0}}, upsert=True)
+        await init_beanie(database=self.db, document_models=[self.document_model], skip_indexes=True)
 ```
 
 ### content_service/infrastructure/database/corpus_repository.py — browse
@@ -131,7 +125,10 @@ async def _total(self, query, where):
 
 ```python
 async def read(self, document_id: UUID):
-        return public(await self.documents.find_one({'_id': str(document_id), 'publication_status': 'published'}, max_time_ms=2000))
+        document = await self.document_model.find_one(
+            {'_id': str(document_id), 'publication_status': 'published'}, max_time_ms=2000,
+        )
+        return document.model_dump(exclude_unset=True, by_alias=False) if document is not None else None
 ```
 
 ### content_service/infrastructure/database/corpus_repository.py — statistics
@@ -427,8 +424,18 @@ def build_pipeline(query: DistributedAggregationQuery) -> list[dict]:
                                  "deaths": _player_stat("deaths"), "assists": _player_stat("assists"),
                                  "adr_sum": _player_stat("adr"), "adr_n": {"$sum": _if({"$isNumber": "$metadata.players.adr"}, 1)},
                                  "kast_sum": _player_stat("kast"), "kast_n": {"$sum": _if({"$isNumber": "$metadata.players.kast"}, 1)}}}]
+    elif metric == "top_teams":
+        # The source assigns a different team_id to each series appearance, even for the same team.
+        pipeline += [
+            {"$project": {"corpus_scope": 1, "team": [_team_side("team1", "team2"), _team_side("team2", "team1")]}},
+            {"$unwind": "$team"},
+            {"$match": {"team.name": {"$ne": ""}}},
+            {"$group": {"_id": {"corpus_scope": "$corpus_scope", "team_key": _ascii_team_key("$team.name")},
+                        "name": {"$max": "$team.name"}, "series": {"$sum": 1}, "wins": {"$sum": "$team.win"},
+                        "losses": {"$sum": "$team.loss"}, "draws": {"$sum": "$team.draw"}}},
+        ]
     pipeline.append(_sort_stage(metric))
-    if metric == "top_players":
+    if metric in TOP_METRICS:
         pipeline.append({"$limit": query.limit})
     return pipeline
 ```
@@ -470,7 +477,7 @@ async def execute(self, query: DistributedAggregationQuery, engine: str) -> dict
         else:
             raise ValueError("Unknown engine")
         rows = sort_rows(query.metric, rows)
-        if query.metric == "top_players":
+        if query.metric in TOP_METRICS:
             rows = rows[:query.limit]
         plan = None
         if query.explain:
@@ -605,353 +612,330 @@ def backfill_filter(scope: str) -> dict:
     return {'publication_status': 'published', 'corpus_scope': {'$in': list(SCOPES)} if scope == 'all' else scope}
 ```
 
-## PostgreSQL queries
+## Ingestion MongoDB queries
 
-DDL and constraints: `ingestion_service/infrastructure/database/migrations/001_replay.sql` (`replay_jobs`) and `003_high_load.sql` (rate and status constraints), `002_partitioning.sql` (`replay_batches`, `replay_outbox`: `PARTITION BY RANGE (created_at)`, daily UTC partitions `<table>_pYYYYMMDD` plus a `DEFAULT` partition; keys `(id, created_at)`; composite FK `replay_outbox(id, created_at) -> replay_batches(id, created_at)`). Parameters are bound by asyncpg.
+The Ingestion database owns `replay_jobs`, `replay_batches` and `replay_control`. Job progress and batch staging share a transaction. Each staged batch carries the outbox state and a reference to the immutable source snapshot. Dispatch claims a batch before publishing and persists the broker confirmation. See [MongoDB runtime](mongo-runtime.md) for the failure and retry rules.
 
-Partition DDL is issued by `ingestion_service/infrastructure/database/partitioning.py`; identifiers are built only from the fixed table names and dates. Creation: `CREATE TABLE <table>_pYYYYMMDD PARTITION OF <table> FOR VALUES FROM (day 00:00 UTC) TO (next day 00:00 UTC)`; rows stranded in `DEFAULT` are moved with `CREATE TABLE ... (LIKE ...)`, `INSERT ... SELECT`, `DELETE` and `ALTER TABLE ... ATTACH PARTITION`. Retention: `LOCK TABLE replay_batches, replay_outbox IN ACCESS EXCLUSIVE MODE` (with `lock_timeout`), `count(*)` of `NOT sent` / `status = 'pending'` rows in the expired partitions, then `DROP TABLE replay_outbox_pD`, `ALTER TABLE replay_batches DETACH PARTITION replay_batches_pD`, `DROP TABLE replay_batches_pD`.
+### ingestion_service/infrastructure/database/replay_store.py — initialize
 
-### ingestion_service/infrastructure/database/replay_store.py:193
-
-```sql
-Delete the whole replay history; refused while a job could still produce or publish.
+```python
+async def initialize(self, *, load_catalog=True):
+        await self.jobs.create_indexes([
+            IndexModel('idempotency_key', unique=True),
+            IndexModel([('created_at', DESCENDING), ('_id', ASCENDING)], name='job_history'),
+            IndexModel([('next_at', ASCENDING), ('_id', ASCENDING)], name='due_jobs',
+                       partialFilterExpression={'status': 'running'}),
+        ])
+        await self.batches.create_indexes([
+            IndexModel([('job_id', ASCENDING), ('start_offset', ASCENDING)], name='incomplete_checkpoint',
+                       partialFilterExpression=INCOMPLETE_BATCHES),
+            IndexModel(OUTBOX_ORDER, name='dispatch_due', partialFilterExpression=CLAIMABLE_OUTBOX),
+            IndexModel('job_id', name='cancel_ready', partialFilterExpression={'outbox_state': 'ready'}),
+            IndexModel('expires_at', expireAfterSeconds=0, name='completed_batch_retention',
+                       partialFilterExpression={'status': 'completed', 'outbox_state': 'published'}),
+        ])
+        await self.control.update_one({'_id': 'jobs'}, {'$setOnInsert': {'revision': 0}}, upsert=True)
+        if not load_catalog:
+            return
+        for name in SNAPSHOTS:
+            manifest_path = self.data_dir / f'{name}.manifest.json'
+            if manifest_path.exists():
+                manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+                if manifest.get('snapshot_id', name) != name:
+                    raise ValueError('Prepared manifest does not match its snapshot')
+                self.catalog[name] = (manifest, PreparedSnapshot.load(self.data_dir / f'{name}.jsonl', manifest))
+        self.catalog.update(load_snapshots(self.data_dir, self.limits.load_documents))
 ```
 
-### ingestion_service/infrastructure/database/replay_store.py:158
+### ingestion_service/infrastructure/database/replay_store.py — _transaction
 
-```sql
-SELECT * FROM replay_jobs ORDER BY created_at DESC,id LIMIT $1 OFFSET $2
+```python
+async def _transaction(self, operation):
+        async with asyncio.timeout(COMMIT_TIMEOUT_SECONDS):
+            async with self.database.client.start_session() as session:
+                return await session.with_transaction(operation, read_concern=ReadConcern('snapshot'),
+                                                      write_concern=WriteConcern('majority'))
 ```
 
-### ingestion_service/infrastructure/database/replay_store.py:155
+### ingestion_service/infrastructure/database/replay_store.py — _lock_job_creation
 
-```sql
-SELECT * FROM replay_jobs WHERE id=$1
+```python
+async def _lock_job_creation(self, session):
+        # Updating the same singleton fences history deletion against new jobs, including concurrent starts.
+        await self.control.update_one({'_id': 'jobs'}, {'$inc': {'revision': 1}}, session=session)
 ```
 
-### ingestion_service/infrastructure/database/replay_store.py:159
+### ingestion_service/infrastructure/database/replay_store.py — create_job
 
-```sql
-SELECT count(*) FROM replay_jobs
+```python
+async def create_job(self, snapshot_id, rate, key):
+        if snapshot_id not in self.catalog:
+            raise ValueError('Unknown prepared snapshot')
+        manifest, records = self.catalog[snapshot_id]
+        snapshot_hash = manifest['jsonl_sha256']
+        request_hash = hashlib.sha256(f'{snapshot_id}:{snapshot_hash}:{rate}'.encode()).hexdigest()
+        job_id = str(uuid4())
+
+        async def create(session):
+            await self._lock_job_creation(session)
+            existing = await self.jobs.find_one({'idempotency_key': key}, session=session)
+            if existing:
+                if existing['request_hash'] != request_hash:
+                    raise Conflict('Idempotency key already used with different parameters')
+                return existing
+            now = datetime.now(timezone.utc)
+            job = {
+                '_id': job_id, 'idempotency_key': key, 'request_hash': request_hash, 'snapshot_id': snapshot_id,
+                'snapshot_hash': snapshot_hash, 'total': len(records), 'status': 'running' if records else 'completed',
+                'target_rate': rate, 'validation_rejected': manifest['rejected'], 'produced': 0, 'inserted': 0,
+                'duplicates': 0, 'rejected': 0, 'checkpoint': 0, 'next_at': now, 'created_at': now,
+                'updated_at': now, 'error': None,
+            }
+            await self.jobs.insert_one(job, session=session)
+            return await self.jobs.find_one({'_id': job_id}, session=session)
+
+        return self.view(await self._transaction(create))
 ```
 
-### ingestion_service/infrastructure/database/replay_store.py:102
+### ingestion_service/infrastructure/database/replay_store.py — get_job
 
-```sql
-SELECT pg_advisory_xact_lock($1)
+```python
+async def get_job(self, job_id):
+        return self.view(await self.jobs.find_one({'_id': str(UUID(str(job_id)))}))
 ```
 
-### ingestion_service/infrastructure/database/replay_store.py:144
+### ingestion_service/infrastructure/database/replay_store.py — list_jobs
 
-```sql
-INSERT INTO replay_jobs
-                  (id,idempotency_key,request_hash,snapshot_id,snapshot_hash,total,status,target_rate,validation_rejected)
-                  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(idempotency_key) DO NOTHING
+```python
+async def list_jobs(self, page, page_size):
+        rows = await self.jobs.find(sort=[('created_at', DESCENDING), ('_id', ASCENDING)],
+                                    skip=(page - 1) * page_size, limit=page_size).to_list()
+        return {'items': [self.view(row) for row in rows], 'total': await self.jobs.count_documents({})}
 ```
 
-### ingestion_service/infrastructure/database/replay_store.py:149
+### ingestion_service/infrastructure/database/replay_store.py — change_job
 
-```sql
-SELECT * FROM replay_jobs WHERE idempotency_key=$1
+```python
+async def change_job(self, job_id, action, rate=None):
+        job_id = str(UUID(str(job_id)))
+
+        async def change(session):
+            row = await self.jobs.find_one({'_id': job_id}, session=session)
+            if not row:
+                raise LookupError('Job not found')
+            if row['status'] not in ACTIVE_JOBS:
+                raise Conflict('Completed or failed job cannot be changed; start a new replay to retry')
+            if (action == 'pause' and row['status'] != 'running') or (action == 'resume' and row['status'] != 'paused'):
+                raise Conflict('Invalid state transition')
+            state = row['status'] if action == 'rate' else {'pause': 'paused', 'resume': 'running'}[action]
+            now = datetime.now(timezone.utc)
+            return await self.jobs.find_one_and_update(
+                {'_id': job_id},
+                {'$set': {'status': state, 'target_rate': rate if action == 'rate' else row['target_rate'],
+                          'next_at': now, 'updated_at': now}},
+                return_document=ReturnDocument.AFTER, session=session)
+
+        return self.view(await self._transaction(change))
 ```
 
-### ingestion_service/infrastructure/database/replay_store.py:164
+### ingestion_service/infrastructure/database/replay_store.py — cancel_job
 
-```sql
-SELECT * FROM replay_jobs WHERE id=$1 FOR UPDATE
+```python
+async def cancel_job(self, job_id):
+        """Cancel items still ready to send while already claimed batches may finish."""
+        job_id = str(UUID(str(job_id)))
+
+        async def cancel(session):
+            row = await self.jobs.find_one({'_id': job_id}, session=session)
+            if not row:
+                raise LookupError('Job not found')
+            if row['status'] not in ACTIVE_JOBS:
+                raise Conflict('Only a running or paused job can be cancelled')
+            updated = await self.jobs.find_one_and_update(
+                {'_id': job_id}, {'$set': {'status': 'cancelled', 'updated_at': datetime.now(timezone.utc)}},
+                return_document=ReturnDocument.AFTER, session=session)
+            await self.batches.update_many(
+                {'job_id': job_id, 'outbox_state': 'ready', 'status': 'pending'},
+                {'$set': {'outbox_state': 'cancelled', 'status': 'cancelled'}, '$unset': {'lease_until': ''}},
+                session=session)
+            return updated
+
+        return self.view(await self._transaction(cancel))
 ```
 
-### ingestion_service/infrastructure/database/replay_store.py:172
+### ingestion_service/infrastructure/database/replay_store.py — purge_jobs
 
-```sql
-UPDATE replay_jobs SET status=$2,target_rate=$3,next_at=now(),updated_at=now() WHERE id=$1 RETURNING *
+```python
+async def purge_jobs(self):
+        """Delete replay history when no active job can stage a batch."""
+        async def purge(session):
+            await self._lock_job_creation(session)
+            active = await self.jobs.count_documents({'status': {'$in': list(ACTIVE_JOBS)}}, session=session)
+            if active:
+                raise Conflict(f'{active} active job(s): cancel them first')
+            await self.batches.delete_many({}, session=session)
+            return (await self.jobs.delete_many({}, session=session)).deleted_count
+
+        return await self._transaction(purge)
 ```
 
-### ingestion_service/infrastructure/database/replay_store.py:180
+### ingestion_service/infrastructure/database/replay_store.py — produce
 
-```sql
-SELECT * FROM replay_jobs WHERE id=$1 FOR UPDATE
+```python
+async def produce(self):
+        async def stage(session):
+            now = datetime.now(timezone.utc)
+            job = await self.jobs.find_one(
+                {'status': 'running', 'next_at': {'$lte': now},
+                 '$expr': {'$and': [{'$lt': ['$produced', '$total']},
+                                    {'$lt': [{'$subtract': ['$produced', {'$add': ['$inserted', '$duplicates', '$rejected']}]},
+                                             self.limits.max_outstanding]}]}},
+                sort=[('next_at', ASCENDING), ('_id', ASCENDING)], session=session)
+            if job is None:
+                return None
+            job_id = job['_id']
+            if self._records(job['snapshot_id'], job['snapshot_hash']) is None:
+                await self.jobs.update_one({'_id': job_id},
+                                           {'$set': {'status': 'failed', 'error': 'Snapshot changed', 'updated_at': now}},
+                                           session=session)
+                return None
+            start = job['produced']
+            end = min(job['total'], start + self.limits.size_for(job['target_rate']))
+            batch_id = str(uuid5(UUID(job_id), str(start)))
+            # Immutable snapshot references keep the outbox small even when the volume reaches many GB.
+            reference = {
+                'schema_version': 2, 'batch_id': batch_id, 'job_id': job_id, 'prepared_at': job['created_at'].isoformat(),
+                'snapshot_id': job['snapshot_id'], 'snapshot_hash': job['snapshot_hash'], 'start': start, 'end': end,
+            }
+            await self.jobs.update_one(
+                {'_id': job_id}, {'$set': {'produced': end, 'updated_at': now,
+                                          'next_at': next_production(job['next_at'], now, end - start, job['target_rate'])}},
+                session=session)
+            await self.batches.insert_one(
+                {'_id': batch_id, 'job_id': job_id, 'start_offset': start, 'end_offset': end, 'created_at': now,
+                 'status': 'pending', 'outbox_state': 'ready', 'lease_until': now, 'payload': reference},
+                session=session)
+            return job_id, batch_id, end
+
+        staged = await self._transaction(stage)
+        if staged is None:
+            return False
+        log.debug('Staged job=%s batch=%s end=%s', *staged)
+        return True
 ```
 
-### ingestion_service/infrastructure/database/replay_store.py:185
+### ingestion_service/infrastructure/database/replay_store.py — _fail_dispatch
 
-```sql
-UPDATE replay_outbox SET sent=true WHERE NOT sent AND created_at>=$2
-                    AND id IN (SELECT id FROM replay_batches WHERE job_id=$1 AND created_at>=$2 AND status='pending') RETURNING id,created_at
+```python
+async def _fail_dispatch(self, row, own_claim):
+        async def fail(session):
+            changed = await self.batches.update_one(
+                {**own_claim, 'status': 'pending'},
+                {'$set': {'outbox_state': 'cancelled', 'status': 'failed'}, '$unset': {'lease_token': '', 'lease_until': ''}},
+                session=session)
+            if changed.modified_count:
+                await self.jobs.update_one(
+                    {'_id': row['job_id'], 'status': {'$in': list(ACTIVE_JOBS)}},
+                    {'$set': {'status': 'failed', 'error': 'Snapshot changed', 'updated_at': datetime.now(timezone.utc)}},
+                    session=session)
+
+        await self._transaction(fail)
 ```
 
-### ingestion_service/infrastructure/database/replay_store.py:188
+### ingestion_service/infrastructure/database/replay_store.py — dispatch
 
-```sql
-UPDATE replay_batches SET status='cancelled' WHERE id=$1 AND created_at=$2
+```python
+async def dispatch(self, publish, limit=20):
+        """Claim durably before publishing, then mark confirmed delivery; crash recovery may redeliver."""
+        processed = 0
+        for _ in range(limit):
+            now = datetime.now(timezone.utc)
+            token = uuid4().hex
+            row = await self.batches.find_one_and_update(
+                {**CLAIMABLE_OUTBOX, 'lease_until': {'$lte': now}},
+                {'$set': {'outbox_state': 'claimed', 'lease_token': token, 'lease_until': now + CLAIM_DURATION}},
+                sort=OUTBOX_ORDER, return_document=ReturnDocument.AFTER)
+            if row is None:
+                break
+            own_claim = {'_id': row['_id'], 'outbox_state': 'claimed', 'lease_token': token}
+            try:
+                message = self.materialize(row['payload'])
+            except SnapshotChanged:
+                await self._fail_dispatch(row, own_claim)
+            else:
+                try:
+                    await publish('corpus.store', message)
+                except Exception:
+                    # It is unknown whether the broker accepted the message, so cancellation still cannot drop it.
+                    await self.batches.update_one(own_claim, {'$set': {'lease_until': datetime.now(timezone.utc)}})
+                    raise
+                await self.batches.update_one(
+                    own_claim, {'$set': {'outbox_state': 'published'}, '$unset': {'lease_token': '', 'lease_until': ''}})
+            processed += 1
+        return processed
 ```
 
-### ingestion_service/infrastructure/database/replay_store.py:197
+### ingestion_service/infrastructure/database/replay_store.py — complete
 
-```sql
-SELECT count(*) FROM replay_jobs WHERE status IN ('running','paused')
+```python
+async def complete(self, result):
+        job_id, batch_id = str(UUID(result['job_id'])), str(UUID(result['batch_id']))
+
+        async def complete_batch(session):
+            job = await self.jobs.find_one({'_id': job_id}, session=session)
+            batch = await self.batches.find_one({'_id': batch_id, 'job_id': job_id}, session=session)
+            if job is None or batch is None:
+                raise ValueError('Unknown completion batch')
+            if batch['status'] != 'pending':
+                return None
+
+            now = datetime.now(timezone.utc)
+            # Completion itself proves broker delivery, even if the dispatcher crashed before recording its confirm.
+            sent_update = {'outbox_state': 'published'}
+            clear_lease = {'$unset': {'lease_token': '', 'lease_until': ''}}
+            if result.get('error'):
+                await self.batches.update_one({'_id': batch_id},
+                                              {'$set': {**sent_update, 'status': 'failed'}, **clear_lease}, session=session)
+                if job['status'] in ACTIVE_JOBS:
+                    await self.jobs.update_one(
+                        {'_id': job_id}, {'$set': {'status': 'failed', 'error': result['error'][:1000], 'updated_at': now}},
+                        session=session)
+                return None
+
+            counts = {key: result[key] for key in ('inserted', 'duplicates', 'rejected')}
+            if (any(type(value) is not int or value < 0 for value in counts.values())
+                    or sum(counts.values()) != batch['end_offset'] - batch['start_offset']
+                    or result['checkpoint'] != batch['end_offset']):
+                raise ValueError('Invalid completion counts')
+            await self.batches.update_one(
+                {'_id': batch_id}, {'$set': {**sent_update, 'status': 'completed',
+                                            'expires_at': now + timedelta(days=self.limits.retention_days)}, **clear_lease},
+                session=session)
+            outstanding = await self.batches.find_one(
+                {'job_id': job_id, **INCOMPLETE_BATCHES}, projection={'start_offset': 1},
+                sort=[('start_offset', ASCENDING)], session=session)
+            checkpoint = job['produced'] if outstanding is None else outstanding['start_offset']
+            status = 'completed' if checkpoint == job['total'] and job['status'] in ACTIVE_JOBS else job['status']
+            await self.jobs.update_one(
+                {'_id': job_id}, {'$inc': counts, '$set': {'checkpoint': checkpoint, 'status': status, 'updated_at': now}},
+                session=session)
+            return checkpoint, status
+
+        try:
+            state = await self._transaction(complete_batch)
+        except TimeoutError as exc:
+            raise ReplayStoreUnavailable(f'No replay commit within {COMMIT_TIMEOUT_SECONDS} s') from exc
+        except PyMongoError as exc:
+            if mongo_temporarily_unavailable(exc):
+                raise ReplayStoreUnavailable(f'{type(exc).__name__}: {str(exc)[:200]}') from exc
+            raise
+        if state is not None:
+            log.info('Completed batch=%s job=%s checkpoint=%s status=%s', batch_id, job_id, *state)
 ```
 
-### ingestion_service/infrastructure/database/replay_store.py:200
-
-```sql
-SELECT count(*) FROM replay_jobs
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:209
-
-```sql
-SELECT pg_advisory_xact_lock($1)
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:230
-
-```sql
-SELECT * FROM replay_jobs WHERE status='running' AND produced<total
-                    AND next_at<=now() AND produced-inserted-duplicates-rejected<$1
-                    ORDER BY next_at LIMIT 1 FOR UPDATE SKIP LOCKED
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:247
-
-```sql
-INSERT INTO replay_batches(id,job_id,start_offset,end_offset) VALUES($1,$2,$3,$4) RETURNING created_at
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:249
-
-```sql
-INSERT INTO replay_outbox(id,payload,created_at) VALUES($1,$2::jsonb,$3)
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:250
-
-```sql
-UPDATE replay_jobs SET produced=$2,next_at=$3,updated_at=now() WHERE id=$1
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:277
-
-```sql
-SELECT id,created_at,payload FROM replay_outbox WHERE NOT sent ORDER BY created_at LIMIT $1 FOR UPDATE SKIP LOCKED
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:297
-
-```sql
-SELECT * FROM replay_jobs WHERE id=$1 FOR UPDATE
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:301
-
-```sql
-SELECT * FROM replay_batches WHERE id=$1 AND job_id=$2 AND created_at>=$3 FOR UPDATE
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:314
-
-```sql
-UPDATE replay_batches SET status='completed' WHERE id=$1 AND created_at=$2
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:315
-
-```sql
-SELECT min(start_offset) FROM replay_batches WHERE job_id=$1 AND created_at>=$2 AND status!='completed'
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:319
-
-```sql
-UPDATE replay_jobs SET inserted=inserted+$2,duplicates=duplicates+$3,rejected=rejected+$4,checkpoint=$5,status=$6,updated_at=now() WHERE id=$1
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:190
-
-```sql
-UPDATE replay_jobs SET status='cancelled',updated_at=now() WHERE id=$1 RETURNING *
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:236
-
-```sql
-UPDATE replay_jobs SET status='failed',error='Snapshot changed',updated_at=now() WHERE id=$1
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:290
-
-```sql
-UPDATE replay_outbox SET sent=true WHERE id=$1 AND created_at=$2
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:308
-
-```sql
-UPDATE replay_batches SET status='failed' WHERE id=$1 AND created_at=$2
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:309
-
-```sql
-UPDATE replay_jobs SET status='failed',error=$2,updated_at=now() WHERE id=$1
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:285
-
-```sql
-UPDATE replay_jobs SET status='failed',error='Snapshot changed',updated_at=now() WHERE id=$1 AND status IN ('running','paused')
-```
-
-### ingestion_service/infrastructure/database/replay_store.py:286
-
-```sql
-UPDATE replay_batches SET status='failed' WHERE id=$1 AND created_at=$2
-```
-
-### ingestion_service/presentation/api/app.py:63
-
-```sql
-SELECT 1
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:100
-
-```sql
-SELECT c.relkind::text FROM pg_class c WHERE c.oid = to_regclass($1)
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:145
-
-```sql
-INSERT INTO replay_outbox (id, payload, sent, created_at)
-           SELECT id, payload, sent, created_at FROM replay_outbox_legacy
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:175
-
-```sql
-SELECT to_regclass($1) IS NOT NULL
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:224
-
-```sql
-SELECT parent.relname AS parent, child.relname AS name,
-                  pg_get_expr(child.relpartbound, child.oid) AS bound,
-                  pg_total_relation_size(child.oid) AS bytes
-           FROM pg_inherits i
-           JOIN pg_class parent ON parent.oid = i.inhparent
-           JOIN pg_class child ON child.oid = i.inhrelid
-           WHERE i.inhparent IN (to_regclass('replay_batches'), to_regclass('replay_outbox'))
-           ORDER BY parent.relname, child.relname
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:115
-
-```sql
-SELECT i.relname FROM pg_index x JOIN pg_class i ON i.oid = x.indexrelid
-               WHERE x.indrelid = to_regclass($1)
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:141
-
-```sql
-INSERT INTO replay_batches (id, job_id, start_offset, end_offset, status, created_at)
-            SELECT b.id, b.job_id, b.start_offset, b.end_offset, b.status,
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:148
-
-```sql
-SELECT count(*) FROM
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:191
-
-```sql
-SELECT count(*) FROM
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:199
-
-```sql
-SELECT * FROM
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:202
-
-```sql
-DELETE FROM
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:254
-
-```sql
-SELECT count(*) FROM
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:256
-
-```sql
-SELECT count(*) FROM
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:136
-
-```sql
-SELECT DISTINCT (
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:241
-
-```sql
-SELECT count(*) AS rows, count(*) FILTER (WHERE NOT sent) AS unsent, min(created_at) AS min_created, max(created_at) AS max_created FROM
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:244
-
-```sql
-SELECT count(*) AS rows, count(*) FILTER (WHERE status = 'pending') AS pending, min(created_at) AS min_created, max(created_at) AS max_created FROM
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:275
-
-```sql
-SELECT pg_advisory_xact_lock($1)
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:317
-
-```sql
-SELECT pg_advisory_xact_lock($1)
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:321
-
-```sql
-SELECT count(*) FROM
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:216
-
-```sql
-SELECT DISTINCT (created_at AT TIME ZONE 'UTC')::date AS day FROM
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:283
-
-```sql
-SELECT pg_total_relation_size(to_regclass($1))
-```
-
-### ingestion_service/infrastructure/database/partitioning.py:285
-
-```sql
-SELECT count(*) FROM
-```
 ## Outcomes and indexes
 
-Batch completion returns `{job_id, batch_id, checkpoint, inserted, duplicates, rejected}`. The sum of counts must match the batch size. Failed batches carry `error` instead of successful counts. Job idempotency keys are unique. `replay_batches`/`replay_outbox` are partitioned, so their primary keys are `(id, created_at)`. `id = uuid5(job_id, start_offset)` stays globally unique by construction: `start_offset` is the job's `produced` value, advanced under the job row lock. `replay_batches(job_id,start_offset)` has a plain index. Unfinished batches (`status <> 'completed'`, the predicate of the checkpoint query) and unsent outbox entries have partial indexes, created on every partition; outbox payloads are references `{snapshot_id, snapshot_hash, start, end}`, not documents. Completion lookups add `created_at >= job.created_at`, and outbox/batch updates use the full `(id, created_at)` key, so partitions are pruned. MongoDB has unique `_id`, filter indexes, a committed-time index, an outbox sent-state index and a TTL index on `outbox.sent_at` (one day). Counters are kept in 64 slots per scope (`<scope>#NN`) plus the scope document; the stored total is their sum.
+Batch completion returns `{job_id, batch_id, checkpoint, inserted, duplicates, rejected}`. The sum of the counts must match the batch size. Failure messages carry `error`. Ingestion uniquely indexes the job idempotency key. The deterministic batch key `_id = uuid5(job_id, start_offset)` is staged in the same transaction as the next offset. Partial MongoDB indexes support due jobs, pending checkpoint calculation, dispatch leases and cancellation. Outbox payloads retain source references `{snapshot_id, snapshot_hash, start, end}`. Completed replay batches have a TTL deadline after `REPLAY_RETENTION_DAYS` (default seven days). Content indexes committed times and its outbox status and expires sent outbox entries after one day. The stored total for a scope sums 64 counter slots (`<scope>#NN`) plus the scope document.
 
 ## Manual reconciliation
 
@@ -961,6 +945,7 @@ db.corpus_counters.aggregate([{$group:{_id:{$first:{$split:["$_id","#"]}},stored
 db.source_documents.countDocuments({corpus_scope:"synthetic-cs"})
 db.source_documents.countDocuments({corpus_scope:"synthetic-cs", is_synthetic:{$ne:true}})  // must be 0
 db.committed_batches.find({}, {result:1}).limit(5)
+db.getSiblingDB("ingestion").replay_jobs.find({}, {status:1, produced:1, checkpoint:1}).limit(5)
 ```
 
-Each document count must agree with the counter of its scope. The counter is updated transactionally; reconciliation is an acceptance check, not a one-second full scan.
+Each document count must agree with its scope counter once its replay has drained. Content updates the counter in the same transaction as the batch. The acceptance check can run a full scan after the test, while the live dashboard reads counters.

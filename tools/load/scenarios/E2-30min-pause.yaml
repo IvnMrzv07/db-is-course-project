@@ -1,0 +1,8 @@
+# Start on a fresh load corpus. The first phase is the sustained MAX test.
+name: E2-30min-pause
+snapshot: load-cs
+rate: 0
+steps:
+  - run: 1800
+  - pause: 60
+  - run: 75

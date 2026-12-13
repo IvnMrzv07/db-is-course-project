@@ -1,0 +1,279 @@
+{
+  "project": "codex-mongo-replica",
+  "http_port": 8191,
+  "events": [
+    {
+      "event": "starting_isolated_stack",
+      "utc": "2026-12-12T15:43:42.394601+00:00",
+      "elapsed_s": 0.32
+    },
+    {
+      "event": "initialized",
+      "utc": "2026-12-12T15:44:36.668133+00:00",
+      "elapsed_s": 54.59,
+      "initializer": "Error: The existing replica set configuration differs from cs-replicated. Use its dedicated volumes.\n{\n  replicaSet: 'rs0',\n  primary: 'mongo2:27017',\n  secondaries: [\n    'mongo:27017',\n    'mongo3:27017'\n  ]\n}"
+    },
+    {
+      "event": "initial_replica_state",
+      "utc": "2026-12-12T15:44:44.193584+00:00",
+      "elapsed_s": 62.12,
+      "state": {
+        "replicaSet": "rs0",
+        "majorityVotes": 2,
+        "term": 1,
+        "members": [
+          {
+            "service": "mongo",
+            "state": "SECONDARY",
+            "health": 1
+          },
+          {
+            "service": "mongo2",
+            "state": "PRIMARY",
+            "health": 1
+          },
+          {
+            "service": "mongo3",
+            "state": "SECONDARY",
+            "health": 1
+          }
+        ]
+      },
+      "load_documents": 0
+    },
+    {
+      "event": "load_started",
+      "utc": "2026-12-12T15:44:44.262213+00:00",
+      "elapsed_s": 62.18,
+      "job_id": "75e42998-182c-4e6f-97fc-1d83b4ea9407",
+      "documents_per_s": 150
+    },
+    {
+      "event": "stopping_primary",
+      "utc": "2026-12-12T15:44:50.142102+00:00",
+      "elapsed_s": 68.06,
+      "member": "mongo2",
+      "checkpoint": 615
+    },
+    {
+      "event": "primary_stopped",
+      "utc": "2026-12-12T15:44:55.117456+00:00",
+      "elapsed_s": 73.04,
+      "member": "mongo2"
+    },
+    {
+      "event": "new_primary_elected",
+      "utc": "2026-12-12T15:44:57.754758+00:00",
+      "elapsed_s": 75.68,
+      "state": {
+        "replicaSet": "rs0",
+        "majorityVotes": 2,
+        "term": 2,
+        "members": [
+          {
+            "service": "mongo",
+            "state": "PRIMARY",
+            "health": 1
+          },
+          {
+            "service": "mongo2",
+            "state": "(not reachable/healthy)",
+            "health": 0
+          },
+          {
+            "service": "mongo3",
+            "state": "SECONDARY",
+            "health": 1
+          }
+        ]
+      },
+      "new_primary": "mongo"
+    },
+    {
+      "event": "same_job_committed_more_documents",
+      "utc": "2026-12-12T15:44:57.779333+00:00",
+      "elapsed_s": 75.7,
+      "checkpoint": 1980,
+      "job_id": "75e42998-182c-4e6f-97fc-1d83b4ea9407"
+    },
+    {
+      "event": "replay_drained",
+      "utc": "2026-12-12T15:45:01.134429+00:00",
+      "elapsed_s": 79.06,
+      "checkpoint": 2415,
+      "attempted": 2415,
+      "duplicates": 0
+    },
+    {
+      "event": "old_primary_rejoined",
+      "utc": "2026-12-12T15:45:09.260872+00:00",
+      "elapsed_s": 87.18,
+      "former_primary": "mongo2",
+      "state": {
+        "replicaSet": "rs0",
+        "majorityVotes": 2,
+        "term": 2,
+        "members": [
+          {
+            "service": "mongo",
+            "state": "PRIMARY",
+            "health": 1
+          },
+          {
+            "service": "mongo2",
+            "state": "SECONDARY",
+            "health": 1
+          },
+          {
+            "service": "mongo3",
+            "state": "SECONDARY",
+            "health": 1
+          }
+        ]
+      }
+    },
+    {
+      "event": "exact_ids_and_member_counts_verified",
+      "utc": "2026-12-12T15:45:15.919064+00:00",
+      "elapsed_s": 93.84,
+      "verification": {
+        "job_id": "75e42998-182c-4e6f-97fc-1d83b4ea9407",
+        "confirmed": 2415,
+        "found": 2415,
+        "missing": 0,
+        "missing_sample": [],
+        "in_flight_found": 0,
+        "unexpected": 0,
+        "ok": true
+      },
+      "replica_load_documents": {
+        "mongo": 2415,
+        "mongo2": 2415,
+        "mongo3": 2415
+      }
+    }
+  ],
+  "samples": [
+    {
+      "route": "/replays",
+      "elapsed_s": 54.73,
+      "http_error": 502
+    },
+    {
+      "route": "/replays",
+      "elapsed_s": 55.54,
+      "http_error": 502
+    },
+    {
+      "route": "/replays",
+      "elapsed_s": 56.35,
+      "http_error": 502
+    },
+    {
+      "phase": "before_stop",
+      "elapsed_s": 62.2,
+      "status": "running",
+      "attempted": 15,
+      "inserted": 0,
+      "duplicates": 0,
+      "backlog": 15,
+      "checkpoint": 0
+    },
+    {
+      "phase": "before_stop",
+      "elapsed_s": 63.06,
+      "status": "running",
+      "attempted": 120,
+      "inserted": 60,
+      "duplicates": 0,
+      "backlog": 60,
+      "checkpoint": 60
+    },
+    {
+      "phase": "before_stop",
+      "elapsed_s": 63.95,
+      "status": "running",
+      "attempted": 255,
+      "inserted": 90,
+      "duplicates": 0,
+      "backlog": 165,
+      "checkpoint": 90
+    },
+    {
+      "phase": "before_stop",
+      "elapsed_s": 64.76,
+      "status": "running",
+      "attempted": 390,
+      "inserted": 195,
+      "duplicates": 0,
+      "backlog": 195,
+      "checkpoint": 195
+    },
+    {
+      "phase": "before_stop",
+      "elapsed_s": 65.58,
+      "status": "running",
+      "attempted": 510,
+      "inserted": 405,
+      "duplicates": 0,
+      "backlog": 105,
+      "checkpoint": 405
+    },
+    {
+      "phase": "before_stop",
+      "elapsed_s": 66.39,
+      "status": "running",
+      "attempted": 645,
+      "inserted": 615,
+      "duplicates": 0,
+      "backlog": 30,
+      "checkpoint": 615
+    },
+    {
+      "phase": "old_primary_still_down",
+      "elapsed_s": 75.7,
+      "status": "running",
+      "attempted": 2025,
+      "inserted": 1980,
+      "duplicates": 0,
+      "backlog": 45,
+      "checkpoint": 1980
+    },
+    {
+      "phase": "drain",
+      "elapsed_s": 78.25,
+      "status": "paused",
+      "attempted": 2415,
+      "inserted": 2370,
+      "duplicates": 0,
+      "backlog": 45,
+      "checkpoint": 2370
+    },
+    {
+      "phase": "drain",
+      "elapsed_s": 79.06,
+      "status": "paused",
+      "attempted": 2415,
+      "inserted": 2415,
+      "duplicates": 0,
+      "backlog": 0,
+      "checkpoint": 2415
+    }
+  ],
+  "images": {
+    "content_api": "codex-mongo-smoke-content_api",
+    "content_worker": "codex-mongo-smoke-content_worker",
+    "ingestion_api": "codex-mongo-smoke-ingestion_api",
+    "ingestion_worker": "codex-mongo-smoke-ingestion_worker",
+    "mongo": "mongo:7.0",
+    "mongo2": "mongo:7.0",
+    "mongo3": "mongo:7.0",
+    "mongo_init": "mongo:7.0",
+    "prepare_corpus": "codex-mongo-smoke-prepare_corpus",
+    "rabbitmq": "rabbitmq:4.1-management-alpine",
+    "web": "codex-mongo-smoke-web"
+  },
+  "seconds_to_observed_election": 7.62,
+  "seconds_to_verified_progress": 7.64,
+  "verified": true
+}

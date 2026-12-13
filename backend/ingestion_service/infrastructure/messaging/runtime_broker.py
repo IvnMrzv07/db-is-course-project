@@ -6,6 +6,8 @@ import os
 from uuid import UUID
 import aio_pika
 
+from ingestion_service.application.ports.replay_store import ReplayStoreUnavailable
+
 log = logging.getLogger(__name__)
 
 class Broker:
@@ -27,6 +29,7 @@ class Broker:
 
     async def consume(self, queue_name, handler, on_failure=None):
         queue = await self.channel.get_queue(queue_name)
+        outages = 0
         async with queue.iterator() as iterator:
             async for message in iterator:
                 payload = None
@@ -37,10 +40,17 @@ class Broker:
                     await handler(payload)
                 except asyncio.CancelledError:
                     raise
+                except ReplayStoreUnavailable as exc:
+                    # A Mongo failover does not consume the malformed-message retry budget.
+                    log.warning('Replay store unavailable, completion requeued queue=%s id=%s: %s',
+                                queue_name, message.message_id, exc)
+                    await asyncio.sleep(min(2 ** outages, 5))
+                    outages = min(outages + 1, 3)
+                    await self._requeue(message)
                 except Exception as exc:
                     log.exception('Batch processing failed queue=%s id=%s',queue_name,message.message_id)
                     try:
-                        attempt = max(0, int(message.headers.get('attempt', 0))) + 1
+                        attempt = max(0, int((message.headers or {}).get('attempt', 0))) + 1
                     except (ValueError, TypeError, OverflowError):
                         attempt = 1
                     try:
@@ -69,11 +79,22 @@ class Broker:
                                 await on_failure(payload,str(exc))
                         await message.ack()
                     except Exception:
-                        if not message.processed:
-                            await message.nack(requeue=True)
+                        await self._requeue(message)
                         await asyncio.sleep(2)
                 else:
-                    await message.ack()
+                    outages = 0
+                    try:
+                        await message.ack()
+                    except Exception:
+                        log.exception('Completion ack failed id=%s; broker will redeliver', message.message_id)
+
+    @staticmethod
+    async def _requeue(message):
+        try:
+            if not message.processed:
+                await message.nack(requeue=True)
+        except Exception:
+            log.exception('Completion requeue failed id=%s; broker will redeliver', message.message_id)
 
     async def close(self):
         await self.connection.close()

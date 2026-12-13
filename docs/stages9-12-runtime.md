@@ -1,5 +1,7 @@
 # Stages 9–12 runtime
 
+This archived runtime describes the original coursework experiments. The current Compose stacks use MongoDB for both Content and Ingestion. [MongoDB runtime and migration](mongo-runtime.md)
+
 ## Ownership and boundaries
 
 Content owns `source_documents`, `committed_batches`, `corpus_counters` and `outbox` in MongoDB `content`. Ingestion owns `replay_jobs`, `replay_batches` and `replay_outbox` in its PostgreSQL database. No service reads another service's database. RabbitMQ transports version-1 JSON batches and completions. Nginx routes `/api/v1/replays` and `/api/v1/snapshots` to Ingestion; other API paths go to Content.

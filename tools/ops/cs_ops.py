@@ -81,6 +81,10 @@ class Stand:
             raise OpsError(f'{method} {path}: HTTP {exc.code} {exc.read().decode(errors="replace")[:300]}') from exc
         except urllib.error.URLError as exc:
             raise OpsError(f'{method} {path}: {exc.reason}') from exc
+        except TimeoutError as exc:
+            raise OpsError(f'{method} {path}: timed out') from exc
+        except ConnectionError as exc:
+            raise OpsError(f'{method} {path}: {exc}') from exc
 
 
 def job_arguments(job: dict) -> list[str]:

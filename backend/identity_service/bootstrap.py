@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from identity_service.settings import Settings
-from identity_service.infrastructure.database.unit_of_work_adapter import PostgresUnitOfWork
-from identity_service.infrastructure.database.repositories.postgres_user_repository import PostgresUserRepository
-from identity_service.infrastructure.database.repositories.postgres_bookmark_repository import PostgresBookmarkRepository
+from identity_service.infrastructure.database.unit_of_work_adapter import DatabaseUnitOfWork
+from identity_service.infrastructure.database.repositories.user_repository_adapter import UserRepositoryAdapter
+from identity_service.infrastructure.database.repositories.bookmark_repository_adapter import BookmarkRepositoryAdapter
 from identity_service.infrastructure.security.password_hasher_adapter import PasswordHashingAdapter
 from identity_service.infrastructure.security.credential_issuer_adapter import CredentialIssuerAdapter
 from identity_service.application.services.commands.account_command_service import AccountCommandService
@@ -33,9 +33,9 @@ def build_container(settings: Settings) -> Container:
     Create request/job-scoped units of work when implementing runtime lifecycles.
     Empty connection strings are placeholders here, not valid deployment defaults.
     """
-    uow = PostgresUnitOfWork(connection_url=settings.database_url or "")
-    user_repo = PostgresUserRepository(connection_url=settings.database_url or "")
-    bookmark_repo = PostgresBookmarkRepository(connection_url=settings.database_url or "")
+    uow = DatabaseUnitOfWork(connection_url=settings.database_url or "")
+    user_repo = UserRepositoryAdapter(connection_url=settings.database_url or "")
+    bookmark_repo = BookmarkRepositoryAdapter(connection_url=settings.database_url or "")
     hasher = PasswordHashingAdapter(connection_url=settings.database_url or "")
     credentials = CredentialIssuerAdapter(connection_url=settings.database_url or "")
     account_command_service = AccountCommandService(users=user_repo, hasher=hasher, credentials=credentials, unit_of_work=uow)

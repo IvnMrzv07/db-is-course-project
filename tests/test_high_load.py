@@ -25,7 +25,7 @@ from contracts.load_ids import MAX_INDEX, load_document_id
 from contracts.messages import SEARCH_INDEX_QUEUE
 from ingestion_service.application.services.commands.replay_operations import ReplayOperations
 from ingestion_service.infrastructure.database.replay_store import (
-    PostgresReplayStore, ProductionLimits, SnapshotChanged, next_production)
+    MongoReplayStore, ProductionLimits, SnapshotChanged, next_production)
 from ingestion_service.infrastructure.datasets.load_generator import (
     BASE_FILE, MANIFEST_FILE, load_snapshots, prepare_load_base)
 from ingestion_service.infrastructure.datasets.prepare_corpus import convert
@@ -249,7 +249,7 @@ def test_pacing_does_not_accumulate_staging_time():
 
 
 def test_outbox_reference_is_rebuilt_from_the_immutable_snapshot():
-    store = PostgresReplayStore(None, '.')
+    store = MongoReplayStore(None, '.')
     records = SimpleNamespace(window=lambda job, created, start, end: list(range(100))[start:end])
     store.catalog['kaggle-cs'] = ({'jsonl_sha256': 'hash'}, records)
     job, created = str(uuid4()), '2026-11-25T10:00:00+00:00'
@@ -336,7 +336,7 @@ def test_load_base_is_verified(load_catalog, tmp_path):
 
 def test_content_stores_load_documents_without_search_events(load_catalog):
     _, catalog = load_catalog
-    store = PostgresReplayStore(None, '.')
+    store = MongoReplayStore(None, '.')
     store.catalog.update(catalog)
     reference = {'schema_version': 2, 'batch_id': str(uuid4()), 'job_id': str(uuid4()), 'prepared_at': STARTED.isoformat(),
                  'snapshot_id': 'load-cs', 'snapshot_hash': catalog['load-cs'][0]['jsonl_sha256'], 'start': 0, 'end': 20}

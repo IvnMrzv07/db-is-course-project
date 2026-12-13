@@ -1,0 +1,61 @@
+{
+  "job_status": "completed",
+  "inserted": 20675,
+  "checkpoint": 20675,
+  "backlog": 0,
+  "detail_id": "0001e13d-ee53-573e-98bf-6d7d99cb03c8",
+  "detail_title": "Fnatic vs Cloud9 — Perfect World Shanghai Major 2024 — Ancient",
+  "metrics": {
+    "top_players": {
+      "matched_documents": 10753,
+      "first_row": {
+        "player_id": "2041",
+        "name": "m0NESY (Ilya Osipov), RU",
+        "documents": 470,
+        "kills": 8356,
+        "deaths": 6063,
+        "assists": 2247,
+        "adr_sum": 38572.1,
+        "adr_n": 470,
+        "kast_sum": 35902.7,
+        "kast_n": 470,
+        "kd": 1.38,
+        "kills_per_document": 17.78,
+        "avg_adr": 82.1,
+        "avg_kast": 76.4
+      }
+    },
+    "top_teams": {
+      "matched_documents": 9922,
+      "first_row": {
+        "corpus_scope": "kaggle-cs",
+        "team_key": "betboom team",
+        "name": "BetBoom Team",
+        "series": 303,
+        "wins": 191,
+        "losses": 112,
+        "draws": 0,
+        "unknown_results": 0,
+        "win_share": 0.6304
+      }
+    },
+    "map_pool": {
+      "matched_documents": 10753,
+      "first_row": {
+        "map_name": "Ancient",
+        "maps": 1852,
+        "scored": 1852,
+        "rounds": 40328,
+        "margin": 9780,
+        "team1_wins": 974,
+        "team2_wins": 878,
+        "draws": 0,
+        "share": 0.1722,
+        "avg_rounds": 21.78,
+        "avg_margin": 5.28,
+        "team1_win_share": 0.526
+      }
+    }
+  },
+  "search_documents": 99
+}

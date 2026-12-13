@@ -10,6 +10,8 @@ from content_service.presentation.api.controllers.distributed_aggregation_contro
 from content_service.infrastructure.database.cluster_status import MongoClusterStatus
 from content_service.application.services.queries.cluster_status_query_service import ClusterStatusQueryService
 from content_service.presentation.api.controllers.cluster_status_controller import ClusterStatusController
+from content_service.application.services.queries.player_profile_query_service import PlayerProfileQueryService
+from content_service.infrastructure.database.player_profiles import MongoPlayerProfiles
 
 def search_index_events_enabled() -> bool:
     """`search.index` events are opt-in (SEARCH_INDEX_EVENTS=1): only stands with a search worker enable them."""
@@ -31,3 +33,7 @@ def build_distributed_controller(client) -> DistributedAggregationController:
 
 def build_cluster_controller(client) -> ClusterStatusController:
     return ClusterStatusController(ClusterStatusQueryService(MongoClusterStatus(client)))
+
+
+def build_player_profiles(client) -> PlayerProfileQueryService:
+    return PlayerProfileQueryService(MongoPlayerProfiles(client.get_database('content')))

@@ -2,11 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { DocumentView, type Doc } from './DocumentView';
 
 type Bucket = {value:string; count:number};
-type Hit = {id:string; score:number|null; title:string; snippet:string; highlights:Record<string,string[]>;
+type Hit = {id:string; title:string; snippet:string; highlights:Record<string,string[]>;
   corpus_scope:string; is_synthetic:boolean; document_type:'series'|'map'; map_name:string|null;
   team1:string|null; team2:string|null; tournament:string|null; played_at:string|null};
-type Result = {status:'found'|'empty'; degraded:boolean; total:number; total_relation:string; max_score:number|null;
-  hits:Hit[]; took_ms:number|null; elapsed_ms:number; facets:Record<string,Bucket[]>; page:number; page_size:number};
+type Result = {status:'found'|'empty'; degraded:boolean; total:number; total_relation:string;
+  hits:Hit[]; took_ms:number|null; elapsed_ms:number; cache_hit?:boolean; facets:Record<string,Bucket[]>; page:number; page_size:number};
 type IndexStatus = {status:string; documents:number; by_corpus_scope:Record<string,number>; cluster:{health:string}};
 type Fallback = {items:Doc[]; total:number};
 type Filters = {q:string; mode:string; corpus_scope:string; document_type:string; map_name:string; include_synthetic:boolean};
@@ -92,6 +92,18 @@ export function Search() {
   const [openError,setOpenError] = useState('');
   const dialog = useRef<HTMLDialogElement>(null); const opener = useRef<HTMLElement|null>(null);
 
+  useEffect(() => {
+    function syncSearch() {
+      if (location.hash.split('?')[0] !== '#search') return;
+      const filters = fromLocation();
+      setDraft(filters);
+      setApplied(filters);
+      setPage(1);
+    }
+    addEventListener('hashchange', syncSearch);
+    return () => removeEventListener('hashchange', syncSearch);
+  }, []);
+
   useEffect(()=>{const abort=new AbortController();
     getJson('/search/status',abort.signal).then(setIndex).catch(()=>{if(!abort.signal.aborted)setIndex(null);});
     return()=>abort.abort();},[refresh]);
@@ -150,7 +162,7 @@ export function Search() {
 
     <div className="results-heading" aria-live="polite">
       <span>{state.kind==='loading'?'Пошук…':state.kind==='result'?`${state.result.total_relation==='gte'?'понад ':''}${fmt(state.result.total)} документів`:state.kind==='degraded'?'Резервний режим':'Помилка'}</span>
-      {state.kind==='result'&&<small className="timing">Elasticsearch: {state.result.took_ms??'—'} мс · сервіс: {fmt(state.result.elapsed_ms,1)} мс · сортування за релевантністю (_score)</small>}
+      {state.kind==='result'&&<small className="timing">{state.result.cache_hit?'Кеш Redis':`Elasticsearch · ${state.result.took_ms??'—'} мс`} · сервіс {fmt(state.result.elapsed_ms,1)} мс</small>}
     </div>
 
     {state.kind==='result'&&state.result.degraded&&<div className="notice warn" role="status">Відповідь неповна: пошуковий рушій перевищив ліміт часу. Уточніть запит або повторіть пізніше.</div>}
@@ -164,10 +176,10 @@ export function Search() {
       <p>Спробуйте режим «Будь-яке слово» або «З урахуванням опечаток», зніміть фільтри чи увімкніть синтетичні записи.</p></div>}
 
     <div className="documents" aria-busy={state.kind==='loading'}>
-      {state.kind==='result'&&state.result.hits.map(hit=><SearchHit key={hit.id} hit={hit} max={state.result.max_score} open={open}/>)}
+      {state.kind==='result'&&state.result.hits.map(hit=><SearchHit key={hit.id} hit={hit} open={open}/>)}
       {state.kind==='degraded'&&state.fallback?.items.map(doc=><button className="document" key={doc.id} onClick={()=>void open(doc.id)}>
         <span className={'doc-icon '+doc.metadata.document_type}>{doc.metadata.document_type==='series'?'M':'К'}</span>
-        <div><div className="doc-meta">{doc.metadata.document_type==='series'?'ПІДСУМОК МАТЧУ':'РЕЗУЛЬТАТ КАРТИ'} · {doc.metadata.played_at?.slice(0,10)} · без оцінки релевантності</div><h3>{doc.title}</h3></div><span className="arrow">↗</span></button>)}
+        <div><div className="doc-meta">{doc.metadata.document_type==='series'?'ПІДСУМОК МАТЧУ':'РЕЗУЛЬТАТ КАРТИ'} · {doc.metadata.played_at?.slice(0,10)}</div><h3>{doc.title}</h3></div><span className="arrow" aria-hidden="true">↗</span></button>)}
     </div>
     {(state.kind==='result'||state.kind==='degraded')&&total>0&&<nav className="pagination" aria-label="Сторінки результатів пошуку">
       <span>Сторінка {page} із {lastPage}{total>10000?' (перші 10 000 результатів)':''}</span>
@@ -176,9 +188,8 @@ export function Search() {
   </section>;
 }
 
-function SearchHit({hit,max,open}:{hit:Hit;max:number|null;open:(id:string)=>void}) {
+function SearchHit({hit,open}:{hit:Hit;open:(id:string)=>void}) {
   const fragments = Object.entries(hit.highlights).filter(([field])=>!['title','team1','team2','map_name'].includes(field));
-  const relative = hit.score!==null&&max?Math.max(4,Math.round(hit.score/max*100)):0;
   return <button className={'document search-hit'+(hit.is_synthetic?' synthetic':'')} onClick={()=>open(hit.id)}>
     <span className={'doc-icon '+hit.document_type}>{hit.document_type==='series'?'M':'К'}</span>
     <div className="hit-body">
@@ -190,6 +201,6 @@ function SearchHit({hit,max,open}:{hit:Hit;max:number|null;open:(id:string)=>voi
         <dt>{FIELD[field]??field}</dt><dd>{parts.map((p,i)=><span key={i} className="fragment"><Highlighted text={p}/>{i<parts.length-1?' … ':''}</span>)}</dd></React.Fragment>)}</dl>
         :<p className="snippet">{hit.snippet}</p>}
     </div>
-    <span className="score" title="Оцінка релевантності Elasticsearch (BM25, _score)"><small>_score</small><strong>{hit.score===null?'—':hit.score.toFixed(2)}</strong><i style={{width:relative+'%'}}/></span>
+    <span className="arrow" aria-hidden="true">↗</span>
   </button>;
 }

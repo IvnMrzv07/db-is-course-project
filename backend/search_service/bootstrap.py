@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from search_service.settings import Settings
-from search_service.infrastructure.database.unit_of_work_adapter import PostgresUnitOfWork
+from search_service.infrastructure.database.unit_of_work_adapter import DatabaseUnitOfWork
 from search_service.infrastructure.search.search_reader_adapter import ElasticsearchReader
 from search_service.infrastructure.cache.search_cache_adapter import RedisSearchCache
 from search_service.infrastructure.search.search_history_adapter import ElasticsearchHistory
@@ -30,7 +30,7 @@ def build_container(settings: Settings) -> Container:
     Create request/job-scoped units of work when implementing runtime lifecycles.
     Empty connection strings are placeholders here, not valid deployment defaults.
     """
-    uow = PostgresUnitOfWork(connection_url=settings.database_url or "")
+    uow = DatabaseUnitOfWork(connection_url=settings.database_url or "")
     reader = ElasticsearchReader(connection_url=settings.search_url or "")
     cache = RedisSearchCache(connection_url=settings.cache_url or "")
     history = ElasticsearchHistory(connection_url=settings.search_url or "")

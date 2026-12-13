@@ -1,0 +1,62 @@
+{
+  "scenario": {
+    "name": "E2-30min-pause",
+    "snapshot": "load-cs",
+    "rate": 0,
+    "steps": [
+      {
+        "run": 1800
+      },
+      {
+        "pause": 60
+      },
+      {
+        "run": 75
+      }
+    ],
+    "probe_rps": 0
+  },
+  "error": "ConnectError: [Errno -3] Temporary failure in name resolution",
+  "finished_at": "2026-12-12T13:20:36.008907+00:00",
+  "shards": [
+    "shard1RS",
+    "shard2RS",
+    "shard3RS"
+  ],
+  "events": [
+    {
+      "t": 0.11,
+      "event": "scenario",
+      "name": "E2-30min-pause",
+      "shards": [
+        "shard1RS",
+        "shard2RS",
+        "shard3RS"
+      ]
+    },
+    {
+      "t": 0.73,
+      "event": "job",
+      "id": "2fe2d0d1-4b4d-4856-a4de-7eb95c5fa05a"
+    },
+    {
+      "t": 198.22,
+      "event": "error",
+      "error": "ConnectError: [Errno -3] Temporary failure in name resolution"
+    }
+  ],
+  "phases": [
+    {
+      "phase": "1-run",
+      "seconds": 186,
+      "documents": 157000,
+      "median": 1000.0,
+      "first_minute": 1000.0,
+      "last_minute": 500.0
+    }
+  ],
+  "slowdown": {
+    "baseline": 990.1,
+    "started_at": null
+  }
+}

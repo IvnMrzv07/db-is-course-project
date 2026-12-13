@@ -1,36 +1,26 @@
 # Module and Class Diagrams
 
-The class diagrams reference classes in the current skeleton. Interface realization arrows represent nominal or structural Python protocol implementation. Method execution, HTTP route registration, database topology, and broker operation are planned, not deployed.
+## Running modules
 
-Each diagram is also stored as an editable `.mmd` source. The diagrams select representative interactions rather than placing every DTO on one unreadable page; [Code inventory](code-inventory.md) lists the complete class set.
+The `cs-sharded` Compose project runs MongoDB 7 as three single-member shard replica sets, one single-member config server replica set and a `mongos` router. Both Ingestion and Content use the router and own separate MongoDB databases. `content.source_documents` uses `{_id: "hashed"}`. The other Content collections and the Ingestion collections remain on their respective database primary shards. The default `cs-coursework` project uses one MongoDB member and combines the two Content worker roles in one process. The `cs-replicated` overlay runs that same application with three voting MongoDB members. Full-text search requires `cs-sharded`.
 
-## Modules
+Nginx routes `/api/v1/replays` and `/api/v1/snapshots` to Ingestion, and `/api/v1/search` and `/api/v1/search/status` to Search. Content handles `/api/v1/documents`, `/api/v1/corpus/statistics`, `/api/v1/cluster/status` and `/api/v1/distributed/map-reduce`. The Statistics and Distributed Queries pages use the distributed route. Statistics offers players by series or map, teams by series, and map counts. MongoDB combines shard results before Content returns them. [Runtime details](stages9-12-runtime.md)
 
-[Editable Mermaid source](diagrams/modules.mmd)
+[Editable Mermaid source](diagrams/modules.mmd) · [PNG](diagrams/images/modules.png)
 
-```mermaid
-flowchart TB
-    UI[React UI and dashboard] --> Proxy[Nginx]
-    Proxy --> Content[Content API]
-    Proxy --> Ingestion[Ingestion API]
-    Content --> Mongo[(MongoDB - one node rs0)]
-    Ingestion --> PG[(PostgreSQL - ingestion database)]
-    CSV[Combined CSV snapshot] --> Prepare[Deterministic JSONL preparation]
-    Prepare --> Producer[Ingestion worker]
-    Producer --> PG
-    PG --> Outbox[PostgreSQL outbox dispatcher]
-    Outbox --> MQ[RabbitMQ - durable queues]
-    MQ --> Consumer[Content worker]
-    Consumer --> Mongo
-    Mongo --> Completed[MongoDB outbox dispatcher]
-    Completed --> MQ
-    MQ --> Receipt[Ingestion completion consumer]
-    Receipt --> PG
-```
+![Running modules on cs-sharded](diagrams/images/modules.png)
 
-The module overview flows from left to right. Each group keeps a service near its storage. Solid arrows show routing, storage access, and labeled broker traffic; dashed arrows show direct owner-API reads or enrichment submissions. The two Redis symbols are namespaces that may share one deployment. MongoDB represents three data shards plus separate configuration infrastructure.
+## Runtime classes
 
-Files include Kaggle and prepared corpora; provider APIs include PandaScore and optional Liquipedia. Elasticsearch includes corpus and telemetry indexes. All infrastructure remains planned. Class diagrams below show selected fields from the actual Python declarations; optional markers and some collection details are abbreviated for readability. The code inventory contains the full definitions.
+The classes in this view participate in the running Ingestion, Content and Search slices. Interface realization arrows represent Python protocol implementation. The worker and dispatcher paths are shown in the document flow below. [Code inventory](code-inventory.md)
+
+[Editable Mermaid source](diagrams/stage5-class-architecture.mmd) · [PNG](diagrams/images/stage5-class-architecture.png)
+
+![Runtime classes for Content, Ingestion and Search](diagrams/images/stage5-class-architecture.png)
+
+## Service design classes
+
+The following six diagrams record the original layered and hexagonal service designs. Competition, Identity and Analytics are skeleton packages. The running Ingestion, Content and Search slices use the classes in the runtime view above.
 
 ## Competition Classes
 
@@ -78,7 +68,7 @@ classDiagram
         update(entity, expected_version)
         delete(entity_id, expected_version)
     }
-    class PostgresMatchRepository {
+    class MatchRepositoryAdapter {
         str connection_url
     }
     class UnitOfWork {
@@ -87,7 +77,7 @@ classDiagram
         commit()
         rollback()
     }
-    class PostgresUnitOfWork {
+    class DatabaseUnitOfWork {
         str connection_url
     }
     class Match {
@@ -133,8 +123,8 @@ classDiagram
     MatchCommandService --> UnitOfWork
     MatchQueryService --> MatchRepository
     MatchQueryService --> MatchDTO
-    PostgresMatchRepository ..|> MatchRepository
-    PostgresUnitOfWork ..|> UnitOfWork
+    MatchRepositoryAdapter ..|> MatchRepository
+    DatabaseUnitOfWork ..|> UnitOfWork
     MatchRepository --> Match
     Match *-- MapResult
     MapResult *-- PlayerMapStats
@@ -291,7 +281,7 @@ classDiagram
         compare(query)
         recommend_matches(team_id, limit)
     }
-    class PostgresStatisticsReader {
+    class StatisticsReaderAdapter {
         str connection_url
     }
     class ComparisonCache {
@@ -309,7 +299,7 @@ classDiagram
         <<interface>>
         find_connections(player_id, max_depth)
     }
-    class PostgresRelationshipReader {
+    class RelationshipReaderAdapter {
         str connection_url
     }
     class RecommendationService {
@@ -326,20 +316,20 @@ classDiagram
         apply(event)
         rebuild()
     }
-    class PostgresStatisticsProjection {
+    class StatisticsProjectionAdapter {
         str connection_url
     }
     ComparisonServiceController --> ComparisonService
     ComparisonService --> StatisticsReader
     ComparisonService --> ComparisonCache
-    PostgresStatisticsReader ..|> StatisticsReader
+    StatisticsReaderAdapter ..|> StatisticsReader
     RedisComparisonCache ..|> ComparisonCache
     RelationshipService --> RelationshipReader
-    PostgresRelationshipReader ..|> RelationshipReader
+    RelationshipReaderAdapter ..|> RelationshipReader
     RecommendationService --> StatisticsReader
     StatisticsEventConsumer --> StatisticsProjectionService
     StatisticsProjectionService --> StatisticsProjection
-    PostgresStatisticsProjection ..|> StatisticsProjection
+    StatisticsProjectionAdapter ..|> StatisticsProjection
     class ComparisonQuery {
         UUID team1_id
         UUID team2_id
@@ -488,7 +478,7 @@ classDiagram
     class UserRepository {
         <<interface>>
     }
-    class PostgresUserRepository {
+    class UserRepositoryAdapter {
         str connection_url
     }
     class PasswordHasher {
@@ -517,7 +507,7 @@ classDiagram
     class BookmarkRepository {
         <<interface>>
     }
-    class PostgresBookmarkRepository {
+    class BookmarkRepositoryAdapter {
         str connection_url
     }
     AccountCommandServiceController --> AccountCommandService
@@ -527,12 +517,12 @@ classDiagram
     AccountCommandService --> AccountDTO
     AccountQueryService --> UserRepository
     AccountQueryService --> AccountDTO
-    PostgresUserRepository ..|> UserRepository
+    UserRepositoryAdapter ..|> UserRepository
     PasswordHashingAdapter ..|> PasswordHasher
     CredentialIssuerAdapter ..|> CredentialIssuer
     BookmarkCommandService --> BookmarkRepository
     BookmarkQueryService --> BookmarkRepository
-    PostgresBookmarkRepository ..|> BookmarkRepository
+    BookmarkRepositoryAdapter ..|> BookmarkRepository
     class User {
         UUID id
         int version
@@ -576,7 +566,7 @@ classDiagram
     class ReplayJobRepository {
         <<interface>>
     }
-    class PostgresReplayJobRepository {
+    class ReplayJobRepositoryAdapter {
         str connection_url
     }
     class RateController {
@@ -640,7 +630,7 @@ classDiagram
     ReplayCommandService --> RateController
     ReplayCommandService --> DatasetReader
     ReplayCommandService --> CommandPublisher
-    PostgresReplayJobRepository ..|> ReplayJobRepository
+    ReplayJobRepositoryAdapter ..|> ReplayJobRepository
     AsyncioRateController ..|> RateController
     KaggleAndTextFileReader ..|> DatasetReader
     RabbitMQCommandPublisher ..|> CommandPublisher
@@ -679,31 +669,8 @@ classDiagram
 
 ## Document Flow
 
-[Editable Mermaid source](diagrams/document-flow.mmd)
+The sequence follows an import batch through both durable outboxes, then shows how aggregation and full-text search read the data. The MongoDB lifelines refer to separate logical databases reached through the same `mongos`. The `load-cs` workload skips search indexing. A broker ACK follows the successful database operation in each consumer shown here.
 
-```mermaid
-sequenceDiagram
-    actor Operator
-    participant UI as React UI
-    participant I as Ingestion API / worker
-    participant P as PostgreSQL
-    participant Q as RabbitMQ
-    participant C as Content worker / API
-    participant M as MongoDB
-    Operator->>UI: Start replay
-    UI->>I: POST /api/v1/replays
-    I->>P: Persist job
-    I-->>UI: 202 job ID
-    I->>P: Persist batch + outbox + produced offset
-    P-->>Q: Outbox publish with confirmation
-    Q->>C: Corpus batch
-    C->>M: Transaction: documents + receipt + outbox + counter
-    C-->>Q: ACK after commit
-    M-->>Q: Completion outbox publish
-    Q->>I: Completion
-    I->>P: Idempotent progress update
-    UI->>C: GET /api/v1/documents
-    C->>M: Repository query
-    M-->>C: Documents
-    C-->>UI: Page of documents
-```
+[Editable Mermaid source](diagrams/document-flow.mmd) · [PNG](diagrams/images/document-flow.png)
+
+![Replay, aggregation and search flow on cs-sharded](diagrams/images/document-flow.png)

@@ -11,7 +11,7 @@ classDiagram
         compare(query)
         recommend_matches(team_id, limit)
     }
-    class PostgresStatisticsReader {
+    class StatisticsReaderAdapter {
         str connection_url
     }
     class ComparisonCache {
@@ -29,7 +29,7 @@ classDiagram
         <<interface>>
         find_connections(player_id, max_depth)
     }
-    class PostgresRelationshipReader {
+    class RelationshipReaderAdapter {
         str connection_url
     }
     class RecommendationService {
@@ -46,20 +46,20 @@ classDiagram
         apply(event)
         rebuild()
     }
-    class PostgresStatisticsProjection {
+    class StatisticsProjectionAdapter {
         str connection_url
     }
     ComparisonServiceController --> ComparisonService
     ComparisonService --> StatisticsReader
     ComparisonService --> ComparisonCache
-    PostgresStatisticsReader ..|> StatisticsReader
+    StatisticsReaderAdapter ..|> StatisticsReader
     RedisComparisonCache ..|> ComparisonCache
     RelationshipService --> RelationshipReader
-    PostgresRelationshipReader ..|> RelationshipReader
+    RelationshipReaderAdapter ..|> RelationshipReader
     RecommendationService --> StatisticsReader
     StatisticsEventConsumer --> StatisticsProjectionService
     StatisticsProjectionService --> StatisticsProjection
-    PostgresStatisticsProjection ..|> StatisticsProjection
+    StatisticsProjectionAdapter ..|> StatisticsProjection
     class ComparisonQuery {
         UUID team1_id
         UUID team2_id

@@ -11,7 +11,7 @@ from analytics_service.application.dtos.recommendation_dto import Recommendation
 
 
 @dataclass(kw_only=True)
-class PostgresStatisticsReader:
+class StatisticsReaderAdapter:
     """Concrete technology adapter stub; all I/O remains unimplemented."""
 
     connection_url: str

@@ -1,0 +1,2791 @@
+{
+  "cache_enabled": true,
+  "requested_rps": 12,
+  "seconds": 33.07,
+  "requests": 396,
+  "actual_rps": 11.97,
+  "errors": 2,
+  "statuses": {
+    "200": 394,
+    "503": 2
+  },
+  "cache_hits": 84,
+  "p50_ms": 1232.81,
+  "p95_ms": 5400.66,
+  "p99_ms": 6045.72,
+  "max_ms": 6093.68,
+  "samples": [
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 3299.76,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 4026.28,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 4855.17,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 5510.84,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 5613.95,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 6060.99,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 5863.07,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 4979.7,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 5395.12,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 5197.74,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 4724.59,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 5673.33,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 5445.8,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 5811.36,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 6093.68,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 503,
+      "ms": 6684.45,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 503,
+      "ms": 6451.64,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 4862.34,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 5211.42,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 5187.01,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 4915.55,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 991.86,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 1039.86,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1219.0,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 890.4,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 5724.83,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 5644.93,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 5858.89,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 5021.7,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 4887.65,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 5400.66,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 6038.82,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 5026.23,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 5282.76,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 579.33,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 507.65,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 500.97,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1299.43,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1328.93,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 1166.99,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 1232.81,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 1483.19,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1307.02,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1182.93,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 1245.05,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 1056.13,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1310.39,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1094.85,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 714.83,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 682.74,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 802.5,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 783.73,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 3803.77,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 802.22,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 769.4,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 830.82,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 834.23,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 846.64,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 803.48,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 815.83,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 814.6,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 844.74,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 825.83,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 838.14,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 811.76,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 849.65,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 819.19,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 780.92,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 860.68,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 795.78,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 785.79,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 809.25,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 820.59,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 839.13,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 781.15,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 817.25,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 784.13,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 817.52,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 715.37,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 812.78,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 697.51,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 723.65,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 709.17,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 718.44,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 4676.12,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1183.87,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 1107.99,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1228.36,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1164.12,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 1150.13,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 5030.59,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 4964.48,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 4894.77,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 5133.82,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 5314.85,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 5137.59,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 4361.82,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 4910.51,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 4877.59,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 5281.56,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 4038.73,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 5091.24,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 4321.14,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 5717.81,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 4777.19,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 4442.04,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 4859.53,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 4291.72,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 4407.49,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 5101.19,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 5367.35,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 4690.13,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 5755.38,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 5758.25,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 5977.23,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 5931.43,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 6067.74,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 6045.72,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 5059.52,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 4425.23,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 843.88,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 939.85,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 920.04,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 872.58,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 665.82,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 923.37,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 956.1,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 726.34,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 749.47,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1126.87,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 681.77,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 696.46,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 683.11,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 709.34,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 1071.27,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 706.45,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 737.22,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 714.59,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 727.13,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1145.26,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1314.69,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1296.11,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1184.64,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 1184.22,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1277.41,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1214.03,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 1120.03,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 970.43,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1050.57,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1263.6,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 980.66,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 950.73,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 663.87,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1700.35,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 862.31,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1641.76,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1237.75,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 1615.23,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1132.89,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1826.2,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 2279.43,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1759.63,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 2558.08,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 2215.94,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 1644.56,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 2242.11,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 2398.31,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 2632.54,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 3291.54,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 1828.01,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 2171.18,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 2836.98,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 2734.2,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 2839.45,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 3165.2,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 2702.03,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 2387.75,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 3051.63,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 1645.29,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 3258.82,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1979.38,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 2114.11,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 2640.32,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 2582.02,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 1403.19,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 654.51,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 3628.09,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 607.6,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 488.46,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 442.12,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1616.85,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 2269.48,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 1259.08,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 659.54,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 648.68,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 2804.31,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1938.11,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 1490.71,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 2187.37,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 2370.37,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 1319.46,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 2036.21,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1205.3,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 1197.86,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1451.82,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 1222.39,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 706.41,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 1520.4,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 521.22,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 1590.4,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1676.75,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 2780.64,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 2033.13,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 2875.79,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 2558.53,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 2028.23,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 3264.9,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 3840.29,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 3079.33,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 3385.1,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 4672.77,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 2951.94,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1781.87,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 3172.62,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 4551.38,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 3316.69,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 2424.86,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 2295.09,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 2581.11,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 2858.79,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 2799.68,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 3074.34,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 4766.11,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 3732.06,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 4033.11,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 5215.37,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 3455.44,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 2224.27,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 2676.35,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 4469.87,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 3234.23,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 2512.37,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 5109.78,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 2018.34,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 1307.58,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 959.32,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 1653.42,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 861.14,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1211.6,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 1499.45,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1798.0,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 197.26,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1678.28,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 1708.07,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 2019.85,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 1718.64,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 1566.32,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1767.47,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1972.81,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 191.42,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1795.14,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1601.63,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 2115.69,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 2085.31,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1993.79,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 2552.13,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 1863.51,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 2395.87,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 2116.79,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 2640.77,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 1858.61,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 1987.1,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 2168.75,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 1095.65,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1412.76,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 1443.13,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 2839.46,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 2487.5,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 1477.93,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 2774.65,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1094.18,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 2686.67,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1711.91,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1229.68,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 916.8,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1168.15,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 1264.15,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 1127.45,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 964.61,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 2039.36,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1761.66,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 1141.96,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 1749.8,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 2054.58,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1596.79,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 1345.15,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1458.15,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 974.2,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 781.18,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 2207.92,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 1873.85,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 230.89,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 1030.4,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1887.73,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 1233.37,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 2139.98,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 32.45,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 683.65,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 960.64,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 1183.2,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 2242.88,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1542.13,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 733.51,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 919.62,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 1016.88,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 696.35,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 213.34,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 556.91,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 176.14,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 458.11,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 135.13,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 61.65,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 598.78,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 298.31,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 262.08,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 454.78,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 275.39,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 134.1,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 352.87,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 215.63,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 413.83,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 355.8,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 312.37,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 265.96,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 109.53,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 217.4,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 194.8,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 253.18,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 186.43,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 161.53,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 132.42,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 274.52,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 219.27,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 179.56,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 365.43,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 336.67,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 337.16,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 505.52,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 196.7,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 353.84,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 245.75,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 210.25,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 250.52,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 244.72,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 242.99,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 122.56,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 272.59,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 155.82,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 232.31,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 237.65,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 213.11,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 219.62,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 95.31,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 273.51,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 233.91,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 229.2,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 149.94,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 456.6,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 149.25,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 496.25,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 463.87,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 335.45,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 287.01,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 384.84,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 327.31,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 270.57,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 159.38,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 58.46,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 617.19,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 833.84,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 724.54,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 574.96,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 468.41,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 859.26,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 830.93,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 1438.37,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 572.84,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 689.06,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Vitality Mirage",
+      "status": 200,
+      "ms": 185.96,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "nonexistentxj93",
+      "status": 200,
+      "ms": 363.48,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 628.07,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "Nuke",
+      "status": 200,
+      "ms": 572.16,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "FaZe Clan",
+      "status": 200,
+      "ms": 176.6,
+      "cache_hit": true,
+      "degraded": false
+    },
+    {
+      "q": "Fnatic",
+      "status": 200,
+      "ms": 360.07,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "IEM Katowice",
+      "status": 200,
+      "ms": 539.36,
+      "cache_hit": false,
+      "degraded": false
+    },
+    {
+      "q": "ropz",
+      "status": 200,
+      "ms": 142.63,
+      "cache_hit": true,
+      "degraded": false
+    }
+  ]
+}

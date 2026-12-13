@@ -14,6 +14,12 @@ MAX_BATCH_DOCUMENTS = 1000
 class CorpusCommandService:
     repository: CorpusStore
 
+    async def edit(self, document_id: UUID, version: int, title: str, text: str):
+        result = await self.repository.edit(document_id, version, title, text)
+        logging.getLogger(__name__).info('Edited document=%s version=%s index_pending=%s',
+                                         document_id, result['document']['version'], result['index_queued'])
+        return result
+
     async def store(self, batch: dict):
         UUID(batch['batch_id'])
         UUID(batch['job_id'])

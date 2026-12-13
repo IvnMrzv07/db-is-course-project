@@ -14,19 +14,22 @@ Both engines treat missing values the same way (missing score -> not "scored", m
 key, non-numeric player stat -> 0 / not counted), so their rows are directly comparable.
 """
 import time
+from string import ascii_lowercase, ascii_uppercase
 from bson.code import Code
-from content_service.application.dtos.distributed_query import DistributedAggregationQuery
+from content_service.application.dtos.distributed_query import TOP_METRICS, DistributedAggregationQuery
 
 SCOPES = ["kaggle-cs", "synthetic-cs"]
 MAX_TIME_MS = 60_000
 
 KEY_FIELDS = {"map_pool": "map_name", "top_players": "player_id",
+              "top_teams": ("corpus_scope", "team_key"),
               "document_types": ("corpus_scope", "document_type"), "series_scores": ("best_of", "score")}
 # (field, direction); identical for the database $sort and the Python sort of mapReduce output.
 SORT = {"map_pool": [("maps", -1), ("map_name", 1)],
         "document_types": [("corpus_scope", 1), ("document_type", 1)],
         "series_scores": [("best_of", 1), ("documents", -1), ("score", 1)],
-        "top_players": [("kills", -1), ("player_id", 1)]}
+        "top_players": [("kills", -1), ("player_id", 1)],
+        "top_teams": [("series", -1), ("corpus_scope", 1), ("team_key", 1)]}
 
 
 def build_match(query: DistributedAggregationQuery) -> dict:
@@ -64,6 +67,28 @@ def _sort_stage(metric: str) -> dict:
     return {"$sort": {path(field): direction for field, direction in SORT[metric]}}
 
 
+# Match JavaScript String.trim() so both result engines produce the same keys and display names.
+TEAM_TRIM_WHITESPACE = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+ASCII_CASE_PAIRS = list(zip(ascii_uppercase, ascii_lowercase))
+
+
+def _team_side(side: str, other_side: str) -> dict:
+    name = f"$metadata.{side}"
+    return {"name": {"$trim": {"input": _if({"$eq": [{"$type": name}, "string"]}, name, ""),
+                               "chars": TEAM_TRIM_WHITESPACE}},
+            "win": _if({"$eq": ["$metadata.winner", side]}, 1),
+            "loss": _if({"$eq": ["$metadata.winner", other_side]}, 1),
+            "draw": _if({"$eq": ["$metadata.winner", "draw"]}, 1)}
+
+
+def _ascii_team_key(name: str) -> dict:
+    # MongoDB only defines $toLower for ASCII strings. Replace ASCII capitals explicitly in mixed names.
+    mixed_name = {"$reduce": {"input": ASCII_CASE_PAIRS, "initialValue": name,
+                              "in": {"$replaceAll": {"input": "$$value", "find": {"$arrayElemAt": ["$$this", 0]},
+                                                     "replacement": {"$arrayElemAt": ["$$this", 1]}}}}}
+    return _if({"$regexMatch": {"input": name, "regex": r"[^\x00-\x7F]"}}, mixed_name, {"$toLower": name})
+
+
 def build_pipeline(query: DistributedAggregationQuery) -> list[dict]:
     metric = query.metric
     pipeline: list[dict] = [{"$match": build_match(query)}]
@@ -91,8 +116,18 @@ def build_pipeline(query: DistributedAggregationQuery) -> list[dict]:
                                  "deaths": _player_stat("deaths"), "assists": _player_stat("assists"),
                                  "adr_sum": _player_stat("adr"), "adr_n": {"$sum": _if({"$isNumber": "$metadata.players.adr"}, 1)},
                                  "kast_sum": _player_stat("kast"), "kast_n": {"$sum": _if({"$isNumber": "$metadata.players.kast"}, 1)}}}]
+    elif metric == "top_teams":
+        # The source assigns a different team_id to each series appearance, even for the same team.
+        pipeline += [
+            {"$project": {"corpus_scope": 1, "team": [_team_side("team1", "team2"), _team_side("team2", "team1")]}},
+            {"$unwind": "$team"},
+            {"$match": {"team.name": {"$ne": ""}}},
+            {"$group": {"_id": {"corpus_scope": "$corpus_scope", "team_key": _ascii_team_key("$team.name")},
+                        "name": {"$max": "$team.name"}, "series": {"$sum": 1}, "wins": {"$sum": "$team.win"},
+                        "losses": {"$sum": "$team.loss"}, "draws": {"$sum": "$team.draw"}}},
+        ]
     pipeline.append(_sort_stage(metric))
-    if metric == "top_players":
+    if metric in TOP_METRICS:
         pipeline.append({"$limit": query.limit})
     return pipeline
 
@@ -135,6 +170,18 @@ MAP_FUNCTIONS = {
           adr_sum: adr === null ? 0 : adr, adr_n: adr === null ? 0 : 1,
           kast_sum: kast === null ? 0 : kast, kast_n: kast === null ? 0 : 1});
       }""",
+    "top_teams": """
+      var scope = this.corpus_scope;
+      function team(side, other) {
+        var name = m[side];
+        if (typeof name !== 'string' || !(name = name.trim())) return;
+        var key = name.replace(/[A-Z]/g, function (letter) { return letter.toLowerCase(); });
+        emit({corpus_scope: scope, team_key: key},
+          {name: name, series: 1, wins: m.winner === side ? 1 : 0, losses: m.winner === other ? 1 : 0,
+           draws: m.winner === 'draw' ? 1 : 0});
+      }
+      team('team1', 'team2');
+      team('team2', 'team1');""",
 }
 
 # Associative and idempotent: sums every counter, keeps the greatest non-null name (same as $max).
@@ -296,7 +343,7 @@ class MongoDistributedAggregation:
         else:
             raise ValueError("Unknown engine")
         rows = sort_rows(query.metric, rows)
-        if query.metric == "top_players":
+        if query.metric in TOP_METRICS:
             rows = rows[:query.limit]
         plan = None
         if query.explain:

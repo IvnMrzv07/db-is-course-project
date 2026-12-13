@@ -1,0 +1,17 @@
+deleted 8000/65000
+deleted 16000/65000
+deleted 24000/65000
+deleted 32000/65000
+deleted 40000/65000
+deleted 48000/65000
+deleted 56000/65000
+deleted 64000/65000
+deleted 65000/65000
+{
+  "scope": "load-cs",
+  "stored_before": 65000,
+  "target": 65000,
+  "deleted": 65000,
+  "dry_run": false,
+  "stored_after": 0
+}

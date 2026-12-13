@@ -1,7 +1,8 @@
 """Request for a distributed (map-reduce style) aggregation over template_version = "2" documents."""
 from dataclasses import dataclass
 
-METRICS = ("map_pool", "document_types", "series_scores", "top_players")
+TOP_METRICS = ("top_players", "top_teams")
+METRICS = ("map_pool", "document_types", "series_scores", *TOP_METRICS)
 ENGINES = ("aggregate", "mapreduce", "both")
 SCOPES = ("all", "kaggle-cs", "synthetic-cs")
 DOCUMENT_TYPES = ("series", "map")
@@ -9,7 +10,7 @@ DOCUMENT_TYPES = ("series", "map")
 # Series and map documents describe the same match at different granularity: a series already contains
 # the totals of its maps. A metric is therefore always computed over exactly one document type, except
 # `document_types`, which only counts documents per (scope, type) and never sums values across types.
-FIXED_DOCUMENT_TYPE = {"map_pool": "map", "series_scores": "series"}
+FIXED_DOCUMENT_TYPE = {"map_pool": "map", "series_scores": "series", "top_teams": "series"}
 
 
 @dataclass(frozen=True, kw_only=True)

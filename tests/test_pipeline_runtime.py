@@ -1,6 +1,6 @@
-"""Whole write pipeline on real PostgreSQL and MongoDB (opt-in); only RabbitMQ is an in-memory double.
+"""Whole write pipeline on real MongoDB with an in-memory RabbitMQ double.
 
-TEST_MONGO_URL must be a replica set or mongos, TEST_POSTGRES_URL an isolated server.
+TEST_MONGO_URL must point to an isolated replica set or mongos.
 """
 import asyncio
 import os
@@ -8,41 +8,37 @@ from datetime import datetime
 from pathlib import Path
 from uuid import UUID, uuid4
 
-import asyncpg
 import pytest
 from pymongo import AsyncMongoClient
 
 from content_service.application.services.commands.corpus_command_service import CorpusCommandService
 from content_service.infrastructure.database.corpus_maintenance import CorpusMaintenance, LoadJob
 from content_service.infrastructure.database.corpus_repository import MongoCorpusRepository
-from ingestion_service.infrastructure.database.replay_store import PostgresReplayStore, ProductionLimits
+from ingestion_service.infrastructure.database.replay_store import MongoReplayStore, ProductionLimits
 from ingestion_service.infrastructure.datasets.load_generator import prepare_load_base
 from tests.memory_pipeline import running_pipeline, wait_until
 
-pytestmark = pytest.mark.skipif(not (os.getenv('TEST_MONGO_URL') and os.getenv('TEST_POSTGRES_URL')),
-                                reason='Requires isolated MongoDB and PostgreSQL')
+pytestmark = pytest.mark.skipif(not os.getenv('TEST_MONGO_URL'), reason='Requires isolated MongoDB')
 SNAPSHOT = Path(__file__).resolve().parents[1] / 'data' / 'synthetic' / 'synthetic-cs.csv.gz'
 
 
 def pipeline_test(limits, body):
     async def scenario(directory):
-        url, name = os.environ['TEST_POSTGRES_URL'], 'test_' + uuid4().hex
-        admin = await asyncpg.connect(url)
-        await admin.execute(f'CREATE SCHEMA {name}')
-        pool = await asyncpg.create_pool(url, min_size=1, max_size=5, server_settings={'search_path': name})
+        name = 'test_' + uuid4().hex
+        ingestion_name = name + '_ingestion'
         client = AsyncMongoClient(os.environ['TEST_MONGO_URL'], serverSelectionTimeoutMS=5000, tz_aware=True)
         try:
-            store = PostgresReplayStore(pool, directory, limits=limits)
+            store = MongoReplayStore(client[ingestion_name], directory, limits=limits)
             await store.initialize()
             repository = MongoCorpusRepository(client[name])
             await repository.initialize()
             await body(store, repository, CorpusMaintenance(client, name))
         finally:
-            await client.drop_database(name)
-            await client.close()
-            await pool.close()
-            await admin.execute(f'DROP SCHEMA {name} CASCADE')
-            await admin.close()
+            try:
+                await client.drop_database(ingestion_name)
+                await client.drop_database(name)
+            finally:
+                await client.close()
     return scenario
 
 

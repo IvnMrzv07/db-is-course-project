@@ -1,18 +1,28 @@
-%% Updated for stages 9-12; original proposal retained in git history
+%% Stage 5 system flow, refreshed to reflect the MongoDB runtime
 flowchart TB
-    UI[React UI and dashboard] --> Proxy[Nginx]
-    Proxy --> Content[Content API]
-    Proxy --> Ingestion[Ingestion API]
-    Content --> Mongo[(MongoDB - one node rs0)]
-    Ingestion --> PG[(PostgreSQL - ingestion database)]
-    CSV[Combined CSV snapshot] --> Prepare[Deterministic JSONL preparation]
-    Prepare --> Producer[Ingestion worker]
-    Producer --> PG
-    PG --> Outbox[PostgreSQL outbox dispatcher]
-    Outbox --> MQ[RabbitMQ - durable queues]
-    MQ --> Consumer[Content worker]
-    Consumer --> Mongo
-    Mongo --> Completed[MongoDB outbox dispatcher]
-    Completed --> MQ
-    MQ --> Receipt[Ingestion completion consumer]
-    Receipt --> PG
+    Web[React UI via Nginx]
+    Web -->|Replays and snapshots| Ingestion[Ingestion API]
+    Web -->|Corpus, cluster status and aggregation| Content[Content API]
+    Web -->|Full-text search and index status| Search[Search API]
+
+    CSV[CSV snapshots] --> Prepare[prepare_corpus]
+    Prepare -->|JSONL and load-cs seed| IngestionWorker[Ingestion worker]
+    IngestionWorker -->|Publish corpus.store| Broker[RabbitMQ]
+    Broker -->|Consume corpus.completed| IngestionWorker
+    Broker -->|Consume corpus.store| ContentWorker[Content worker: consume]
+    ContentDispatcher[Content dispatcher: dispatch] -->|Publish corpus.completed and search.index| Broker
+    Broker -->|Consume search.index| SearchWorker[Search worker]
+    SearchWorker -->|Bulk upsert| ES[(Elasticsearch 8)]
+    Search -->|Query index| ES
+
+    Ingestion -->|Read and write replay jobs| Router[mongos]
+    IngestionWorker -->|Manage replay batches and Ingestion outbox| Router
+    Content -->|Read documents and aggregate| Router
+    ContentWorker -->|Commit documents, receipt, counter and outbox| Router
+    ContentDispatcher -->|Read and mark Content outbox| Router
+    subgraph Mongo[MongoDB 7 sharded cluster]
+        Router -->|Cluster metadata| Config[(cfg1: cfgRS)]
+        Router --> Shard1[(shard1: shard1RS)]
+        Router --> Shard2[(shard2: shard2RS)]
+        Router --> Shard3[(shard3: shard3RS)]
+    end

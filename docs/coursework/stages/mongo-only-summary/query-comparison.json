@@ -1,0 +1,824 @@
+{
+  "collected_at": "2026-12-12T15:49:48.172667+00:00",
+  "mongodb_version": "7.0.48",
+  "namespace": "content.source_documents",
+  "shards": [
+    "shard1RS",
+    "shard2RS",
+    "shard3RS"
+  ],
+  "sample_scope": "kaggle-cs",
+  "condition": "idle after Kaggle import",
+  "ids_selected": 150,
+  "ids_measured": 150,
+  "sample_ids_sha256": "dff6923481e95cff456e743792db2e4171109ab054fdce4719e12da06a1f817f",
+  "warmup_pairs": 20,
+  "latency_ms": {
+    "targeted": {
+      "samples": 150,
+      "p50": 3.1486,
+      "p95": 11.7968,
+      "p99": 16.0157,
+      "max": 25.3537
+    },
+    "scatter": {
+      "samples": 150,
+      "p50": 4.2342,
+      "p95": 15.2289,
+      "p99": 26.676,
+      "max": 28.6179
+    }
+  },
+  "plans": {
+    "targeted": [
+      {
+        "stage": "SINGLE_SHARD",
+        "shards": [
+          "shard1RS"
+        ],
+        "returned": 1,
+        "keys_examined": 1,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard1RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SINGLE_SHARD",
+        "shards": [
+          "shard1RS"
+        ],
+        "returned": 1,
+        "keys_examined": 1,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard1RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SINGLE_SHARD",
+        "shards": [
+          "shard2RS"
+        ],
+        "returned": 1,
+        "keys_examined": 1,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard2RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SINGLE_SHARD",
+        "shards": [
+          "shard3RS"
+        ],
+        "returned": 1,
+        "keys_examined": 1,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SINGLE_SHARD",
+        "shards": [
+          "shard2RS"
+        ],
+        "returned": 1,
+        "keys_examined": 1,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard2RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SINGLE_SHARD",
+        "shards": [
+          "shard3RS"
+        ],
+        "returned": 1,
+        "keys_examined": 1,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SINGLE_SHARD",
+        "shards": [
+          "shard3RS"
+        ],
+        "returned": 1,
+        "keys_examined": 1,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SINGLE_SHARD",
+        "shards": [
+          "shard3RS"
+        ],
+        "returned": 1,
+        "keys_examined": 1,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SINGLE_SHARD",
+        "shards": [
+          "shard3RS"
+        ],
+        "returned": 1,
+        "keys_examined": 1,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SINGLE_SHARD",
+        "shards": [
+          "shard2RS"
+        ],
+        "returned": 1,
+        "keys_examined": 1,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard2RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SINGLE_SHARD",
+        "shards": [
+          "shard3RS"
+        ],
+        "returned": 1,
+        "keys_examined": 1,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SINGLE_SHARD",
+        "shards": [
+          "shard1RS"
+        ],
+        "returned": 1,
+        "keys_examined": 1,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard1RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      }
+    ],
+    "scatter": [
+      {
+        "stage": "SHARD_MERGE_SORT",
+        "shards": [
+          "shard1RS",
+          "shard2RS",
+          "shard3RS"
+        ],
+        "returned": 3,
+        "keys_examined": 3,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard1RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard2RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SHARD_MERGE_SORT",
+        "shards": [
+          "shard1RS",
+          "shard2RS",
+          "shard3RS"
+        ],
+        "returned": 3,
+        "keys_examined": 3,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard2RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard1RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SHARD_MERGE_SORT",
+        "shards": [
+          "shard1RS",
+          "shard2RS",
+          "shard3RS"
+        ],
+        "returned": 3,
+        "keys_examined": 3,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard1RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard2RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SHARD_MERGE_SORT",
+        "shards": [
+          "shard1RS",
+          "shard2RS",
+          "shard3RS"
+        ],
+        "returned": 3,
+        "keys_examined": 3,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard1RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard2RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SHARD_MERGE_SORT",
+        "shards": [
+          "shard1RS",
+          "shard2RS",
+          "shard3RS"
+        ],
+        "returned": 3,
+        "keys_examined": 3,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard2RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard1RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SHARD_MERGE_SORT",
+        "shards": [
+          "shard1RS",
+          "shard2RS",
+          "shard3RS"
+        ],
+        "returned": 3,
+        "keys_examined": 3,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard2RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard1RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SHARD_MERGE_SORT",
+        "shards": [
+          "shard1RS",
+          "shard2RS",
+          "shard3RS"
+        ],
+        "returned": 3,
+        "keys_examined": 3,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard1RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard2RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SHARD_MERGE_SORT",
+        "shards": [
+          "shard1RS",
+          "shard2RS",
+          "shard3RS"
+        ],
+        "returned": 3,
+        "keys_examined": 3,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard1RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard2RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SHARD_MERGE_SORT",
+        "shards": [
+          "shard1RS",
+          "shard2RS",
+          "shard3RS"
+        ],
+        "returned": 3,
+        "keys_examined": 3,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard1RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard2RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SHARD_MERGE_SORT",
+        "shards": [
+          "shard1RS",
+          "shard2RS",
+          "shard3RS"
+        ],
+        "returned": 3,
+        "keys_examined": 3,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard2RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard1RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SHARD_MERGE_SORT",
+        "shards": [
+          "shard1RS",
+          "shard2RS",
+          "shard3RS"
+        ],
+        "returned": 3,
+        "keys_examined": 3,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard2RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard1RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      },
+      {
+        "stage": "SHARD_MERGE_SORT",
+        "shards": [
+          "shard1RS",
+          "shard2RS",
+          "shard3RS"
+        ],
+        "returned": 3,
+        "keys_examined": 3,
+        "docs_examined": 0,
+        "per_shard": {
+          "shard1RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard2RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          },
+          "shard3RS": {
+            "keys_examined": 1,
+            "docs_examined": 0
+          }
+        }
+      }
+    ]
+  },
+  "samples_ms": {
+    "targeted": [
+      6.2702,
+      7.3173,
+      3.6741,
+      3.6627,
+      5.1803,
+      15.1014,
+      10.7542,
+      11.2649,
+      10.5963,
+      11.7968,
+      9.6455,
+      3.8389,
+      5.0935,
+      7.2966,
+      4.323,
+      6.6504,
+      5.8323,
+      4.7875,
+      6.722,
+      3.6224,
+      4.2554,
+      8.6395,
+      4.2798,
+      6.1322,
+      8.945,
+      4.134,
+      3.935,
+      3.9954,
+      6.235,
+      12.8753,
+      3.1487,
+      5.4251,
+      3.6061,
+      3.842,
+      4.4676,
+      6.245,
+      5.7313,
+      8.9056,
+      16.0157,
+      13.9861,
+      25.3537,
+      13.6215,
+      12.3495,
+      2.4071,
+      4.0239,
+      3.0546,
+      2.845,
+      3.0789,
+      2.7148,
+      3.0218,
+      3.1486,
+      3.9105,
+      3.4455,
+      2.7678,
+      3.073,
+      3.0893,
+      7.4742,
+      3.2046,
+      3.4548,
+      3.3502,
+      3.0724,
+      2.4072,
+      3.6333,
+      2.8456,
+      2.9599,
+      2.6742,
+      2.5891,
+      3.6359,
+      3.3578,
+      2.8098,
+      2.9406,
+      3.2384,
+      2.944,
+      3.2021,
+      3.4753,
+      3.241,
+      4.0754,
+      2.9587,
+      2.5313,
+      4.2632,
+      3.5227,
+      4.1239,
+      3.3066,
+      4.0073,
+      3.398,
+      2.762,
+      4.1299,
+      3.0886,
+      3.6521,
+      3.0446,
+      3.7556,
+      2.4649,
+      2.9208,
+      2.9863,
+      2.7047,
+      2.8561,
+      2.7071,
+      2.9982,
+      2.7838,
+      2.8995,
+      3.0947,
+      2.8736,
+      2.8283,
+      3.3404,
+      2.9822,
+      2.8234,
+      4.3196,
+      2.8133,
+      3.4002,
+      3.0632,
+      2.9718,
+      3.2768,
+      2.5333,
+      2.4734,
+      2.3551,
+      2.4065,
+      2.7719,
+      2.719,
+      2.5677,
+      2.1909,
+      2.7127,
+      2.7267,
+      3.0499,
+      2.7297,
+      2.6835,
+      2.4168,
+      3.3749,
+      2.4969,
+      2.2826,
+      2.1542,
+      2.3014,
+      3.0553,
+      2.9845,
+      2.6046,
+      2.5956,
+      2.4412,
+      2.5013,
+      2.8578,
+      2.7914,
+      3.5445,
+      3.0364,
+      2.377,
+      3.1441,
+      2.3636,
+      2.6129,
+      3.6472,
+      4.353,
+      2.2536,
+      2.4285,
+      2.5039
+    ],
+    "scatter": [
+      23.6606,
+      6.2234,
+      9.3546,
+      9.9859,
+      13.6471,
+      4.681,
+      11.1053,
+      4.3775,
+      11.8494,
+      5.7699,
+      10.8928,
+      6.2382,
+      13.2365,
+      11.0203,
+      26.676,
+      6.3175,
+      11.5679,
+      11.4987,
+      15.9648,
+      8.457,
+      7.5458,
+      5.9909,
+      9.296,
+      5.6652,
+      5.8236,
+      10.98,
+      9.0242,
+      9.0806,
+      8.6416,
+      5.2586,
+      5.7972,
+      8.1266,
+      15.7574,
+      5.2358,
+      28.6179,
+      6.2698,
+      15.2289,
+      13.4733,
+      18.7814,
+      7.9001,
+      17.4138,
+      11.1128,
+      14.4481,
+      4.6628,
+      4.5379,
+      4.4186,
+      3.3242,
+      3.1742,
+      2.9451,
+      3.4245,
+      4.1555,
+      3.679,
+      3.5796,
+      3.8662,
+      8.6886,
+      4.7798,
+      4.3821,
+      5.1371,
+      3.3935,
+      3.9442,
+      3.5925,
+      3.078,
+      4.0615,
+      3.6408,
+      4.7472,
+      4.2229,
+      4.2414,
+      4.7243,
+      6.4928,
+      4.4463,
+      4.2765,
+      3.645,
+      3.0086,
+      5.0834,
+      4.9093,
+      4.8686,
+      4.8939,
+      4.1512,
+      3.6593,
+      3.2966,
+      4.227,
+      4.3445,
+      4.3053,
+      4.2428,
+      4.0649,
+      3.3203,
+      5.8265,
+      3.9089,
+      5.3753,
+      4.7633,
+      4.3091,
+      3.2911,
+      4.9473,
+      3.8022,
+      3.5164,
+      3.8745,
+      3.4481,
+      3.1999,
+      3.3845,
+      3.2098,
+      3.0917,
+      3.1457,
+      4.5591,
+      4.5495,
+      4.1488,
+      5.4726,
+      3.7551,
+      3.6683,
+      4.088,
+      5.3114,
+      2.9895,
+      3.1313,
+      3.574,
+      2.8334,
+      3.1912,
+      2.72,
+      2.8941,
+      4.743,
+      2.9476,
+      2.6699,
+      3.1775,
+      3.5208,
+      3.1387,
+      3.1857,
+      2.9526,
+      2.7837,
+      3.019,
+      2.9951,
+      3.1711,
+      3.1625,
+      2.6414,
+      3.0591,
+      2.7051,
+      2.8211,
+      3.3512,
+      3.8711,
+      3.0124,
+      2.9062,
+      4.0963,
+      4.1275,
+      2.9137,
+      2.8828,
+      4.0269,
+      2.9248,
+      3.0315,
+      3.0897,
+      4.8344,
+      7.5375,
+      3.0276,
+      3.2568
+    ]
+  }
+}

@@ -1,6 +1,9 @@
 """Measurement functions and scenarios (pure; the runner itself needs a stand)."""
+import asyncio
 from pathlib import Path
+from unittest.mock import AsyncMock, Mock, patch
 
+import httpx
 import pytest
 
 from tools.load.metrics import change, percentile, phases, rolling, shard_metrics, slowdown
@@ -93,6 +96,22 @@ def test_unknown_scenario_steps_are_rejected(tmp_path):
     path.write_text('name: x\nsteps:\n  - explode: 1\n', encoding='utf-8')
     with pytest.raises(ValueError, match='Unknown scenario step'):
         load_scenario(path)
+
+
+def test_job_status_retries_transient_transport_failure():
+    from tools.load.run import Run
+
+    run = Run.__new__(Run)
+    run.job = 'job-id'
+    run.api = AsyncMock(side_effect=[httpx.ConnectError('temporary DNS failure'), {'status': 'running'}])
+    run.event = Mock()
+
+    with patch('tools.load.run.asyncio.sleep', new_callable=AsyncMock) as sleep:
+        assert asyncio.run(run.job_status()) == {'status': 'running'}
+
+    assert run.api.await_count == 2
+    sleep.assert_awaited_once_with(1)
+    run.event.assert_called_once_with('status_retry', attempt=1, error='temporary DNS failure')
 
 
 def test_host_thermal_state_of_both_mac_generations():

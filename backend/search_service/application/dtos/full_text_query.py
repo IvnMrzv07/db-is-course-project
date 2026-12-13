@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 SEARCH_MODES = ('all', 'any', 'phrase', 'fuzzy')
 SCOPES = ('all', 'kaggle-cs', 'synthetic-cs')
@@ -48,3 +48,11 @@ class FullTextQuery:
     @property
     def offset(self) -> int:
         return (self.page - 1) * self.page_size
+
+    def normalized(self) -> FullTextQuery:
+        # The engine's analyzer lowercases terms. Reorder only plain keyword tokens;
+        # punctuation (including nicknames) and ordered/fuzzy modes keep their original sequence.
+        words = self.text.split()
+        if self.mode in ('all', 'any') and all(word.isascii() and word.isalnum() for word in words):
+            return replace(self, q=' '.join(sorted(word.lower() for word in words)))
+        return replace(self, q=self.text)

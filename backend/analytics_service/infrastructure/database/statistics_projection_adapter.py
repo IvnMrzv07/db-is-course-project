@@ -9,7 +9,7 @@ from contracts.messages import ChangeNotification
 
 
 @dataclass(kw_only=True)
-class PostgresStatisticsProjection:
+class StatisticsProjectionAdapter:
     """Concrete technology adapter stub; all I/O remains unimplemented."""
 
     connection_url: str

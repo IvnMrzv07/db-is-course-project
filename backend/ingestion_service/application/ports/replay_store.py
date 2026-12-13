@@ -1,5 +1,10 @@
 from typing import Protocol
 
+
+class ReplayStoreUnavailable(Exception):
+    """A completion could not be committed because the ingestion store is temporarily unavailable."""
+
+
 class ReplayStore(Protocol):
     async def create_job(self, snapshot_id: str, rate: int, key: str) -> dict: ...
     async def get_job(self, job_id: str) -> dict | None: ...

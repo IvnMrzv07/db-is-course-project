@@ -5,52 +5,57 @@ import os
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-import asyncpg
 import httpx
-from pymongo import AsyncMongoClient
 from ingestion_service.infrastructure.messaging.runtime_broker import Broker
-from ingestion_service.runtime import build_runtime
+from ingestion_service.runtime import build_store
 
 
 async def main():
-    pool = await asyncpg.create_pool(os.environ['INGESTION_DATABASE_URL'])
-    mongo = AsyncMongoClient(os.environ['MONGO_URL'])
-    broker = await Broker().connect()
+    mongo, store = await build_store()
     try:
-        assert await pool.fetchval("SELECT count(*) FROM replay_jobs WHERE status IN ('running','paused')") == 0
-        store_pool, store, _ = await build_runtime()
-        payload = store.materialize(json.loads(await pool.fetchval('SELECT payload FROM replay_outbox ORDER BY created_at LIMIT 1')))
-        await store_pool.close()
+        ingestion = mongo.get_database(os.environ.get('INGESTION_MONGO_DATABASE', 'ingestion'))
+        assert await ingestion.replay_jobs.count_documents({'status': {'$in': ['running', 'paused']}}) == 0
+        batch = await ingestion.replay_batches.find_one({'status': 'completed'}, sort=[('created_at', 1)])
+        assert batch is not None, 'Complete an import while completed replay batches are still retained'
+        payload = store.materialize(batch['payload'])
         receipt = await mongo.content.committed_batches.find_one({'_id': payload['batch_id']})
-        before_jobs = await pool.fetch('SELECT id,inserted,duplicates,rejected,checkpoint,status FROM replay_jobs ORDER BY id')
+        assert receipt is not None, 'The selected completed batch has no corpus receipt'
+        projection = {field: 1 for field in ('inserted', 'duplicates', 'rejected', 'checkpoint', 'status')}
+
+        async def jobs():
+            return await ingestion.replay_jobs.find({}, projection).sort('_id').to_list()
+
+        before_jobs = await jobs()
         before_count = await mongo.content.source_documents.count_documents({})
         before_receipts = await mongo.content.committed_batches.count_documents({})
-        for _ in range(2):
-            await broker.publish('corpus.store', payload)
-            await broker.publish('corpus.completed', receipt['result'])
-        url = urlsplit(os.environ['BROKER_URL'])
-        async with httpx.AsyncClient(base_url=f'http://{url.hostname}:15672', auth=(url.username, url.password)) as client:
-            for _ in range(30):
-                await asyncio.sleep(1)
-                response = await client.get('/api/queues/%2F')
-                response.raise_for_status()
-                queues = response.json()
-                if all(q.get('messages', 1) == 0 for q in queues) and _ >= 6:
-                    break
-            else:
-                raise AssertionError('RabbitMQ queues did not drain')
+        broker = await Broker().connect()
+        try:
+            for _ in range(2):
+                await broker.publish('corpus.store', payload)
+                await broker.publish('corpus.completed', receipt['result'])
+            url = urlsplit(os.environ['BROKER_URL'])
+            async with httpx.AsyncClient(base_url=f'http://{url.hostname}:15672', auth=(url.username, url.password)) as client:
+                for second in range(30):
+                    await asyncio.sleep(1)
+                    response = await client.get('/api/queues/%2F')
+                    response.raise_for_status()
+                    queues = response.json()
+                    if second >= 6 and all(queue.get('messages', 1) == 0 for queue in queues):
+                        break
+                else:
+                    raise AssertionError('RabbitMQ queues did not drain')
+        finally:
+            await broker.close()
         assert await mongo.content.source_documents.count_documents({}) == before_count
         assert await mongo.content.committed_batches.count_documents({}) == before_receipts
-        assert await pool.fetch('SELECT id,inserted,duplicates,rejected,checkpoint,status FROM replay_jobs ORDER BY id') == before_jobs
+        assert await jobs() == before_jobs
         print(json.dumps({'verified_at': datetime.now(timezone.utc).isoformat(),
                           'stored_documents': before_count, 'redelivered_batch_id': payload['batch_id'],
                           'store_redeliveries': 2, 'completion_redeliveries': 2,
                           'document_receipt_and_job_counts_unchanged': True,
                           'queues': {q['name']: q['messages'] for q in queues}}, indent=2))
     finally:
-        await broker.close()
         await mongo.close()
-        await pool.close()
 
 
 asyncio.run(main())

@@ -7,13 +7,11 @@
 import argparse
 import asyncio
 import json
-import os
 import sys
 from uuid import UUID
 
-import asyncpg
-
-from ingestion_service.infrastructure.database.replay_store import Conflict, PostgresReplayStore
+from ingestion_service.infrastructure.database.replay_store import Conflict
+from ingestion_service.runtime import build_store
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -55,14 +53,13 @@ async def main(arguments=None) -> int:
     options = parser.parse_args(arguments)
     if options.command == 'purge-jobs' and not options.yes:
         parser.error('purge-jobs deletes the replay history: repeat with --yes')
-    pool = await asyncpg.create_pool(os.environ['INGESTION_DATABASE_URL'], min_size=1, max_size=2, command_timeout=60)
+    client, store = await build_store(load_catalog=False)
     try:
-        # The schema belongs to the services; the console neither migrates it nor reads prepared snapshots.
-        result = await run(options, PostgresReplayStore(pool, '.'))
+        result = await run(options, store)
     except (Conflict, LookupError) as exc:
         parser.error(str(exc))
     finally:
-        await pool.close()
+        await client.close()
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 

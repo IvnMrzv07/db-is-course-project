@@ -1,0 +1,8 @@
+# Short local check of the write path and pause/resume when disk space is limited.
+name: E2-local-pause
+snapshot: load-cs
+rate: 0
+steps:
+  - run: 75
+  - pause: 30
+  - run: 75
