@@ -1,28 +1,41 @@
-%% Stage 5 system flow, refreshed to reflect the MongoDB runtime
+---
+title: "Runtime modules: UI -> Backend -> Cache -> DBs (cs-sharded-replicated, port 8084)"
+---
 flowchart TB
-    Web[React UI via Nginx]
-    Web -->|Replays and snapshots| Ingestion[Ingestion API]
-    Web -->|Corpus, cluster status and aggregation| Content[Content API]
-    Web -->|Full-text search and index status| Search[Search API]
+    Web[React UI<br/>polling 1-2.5 s + SSE logs]
+    Nginx[Nginx<br/>resolver per request]
+    Web --> Nginx
+    Nginx -->|/api/v1/replays, /snapshots| Ingestion[Ingestion API]
+    Nginx -->|/api/v1/documents, corpus, read-load,<br/>cluster, distributed, logs| Content[Content API]
+    Nginx -->|/api/v1/search| Search[Search API]
 
-    CSV[CSV snapshots] --> Prepare[prepare_corpus]
-    Prepare -->|JSONL and load-cs seed| IngestionWorker[Ingestion worker]
-    IngestionWorker -->|Publish corpus.store| Broker[RabbitMQ]
-    Broker -->|Consume corpus.completed| IngestionWorker
-    Broker -->|Consume corpus.store| ContentWorker[Content worker: consume]
-    ContentDispatcher[Content dispatcher: dispatch] -->|Publish corpus.completed and search.index| Broker
-    Broker -->|Consume search.index| SearchWorker[Search worker]
-    SearchWorker -->|Bulk upsert| ES[(Elasticsearch 8)]
-    Search -->|Query index| ES
+    Search -->|1. GET cs:search:v2:gen:sha256 key| Redis[(Redis<br/>cache 600 s, recent queries)]
+    Search -->|2. on miss: Query DSL| ES[(Elasticsearch 8<br/>alias cs-documents)]
 
-    Ingestion -->|Read and write replay jobs| Router[mongos]
-    IngestionWorker -->|Manage replay batches and Ingestion outbox| Router
-    Content -->|Read documents and aggregate| Router
-    ContentWorker -->|Commit documents, receipt, counter and outbox| Router
-    ContentDispatcher -->|Read and mark Content outbox| Router
-    subgraph Mongo[MongoDB 7 sharded cluster]
-        Router -->|Cluster metadata| Config[(cfg1: cfgRS)]
-        Router --> Shard1[(shard1: shard1RS)]
-        Router --> Shard2[(shard2: shard2RS)]
-        Router --> Shard3[(shard3: shard3RS)]
+    CSV[Kaggle CSV + synthetic-cs JSONL] --> Prepare[prepare_corpus]
+    Prepare -->|prepared JSONL| IngestionWorker[Ingestion worker<br/>rate 10-100 000 doc/s or MAX]
+    LoadGen[load-cs generator] --> IngestionWorker
+    IngestionWorker -->|corpus.store| Broker[RabbitMQ]
+    Broker -->|corpus.completed| IngestionWorker
+    Broker -->|corpus.store| ContentWorker[Content worker: consume]
+    ContentDispatcher[Content dispatcher: outbox] -->|corpus.completed, search.index| Broker
+    Broker -->|search.index| SearchWorker[Search worker]
+    SearchWorker -->|bulk upsert external_gte| ES
+    SearchWorker -->|bump cs:search:generation| Redis
+    Reader[content_reader<br/>shadow reads 0-2000/s, repeats <= 20%]
+
+    subgraph Mongo[MongoDB 7: mongos + cfg-rs + 3 shards x 3 members]
+        Router{{mongos}}
+        Primary[(PRIMARY of each shard)]
+        Secondary[(SECONDARY members)]
+        Router -->|writes, transactions w:majority| Primary
+        Router -->|reads secondaryPreferred,<br/>maxStalenessSeconds=90| Secondary
+        Primary -.->|async oplog replication| Secondary
     end
+
+    Ingestion -->|replay jobs, primary| Router
+    IngestionWorker -->|replay batches + outbox, primary| Router
+    ContentWorker -->|documents + receipt + counter + outbox<br/>one transaction| Router
+    ContentDispatcher -->|outbox lease, primary| Router
+    Content -->|lists, statistics, map-reduce: secondaryPreferred<br/>point read after edit: primary| Router
+    Reader -->|secondaryPreferred| Router

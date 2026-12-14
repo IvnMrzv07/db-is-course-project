@@ -1,0 +1,11 @@
+{
+  "layer": "generator",
+  "documents": 40000,
+  "generate_docs_per_sec": 1584,
+  "serialize_docs_per_sec": 11369,
+  "parse_docs_per_sec": 12282,
+  "generate_and_serialize_docs_per_sec": 1390,
+  "batch_bytes_avg": 1584528,
+  "doc_json_bytes_avg": 3169,
+  "cores_used": 1
+}

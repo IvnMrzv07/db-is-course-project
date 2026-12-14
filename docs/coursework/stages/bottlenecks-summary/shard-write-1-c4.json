@@ -1,0 +1,223 @@
+{
+  "layer": "mongodb-write",
+  "shards": 1,
+  "cache_mb_per_member": 768,
+  "write_path_cache_mb": 2304,
+  "concurrency": 4,
+  "batch": 500,
+  "seconds": 361.4,
+  "documents": 456000,
+  "docs_per_sec": 1262,
+  "first_minute_docs_per_sec": 3058,
+  "last_minute_docs_per_sec": 567,
+  "failed_transactions": [],
+  "stopped_early": false,
+  "batch_p50_ms": 902.9,
+  "batch_p95_ms": 4180.7,
+  "batch_max_ms": 5306.6,
+  "window_seconds": 10,
+  "docs_per_sec_series": [
+    5100,
+    3400,
+    3250,
+    2350,
+    2400,
+    1850,
+    1950,
+    1500,
+    1450,
+    1800,
+    1400,
+    1200,
+    1050,
+    850,
+    1050,
+    1000,
+    1050,
+    750,
+    800,
+    850,
+    800,
+    800,
+    800,
+    1000,
+    550,
+    600,
+    600,
+    600,
+    450,
+    750,
+    600,
+    700,
+    700,
+    600,
+    400,
+    400
+  ],
+  "per_shard_documents": {
+    "shard1-rs": 456000
+  },
+  "data_mb": 1366,
+  "storage_mb": 386,
+  "index_mb": 605,
+  "wiredtiger_before": {
+    "shard1a:27018": {
+      "role": "PRIMARY",
+      "cache_max_mb": 768,
+      "cache_used_mb": 168,
+      "dirty_mb": 10,
+      "app_thread_evictions": 840856,
+      "bytes_written_mb": 6166,
+      "bytes_read_mb": 4558
+    },
+    "shard1b:27018": {
+      "role": "SECONDARY",
+      "cache_max_mb": 768,
+      "cache_used_mb": 199,
+      "dirty_mb": 3,
+      "app_thread_evictions": 765961,
+      "bytes_written_mb": 38928,
+      "bytes_read_mb": 23461
+    },
+    "shard1c:27018": {
+      "role": "SECONDARY",
+      "cache_max_mb": 768,
+      "cache_used_mb": 125,
+      "dirty_mb": 4,
+      "app_thread_evictions": 762889,
+      "bytes_written_mb": 38652,
+      "bytes_read_mb": 22565
+    }
+  },
+  "wiredtiger_after": {
+    "shard1a:27018": {
+      "role": "PRIMARY",
+      "cache_max_mb": 768,
+      "cache_used_mb": 546,
+      "dirty_mb": 37,
+      "app_thread_evictions": 920412,
+      "bytes_written_mb": 21933,
+      "bytes_read_mb": 12075
+    },
+    "shard1b:27018": {
+      "role": "SECONDARY",
+      "cache_max_mb": 768,
+      "cache_used_mb": 514,
+      "dirty_mb": 35,
+      "app_thread_evictions": 856014,
+      "bytes_written_mb": 55715,
+      "bytes_read_mb": 30901
+    },
+    "shard1c:27018": {
+      "role": "SECONDARY",
+      "cache_max_mb": 768,
+      "cache_used_mb": 540,
+      "dirty_mb": 37,
+      "app_thread_evictions": 862569,
+      "bytes_written_mb": 55185,
+      "bytes_read_mb": 29765
+    }
+  },
+  "containers_cpu": {
+    "shard1a": {
+      "cpu_avg_pct": 159.3,
+      "cpu_p95_pct": 285.67
+    },
+    "shard1c": {
+      "cpu_avg_pct": 146.9,
+      "cpu_p95_pct": 276.42
+    },
+    "shard1b": {
+      "cpu_avg_pct": 144.0,
+      "cpu_p95_pct": 260.62
+    },
+    "shard2a": {
+      "cpu_avg_pct": 27.9,
+      "cpu_p95_pct": 100.8
+    },
+    "cfg1": {
+      "cpu_avg_pct": 23.4,
+      "cpu_p95_pct": 85.98
+    },
+    "mongos": {
+      "cpu_avg_pct": 22.4,
+      "cpu_p95_pct": 91.51
+    },
+    "rabbitmq": {
+      "cpu_avg_pct": 20.8,
+      "cpu_p95_pct": 102.49
+    },
+    "shard2b": {
+      "cpu_avg_pct": 20.7,
+      "cpu_p95_pct": 91.9
+    },
+    "shard3a": {
+      "cpu_avg_pct": 20.4,
+      "cpu_p95_pct": 88.94
+    },
+    "shard3b": {
+      "cpu_avg_pct": 19.3,
+      "cpu_p95_pct": 89.04
+    },
+    "shard3c": {
+      "cpu_avg_pct": 19.0,
+      "cpu_p95_pct": 80.44
+    },
+    "shard2c": {
+      "cpu_avg_pct": 17.7,
+      "cpu_p95_pct": 71.77
+    },
+    "cfg2": {
+      "cpu_avg_pct": 17.2,
+      "cpu_p95_pct": 84.94
+    },
+    "cfg3": {
+      "cpu_avg_pct": 16.9,
+      "cpu_p95_pct": 88.23
+    },
+    "content_api": {
+      "cpu_avg_pct": 14.7,
+      "cpu_p95_pct": 39.4
+    },
+    "ingestion_worker": {
+      "cpu_avg_pct": 4.1,
+      "cpu_p95_pct": 5.69
+    },
+    "ingestion_api": {
+      "cpu_avg_pct": 2.9,
+      "cpu_p95_pct": 18.0
+    },
+    "search_api": {
+      "cpu_avg_pct": 2.9,
+      "cpu_p95_pct": 16.71
+    },
+    "redis": {
+      "cpu_avg_pct": 2.3,
+      "cpu_p95_pct": 6.58
+    },
+    "content_dispatcher": {
+      "cpu_avg_pct": 2.0,
+      "cpu_p95_pct": 2.58
+    },
+    "elasticsearch": {
+      "cpu_avg_pct": 1.1,
+      "cpu_p95_pct": 5.16
+    },
+    "content_reader": {
+      "cpu_avg_pct": 0.6,
+      "cpu_p95_pct": 0.88
+    },
+    "content_worker": {
+      "cpu_avg_pct": 0.2,
+      "cpu_p95_pct": 0.27
+    },
+    "web": {
+      "cpu_avg_pct": 0.0,
+      "cpu_p95_pct": 0.09
+    },
+    "search_worker": {
+      "cpu_avg_pct": 0.0,
+      "cpu_p95_pct": 0.07
+    }
+  }
+}

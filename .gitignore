@@ -38,3 +38,6 @@ node_modules/
 .DS_Store
 Thumbs.db
 /defense-notes/
+
+# Локальна методичка викладача: зміст перенесено в docs/coursework-requirements.md
+/coursework-requirements.pdf

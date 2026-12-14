@@ -25,12 +25,12 @@ The architecture task requires layered and hexagonal architecture and a diagram 
 | D11 | Distinguish domain services from application services. | Domain services implement rules; application services coordinate use cases, persistence, and transactions. |
 | D12 | Compose dependencies in `bootstrap.py`. | Application code does not instantiate concrete infrastructure dependencies. |
 | D13 | Give each fact one authoritative owner. | Other stores contain explicitly derived copies or separate complementary facts. |
-| D14 | Use PostgreSQL for canonical competition data and relational service state. | Competition, Identity, Ingestion, and Analytics have separate databases as needed. |
+| D14 | ~~Use PostgreSQL for canonical competition data and relational service state.~~ Superseded by [D-mongo-only](#d-mongo-only). | Competition, Identity, Ingestion, and Analytics have separate databases as needed. |
 | D15 | Use MongoDB for extended profiles and editorial content. | Canonical player identity remains in Competition; MongoDB documents reference internal IDs. |
 | D16 | Use Elasticsearch for required full-text search. | Index published content and selected competition data; rebuild from authoritative sources. |
 | D17 | ~~Use Neo4j for relationship exploration.~~ Superseded by D66. | Relationship exploration uses bounded recursive SQL over lineups in PostgreSQL; no graph database. |
 | D18 | Use Redis as a cache. | Cache repeated reads and expensive comparisons; do not use it as the sole authoritative store. |
-| D19 | Permit shared PostgreSQL infrastructure in development with separate service databases and credentials. | Prohibit cross-service table access and shared database ownership. |
+| D19 | ~~Permit shared PostgreSQL infrastructure in development with separate service databases and credentials.~~ Superseded by [D-mongo-only](#d-mongo-only): services share one MongoDB deployment with separate databases. | Prohibit cross-service table access and shared database ownership. |
 | D20 | Use HTTP for immediate requests and RabbitMQ for background commands/events. | Long-running work returns job IDs; events update downstream projections. |
 | D21 | Use a single reverse proxy/API entry point. | Route browser requests centrally while keeping business logic and authorization in services. |
 | D22 | Execute background work in separate worker processes. | Imports, enrichment, indexing, and recalculation do not occupy user request lifecycles. |
@@ -131,7 +131,7 @@ These decisions supersede earlier implementation timing, not the long-term owner
 
 ## Stages 13–15 decisions (2026-11-19)
 
-- D66: No graph database. Relationships (teammates, opponents, roster history) are a few thousand players linked through match lineups; queries are bounded to depth 2–3 and are answered with joins and `WITH RECURSIVE` in PostgreSQL. A separate graph store would be a derived copy with its own projection pipeline and no requirement it alone satisfies. Neo4j stubs were removed from `analytics_service`; `RelationshipReader` is implemented by `PostgresRelationshipReader` (stub).
+- D66: ~~No graph database. Relationships (teammates, opponents, roster history) are a few thousand players linked through match lineups; queries are bounded to depth 2–3 and are answered with joins and `WITH RECURSIVE` in PostgreSQL. A separate graph store would be a derived copy with its own projection pipeline and no requirement it alone satisfies. Neo4j stubs were removed from `analytics_service`; `RelationshipReader` is implemented by `PostgresRelationshipReader` (stub).~~ Superseded by [D-mongo-only](#d-mongo-only). The "no graph database" part stays: relationships are bounded lookups over match lineups in MongoDB, and `RelationshipReaderAdapter` remains a stub.
 - D67: The corpus is extended to 100,000 documents: `kaggle-cs` 20,675 real + `synthetic-cs` 79,325 generated offline with SDV TVAE, all `template_version = "2"`. Synthetic records are flagged (`is_synthetic`, separate `corpus_scope`) and never presented as real.
 - D68: Partitioning is applied to Ingestion PostgreSQL `replay_batches`/`replay_outbox` (daily `RANGE (created_at)`, retention 7 days, never dropping unsent/pending rows). Sharding is applied to the largest store, MongoDB `content.source_documents`, `{_id: "hashed"}` over 3 shards (`cs-sharded`).
 - D69: Cross-shard collection uses MongoDB's native distributed aggregation; `mapReduce` is kept as a comparison engine in `GET /api/v1/distributed/map-reduce`. Spark is not introduced.
@@ -146,3 +146,8 @@ These decisions supersede earlier implementation timing, not the long-term owner
 - D75: Infrastructure failures (`StoreUnavailable`) requeue a batch without spending an attempt, for an outage of any length. Only invalid messages are quarantined after five attempts.
 - D76: Deletion is an operator action. Partial deletion touches only `load-cs` and keeps batch receipts; factual documents can only be removed by the full `reset`, which requires `--yes`.
 - D77: Bonus items of the November brief (update workload, replica sets, several hosts) are not planned.
+
+## MongoDB-only decision (2026-12)
+
+<a id="d-mongo-only"></a>
+- D-mongo-only: MongoDB is the only database of the system. Content and Ingestion run on one MongoDB deployment (single-member `rs0`, the three-member replica set, the sharded cluster or the sharded replicated cluster) with separate databases `content` and `ingestion`; job state, batches, the outbox and the replay fence moved from PostgreSQL to `ingestion.replay_jobs`, `replay_batches` and `replay_control`. Elasticsearch (search) and Redis (search cache) hold only derived data. PostgreSQL is not deployed and is a rejected option. This replaces D14, D19 and D66, and the PostgreSQL parts of D62, D68 and D74 are historical. Skeleton services (`competition_service`, `identity_service`, `analytics_service`) target MongoDB collections owned by each service. [Current runtime](mongo-runtime.md)

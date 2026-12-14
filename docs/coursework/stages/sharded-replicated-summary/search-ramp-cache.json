@@ -1,0 +1,31 @@
+{
+  "mode": "ramp",
+  "cache_enabled": true,
+  "seed": 2026,
+  "threshold_p95_ms": 100.0,
+  "step_rps": 5,
+  "step_seconds": 20,
+  "max_rps_under_threshold": null,
+  "first_exceeding_rps": 5,
+  "repeat_share": 0.13,
+  "requests": 100,
+  "distinct_queries": 87,
+  "steps": [
+    {
+      "requested_rps": 5,
+      "seconds": 19.83,
+      "requests": 100,
+      "actual_rps": 5.04,
+      "errors": 0,
+      "statuses": {
+        "200": 100
+      },
+      "cache_hits": 46,
+      "p50_ms": 40.17,
+      "p95_ms": 116.7,
+      "p99_ms": 192.5,
+      "max_ms": 192.5,
+      "exceeded": true
+    }
+  ]
+}

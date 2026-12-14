@@ -1,0 +1,130 @@
+{
+  "url": "http://localhost:8084",
+  "browser": "msedge",
+  "startup_errors": [],
+  "tabs": [
+    {
+      "index": 1,
+      "label": "Корпус документів",
+      "screenshot": "artifacts\\ui-screenshots\\report\\01-корпус-документів.png",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 3146,
+      "ok": true
+    },
+    {
+      "index": 2,
+      "label": "Повнотекстовий пошук",
+      "screenshot": "artifacts\\ui-screenshots\\report\\02-повнотекстовий-пошук.png",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 3071,
+      "ok": true
+    },
+    {
+      "index": 3,
+      "label": "Статистика",
+      "screenshot": "artifacts\\ui-screenshots\\report\\03-статистика.png",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 5105,
+      "ok": true
+    },
+    {
+      "index": 4,
+      "label": "Імпорт та моніторинг",
+      "screenshot": "artifacts\\ui-screenshots\\report\\04-імпорт-та-моніторинг.png",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 11331,
+      "ok": true
+    },
+    {
+      "index": 5,
+      "label": "Розподілені запити",
+      "screenshot": "artifacts\\ui-screenshots\\report\\05-розподілені-запити.png",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 3083,
+      "ok": true
+    },
+    {
+      "index": 6,
+      "label": "Журнал",
+      "screenshot": "artifacts\\ui-screenshots\\report\\06-журнал.png",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [
+        "GET http://localhost:8084/api/v1/distributed/map-reduce?metric=map_pool&corpus_scope=all&engine=both&explain=true net::ERR_ABORTED"
+      ],
+      "load_ms": 3339,
+      "ok": true
+    },
+    {
+      "index": 7,
+      "label": "Турніри",
+      "screenshot": "artifacts\\ui-screenshots\\report\\07-турніри.png",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 3253,
+      "ok": true
+    },
+    {
+      "index": 8,
+      "label": "Турнір",
+      "screenshot": "artifacts\\ui-screenshots\\report\\08-турнір.png",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 3706,
+      "ok": true
+    },
+    {
+      "index": 9,
+      "label": "Команди",
+      "screenshot": "artifacts\\ui-screenshots\\report\\09-команди.png",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 3259,
+      "ok": true
+    },
+    {
+      "index": 10,
+      "label": "Картка команди",
+      "screenshot": "artifacts\\ui-screenshots\\report\\10-картка-команди.png",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 3718,
+      "ok": true
+    },
+    {
+      "index": 11,
+      "label": "Пошук → команда",
+      "screenshot": "artifacts\\ui-screenshots\\report\\11-пошук-команда.png",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 3761,
+      "ok": true
+    },
+    {
+      "index": 12,
+      "label": "1 шард проти N",
+      "screenshot": "artifacts\\ui-screenshots\\report\\12-1-шард-проти-n.png",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 5892,
+      "ok": true
+    }
+  ],
+  "passed": true
+}

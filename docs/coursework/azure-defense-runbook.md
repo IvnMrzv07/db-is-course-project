@@ -17,9 +17,90 @@
 
 Для бонусу за окремі машини можна взяти CX43 і дві CX33 в одній приватній мережі та `spread` placement group, орієнтовно €2,57 за 48 годин з одним IPv4 до податків. У такому тесті окремість фізичних хостів забезпечує placement group. Для виборів primary після втрати хоста в шардованому кластері знадобляться три члени кожного shard replica set і config replica set, по одному члену кожної групи на кожному хості. Однохостовий `cs-replicated` нижче дозволяє окремо перевірити вибори primary при зупинці процесу. [Hetzner Placement Groups](https://docs.hetzner.com/cloud/placement-groups/faq/) · [Приватні мережі](https://docs.hetzner.com/networking/networks/faq/) · [Компоненти шардованого MongoDB](https://www.mongodb.com/docs/manual/core/sharded-cluster-components/)
 
+## Три VM в Azure for Students (шарди з реплікацією)
+
+Цей варіант переносить стенд `cs-sharded-replicated` на три окремі машини. Кожна VM (A, B, C) тримає по одному члену `cfg-rs`, `shard1-rs`, `shard2-rs`, `shard3-rs` і власний `mongos`. Профіль і порядок ініціалізації описано в [deploy/three-host/README.md](../../deploy/three-host/README.md#шардинг-із-реплікацією-профіль-sharded-replicated). Вимкнення будь-якої однієї VM залишає в кожному replica set два з трьох членів, тобто більшість.
+
+### Ресурси
+
+| VM | Розмір | Приватна IP | DNS-ім'я | Що працює |
+|---|---|---|---|---|
+| A | `Standard_B2ms` (2 vCPU, 8 ГіБ) | 10.0.0.10 | `mongo-a.cs.internal` | 5 процесів MongoDB, застосунок (API, воркери, RabbitMQ, Elasticsearch, Redis, UI на 8084) |
+| B | `Standard_B2s` (2 vCPU, 4 ГіБ) | 10.0.0.11 | `mongo-b.cs.internal` | 5 процесів MongoDB |
+| C | `Standard_B2s` (2 vCPU, 4 ГіБ) | 10.0.0.12 | `mongo-c.cs.internal` | 5 процесів MongoDB |
+
+Разом потрібно 6 vCPU. Перед створенням перевірте квоту підписки в регіоні: `az vm list-usage -l <регіон> -o table` (рядки `Total Regional vCPUs` і `Standard BS Family vCPUs`). Якщо квота менша, використайте менші розміри серії B або інший регіон. На B і C задайте `SHARD_CACHE_GB=0.25`, на A — `0.5`. Локальний стенд із кешем 0,25 ГБ показав 0,5–0,9 ГБ резидентної пам'яті на кожен член шарда.
+
+### Мережа і NSG
+
+Одна VNet `10.0.0.0/16` і підмережа `mongo` `10.0.0.0/24` з NSG на рівні підмережі. Порти MongoDB відкриті лише всередині підмережі, SSH і UI — лише з вашої IP-адреси:
+
+| Пріоритет | Правило | Порти | Джерело | Призначення |
+|---|---|---|---|---|
+| 100 | `ssh` | TCP 22 | ваша IP/32 | підмережа |
+| 110 | `mongo-intra` | TCP 27017–27021 | `10.0.0.0/24` | `10.0.0.0/24` |
+| 120 | `web-ui` | TCP 8084 | ваша IP/32 | `10.0.0.10` |
+| 65500 | `DenyAllInBound` (типове) | усі | Інтернет | — |
+
+Діапазон 27017–27019 (`mongos`, `shard1-rs`, `cfg-rs`) розширено до 27021. Причина: на кожній VM працюють три члени шардів, і `shard2-rs` та `shard3-rs` слухають власні порти 27020 і 27021. Замість правила 120 можна користуватися SSH-тунелем (`ssh -N -L 8084:127.0.0.1:8084 …`) і не відкривати 8084 зовсім.
+
+Імена `mongo-*.cs.internal` надає приватна зона Azure DNS, прив'язана до VNet. Контейнери використовують DNS хоста, тому ці імена однаково резолвляться з усіх `mongod`, `mongos` і з застосунку.
+
+```bash
+RG=cs-defense; LOC=westeurope; MYIP=$(curl -s https://api.ipify.org)
+az group create -n $RG -l $LOC
+az network vnet create -g $RG -n cs-vnet --address-prefix 10.0.0.0/16 --subnet-name mongo --subnet-prefix 10.0.0.0/24
+az network nsg create -g $RG -n cs-nsg
+az network nsg rule create -g $RG --nsg-name cs-nsg -n ssh --priority 100 --protocol Tcp \
+  --destination-port-ranges 22 --source-address-prefixes $MYIP/32 --access Allow
+az network nsg rule create -g $RG --nsg-name cs-nsg -n mongo-intra --priority 110 --protocol Tcp \
+  --destination-port-ranges 27017-27021 --source-address-prefixes 10.0.0.0/24 --destination-address-prefixes 10.0.0.0/24 --access Allow
+az network nsg rule create -g $RG --nsg-name cs-nsg -n web-ui --priority 120 --protocol Tcp \
+  --destination-port-ranges 8084 --source-address-prefixes $MYIP/32 --destination-address-prefixes 10.0.0.10 --access Allow
+az network vnet subnet update -g $RG --vnet-name cs-vnet -n mongo --network-security-group cs-nsg
+az network private-dns zone create -g $RG -n cs.internal
+az network private-dns link vnet create -g $RG -z cs.internal -n cs-link -v cs-vnet -e false
+for spec in a:10:Standard_B2ms b:11:Standard_B2s c:12:Standard_B2s; do
+  IFS=: read -r name ip size <<<"$spec"
+  az vm create -g $RG -n cs-$name --image Ubuntu2204 --size $size --admin-username azureuser --generate-ssh-keys \
+    --vnet-name cs-vnet --subnet mongo --private-ip-address 10.0.0.$ip --nsg "" --public-ip-sku Standard \
+    --os-disk-size-gb 64
+  az network private-dns record-set a add-record -g $RG -z cs.internal -n mongo-$name -a 10.0.0.$ip
+done
+```
+
+`--nsg ""` вимикає окремі NSG на мережевих картах, тому діють лише правила підмережі. Якщо регіон і квота дозволяють, додайте `--zone 1`, `--zone 2` і `--zone 3`. Тоді VM опиняться в різних зонах доступності.
+
+### Розгортання
+
+1. На кожній VM встановіть Docker Engine із Compose і скопіюйте ревізію проєкту. Перевірте з VM B: `getent hosts mongo-a.cs.internal` і `nc -zv mongo-a.cs.internal 27019`. Друга команда має спрацювати вже після кроку 3.
+2. У `deploy/three-host/nodes.env` задайте `MONGO_HOST_1=mongo-a.cs.internal`, `MONGO_HOST_2=mongo-b.cs.internal`, `MONGO_HOST_3=mongo-c.cs.internal`, власну `PRIVATE_IP` і `SHARD_CACHE_GB`.
+3. На кожній VM: `docker compose --env-file nodes.env -f nodes.yml --profile sharded-replicated up -d`.
+4. На VM A з `DEMO_MODE=sharded-replicated`: `docker compose --env-file nodes.env -f nodes.yml run --rm init`. Наприкінці скрипт друкує три шарди з трьома адресами кожен і розподіл чанків.
+5. На VM A в корені проєкту в `.env` задайте `OPERATOR_TOKEN`, `RABBITMQ_PASSWORD` і змінну, яку читає override:
+
+```bash
+EXTERNAL_MONGO_URL=mongodb://mongo-a.cs.internal:27017,mongo-b.cs.internal:27017,mongo-c.cs.internal:27017/
+WEB_BIND_IP=0.0.0.0   # лише разом із правилом NSG 120; для SSH-тунелю залиште 127.0.0.1
+```
+
+```bash
+docker compose --env-file .env -p cs-external \
+  -f deploy/docker-compose.sharded-replicated.yml -f deploy/three-host/app-overrides.sharded-replicated.yml up --build -d
+curl --fail -s http://127.0.0.1:8084/api/v1/cluster/status
+```
+
+`EXTERNAL_MONGO_URL` містить три `mongos`, тому після втрати однієї VM драйвер продовжує працювати через два інші роутери. Live-тести з VM A запускаються з `TEST_MONGO_URL=mongodb://mongo-a.cs.internal:27017/`. Для них не потрібен `TEST_SHARD_HOSTS`, бо імена членів резолвляться напряму.
+
+### Демонстрація відмови VM
+
+Запустіть `load-cs` із темпом 500 док/с і збережіть `id`. Зупиніть VM C (`az vm stop -g $RG -n cs-c`) і зафіксуйте час. У «Стан кластера» `shard3-rs` має стати `degraded`, і за 10–15 с PRIMARY перейде на A або B. Після короткої паузи лічильник підтверджених записів знову зростає. Запустіть VM C (`az vm start`) і дочекайтеся, поки член C стане SECONDARY, а потім PRIMARY (priority 2). Після цього виконайте `python3 tools/ops/cs_ops.py --url http://127.0.0.1:8084 verify --job <id>`. VM A не вимикайте: на ній працюють застосунок і черга.
+
+Після показу видаліть ресурсну групу (`az group delete -n $RG`) або деалокуйте всі три VM. Нарахування за диски й публічні IP-адреси триває, поки ресурси існують.
+
 ## Де зберігається стан імпорту
 
-Ingestion використовує окрему логічну базу `ingestion` у тому самому розгортанні MongoDB, що й база `content` із документами. У `ingestion` зберігаються завдання, батчі та транзакційний outbox із посиланнями на джерело для повторного відтворення батчів. У трьохшардовому стенді ці колекції залишаються на основному шарді бази `ingestion`. Попередні прогони та файл `backup-restore-check.json` описують історичний стенд з PostgreSQL. Його томи лишаються доступними окремо від чинного Compose. [Правила транзакцій](../mongo-runtime.md#ingestion-transactions-and-retries) · [Історичний протокол відновлення](stages/stage12-summary/backup-restore-check.json)
+Ingestion використовує окрему логічну базу `ingestion` у тому самому розгортанні MongoDB, що й база `content` із документами. У `ingestion` зберігаються завдання, батчі та транзакційний outbox із посиланнями на джерело для повторного відтворення батчів. У трьохшардовому стенді ці колекції залишаються на основному шарді бази `ingestion`. Попередні прогони та файл `backup-restore-check.json` описують історичний стенд з PostgreSQL. Чинні Compose-файли PostgreSQL не запускають: MongoDB є єдиною базою даних ([рішення D-mongo-only](../project-decisions.md#d-mongo-only)). [Правила транзакцій](../mongo-runtime.md#ingestion-transactions-and-retries) · [Історичний протокол відновлення](stages/stage12-summary/backup-restore-check.json)
 
 ## Запуск на одній Azure VM
 

@@ -4,6 +4,28 @@ The coursework implements a corpus browser and a background import pipeline.
 
 **CSV → prepared corpus → Ingestion outbox in MongoDB → RabbitMQ → Content in MongoDB → FastAPI → React.**
 
+## Фінальний стенд захисту: `cs-sharded-replicated` (порт 8084)
+
+Стенд, на якому звірено всі вимоги курсової ([матриця трасування](docs/coursework/requirements-traceability.md)), складається з трьох шардів `shard1-rs`…`shard3-rs` по три члени (PRIMARY + 2 SECONDARY, кеш WiredTiger 0,25 ГБ), конфігураційного набору `cfg-rs` із трьох членів, `mongos`, RabbitMQ, Elasticsearch, Redis і восьми процесів застосунку: `content_api`, `content_worker`, `content_dispatcher`, `content_reader`, `ingestion_api`, `ingestion_worker`, `search_api`, `search_worker`.
+
+```sh
+docker compose -f deploy/docker-compose.sharded-replicated.yml --env-file .env up --build -d   # UI: http://localhost:8084
+```
+
+Що показує UI:
+
+- «Імпорт та моніторинг»: темп запису 10–100 000 док/с або MAX (логарифмічний повзунок і поле), пауза, продовження, скасування; спарклайни швидкості запису, фонових читань і backlog за 5 хв; повзунок фонового читача `content_reader` 0–2 000 чит/с із часткою повторів ≤ 20 %, p50 і p95.
+- «Повнотекстовий пошук»: режими «усі слова», «будь-яке слово», «точна фраза», «нечіткий», підсвічування й сніпети, кеш Redis з нормалізацією запиту (NFKC, регістр, порядок слів, легкий англійський стемінг).
+- «Статистика»: гравці, команди, карти, турніри з чемпіоном і пулом карт, картки команд зі схожими командами.
+- «Розподілені запити»: `aggregate` проти `mapReduce` на трьох шардах і живе порівняння «1 шард проти N шардів» (`SINGLE_SHARD` проти `SHARD_MERGE`).
+- «Журнал»: стан кластера з ролями членів і `opcounters` (читання на SECONDARY, запис на PRIMARY), живі логи через SSE, зміна рівня без перезапуску, останні пошукові запити зі статусом «Знайдено» / «Пусто».
+
+Ключові заміри (14 грудня 2026 року, один ноутбук, [деталі](docs/coursework/stages/bottlenecks-summary/results.md)): конвеєр MAX 687 док/с, найвужче місце — MongoDB; Elasticsearch без кешу 30 зап/с за p95 96 мс; змішаний потік із ≤ 20 % повторів 30 зап/с (теоретично 33,7); з теплим кешем 110 зап/с за p95 32,7 мс; 1 шард × 768 МБ записує 1 262 док/с проти 829 док/с у 3 шардів × 256 МБ на тому самому хості. Повний набір тестів зі змінними стенда: 289 passed, 0 skipped ([підсумок прогону](docs/coursework/stages/final-report/pytest-summary.md)). Знімки інтерфейсу для звіту лежать у [docs/coursework/stages/final-report/ui/](docs/coursework/stages/final-report/ui/).
+
+Звіт: `Звіт з курсової роботи Кіберспортивні турніри та гравці.docx` у корені репозиторію; попередні версії й стислий звіт за етапами — у [docs/coursework/archive/](docs/coursework/archive/).
+
+## Base stack
+
 The default stack runs MongoDB as a single-member replica set for transactions. The optional `cs-replicated` stand has three voting MongoDB members for primary elections. The `cs-sharded` stand adds three shards, distributed aggregation, Elasticsearch full-text search, and Redis for search caching and recent query history. The full corpus is 100,000 documents (`kaggle-cs` 20,675 + `synthetic-cs` 79,325). Competition, Identity and Analytics retain their design skeletons.
 
 ## Start with Docker Compose
@@ -165,6 +187,6 @@ Supply `OPERATOR_TOKEN` from your local `.env` and Docker's bin directory on PAT
 - `artifacts/`: ignored local previews, backup dumps and transient test output.
 - `data/prepared/`: ignored generated corpus; the source archive remains at the root for reproducible Docker builds.
 
-The report DOCX currently remains at the root because it was open in Word during the reorganization. No duplicate report is maintained. Existing virtual environments and tool caches are ignored local dependencies.
+Звіт DOCX лежить у корені репозиторію. Резервні копії попередніх версій і стислий звіт за етапами 1–21 зберігаються в `docs/coursework/archive/`. Existing virtual environments and tool caches are ignored local dependencies.
 
 For direct Python commands, install the project editable as above, or set `PYTHONPATH=backend`. Docker sets `/app/backend` automatically; pytest configures the same source root. The Compose project name and persistent volume names are unchanged.

@@ -1,6 +1,25 @@
 # Coursework Requirements and Acceptance Plan
 
-> The current Docker application uses MongoDB for Ingestion and Content, and RabbitMQ for asynchronous delivery. The `cs-replicated` project exercises three voting members. The `cs-sharded` project runs three shards, distributed aggregation, Elasticsearch, and Redis search caching and telemetry. Its prepared corpus contains 100,000 documents. The tables below preserve the original acceptance plan. [Current runtime](mongo-runtime.md) · [Acceptance evidence and remaining limits](coursework/defense-status.md)
+## Фінальний стан вимог (14 грудня 2026)
+
+Таблиці нижче — початковий план приймання від вересня 2026 року. Його залишено без змін як історію рішень. Нижче наведено, чим закрито кожну вимогу на фінальному стенді `cs-sharded-replicated` (порт 8084). Повна відповідність пунктам `coursework-requirements.pdf` із тестами й доказами — у [матриці трасування](coursework/requirements-traceability.md).
+
+| ID | Стан | Чим закрито |
+|---|---|---|
+| C01 | виконано | Гексагональні шари і CQRS (`services/commands`, `services/queries`) у кожному сервісі; правила перевіряє `tests/test_architecture.py`. |
+| C02 | виконано | Темп 10–100 000 док/с і MAX змінюється з UI без перезапуску (`PATCH /api/v1/replays/{id}/rate`); заміряно 10 → 800 док/с при сталому читанні. |
+| C03 | виконано | MongoDB з трьома шардами, кожен — набір із трьох реплік; шард-ключ `{_id: 'hashed'}`; 33 123 / 33 420 / 33 457 документів. |
+| C04 | виконано | Elasticsearch `cs-documents-v2` з підсвічуванням; тести знаходження маркера і порожньої відповіді. |
+| C05 | виконано | Redis, ключ `cs:search:v2:<generation>:<sha256>`, `QueryNormalizationPolicy` v2 (кирилиця, регістр, порядок слів, стемінг). |
+| C06 | виконано | UI: повзунок темпу, спарклайни запису, читання й backlog, останні пошуки зі статусами, стан кластера. |
+| C07 | виконано | Темп запису рахується з лічильників MongoDB (`corpus_counters`), а не з темпу публікації в RabbitMQ. |
+| C08 | виконано | Рівні `DEBUG`–`ERROR` змінюються під час роботи; SSE-стрім `/api/v1/logs/stream`; трасування команд MongoDB і викликів ES на `DEBUG`. |
+| C09 | виконано | `pytest`: 289 passed на живому стенді, зокрема маршрутизація за хешованим ключем і пошук маркера. |
+| C10 | виконано | p95 рушія пошуку ≤ 100 мс до 15 RPS; з теплим кешем API тримає 110 RPS при p95 32,7 мс. |
+| C11 | виконано | Заміри кожного шару в `tools/load/bottlenecks.py`; найвужче місце — запис у MongoDB (конвеєр MAX 687 док/с). |
+| C12 | виконано | Лійка `stages/final-defense/layer-throughput.png` і стратегії масштабування у звіті, розділ 7. |
+| C13 | виконано | Звіт DOCX упорядковано за 9 розділами методички. |
+| C14 | частково | Турніри, команди, гравці, схожі гравці й команди; ролей, призових і Twitch у джерелі немає, тому ці фільтри не реалізовано. |
 
 ## Authority and interpretation
 

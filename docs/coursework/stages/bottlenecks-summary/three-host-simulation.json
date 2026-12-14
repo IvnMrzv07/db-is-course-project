@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-14",
+  "what": "deploy/three-host/init.js, DEMO_MODE=sharded-replicated, on a one-machine simulation of hosts A, B, C (deploy/three-host/simulate-one-machine.yml: each host is its own network namespace with a DNS alias, ports 27017-27021 repeat per host as on separate VMs)",
+  "init": {
+    "shards": [
+      "shard1-rs/mongo-a.sim.internal:27018,mongo-b.sim.internal:27018,mongo-c.sim.internal:27018",
+      "shard2-rs/mongo-a.sim.internal:27020,mongo-b.sim.internal:27020,mongo-c.sim.internal:27020",
+      "shard3-rs/mongo-a.sim.internal:27021,mongo-b.sim.internal:27021,mongo-c.sim.internal:27021"
+    ],
+    "chunks": {"shard1-rs": 4, "shard2-rs": 4, "shard3-rs": 4},
+    "primaries": {"cfg-rs": "A", "shard1-rs": "A", "shard2-rs": "B", "shard3-rs": "C"},
+    "rerun": "idempotent, nothing changed"
+  },
+  "fixed_in_init_js": "mongosh did not catch an Error thrown inside the retry callback, so the first 'waiting for PRIMARY' check aborted the script; waiting is now signalled by returning false, and the election wait is 240 s",
+  "host_c_failure": {
+    "stopped": "all five processes of host C and its network namespace",
+    "before": {"inserted_w_majority_5s": 361},
+    "during_25s_via_mongos_A": {"inserted_w_majority": 1887, "errors_counted": "none lost; total 2248"},
+    "roles_during": {"cfg-rs": "A PRIMARY, B SECONDARY, C down", "shard1-rs": "A PRIMARY", "shard2-rs": "B PRIMARY",
+                     "shard3-rs": "A PRIMARY (failover from C)"},
+    "after_restart_60s": {"shard3-rs": "C PRIMARY again (priority 2)", "count_via_mongos_C": 2248}
+  }
+}

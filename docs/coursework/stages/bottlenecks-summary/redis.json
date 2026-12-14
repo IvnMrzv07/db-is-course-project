@@ -1,0 +1,136 @@
+{
+  "layer": "redis",
+  "redis_py_get": {
+    "client": "redis-py, one connection, sequential (as search_api)",
+    "gets": 20000,
+    "ops_per_sec": 3335,
+    "p50_ms": 0.254,
+    "p95_ms": 0.515,
+    "p99_ms": 1.018,
+    "cached_keys_sampled": 100,
+    "value_bytes_median": 37705,
+    "value_bytes_max": 41438
+  },
+  "redis_benchmark": [
+    {
+      "path": "loopback",
+      "value_bytes": 100,
+      "pipeline": 1,
+      "clients": 50,
+      "SET": {
+        "rps": 35727.05,
+        "avg_ms": 0.896,
+        "p50_ms": 0.615,
+        "p95_ms": 2.543,
+        "p99_ms": 6.375
+      },
+      "GET": {
+        "rps": 41000.41,
+        "avg_ms": 0.69,
+        "p50_ms": 0.503,
+        "p95_ms": 1.583,
+        "p99_ms": 3.367
+      }
+    },
+    {
+      "path": "loopback",
+      "value_bytes": 37705,
+      "pipeline": 1,
+      "clients": 50,
+      "SET": {
+        "rps": 5179.87,
+        "avg_ms": 9.322,
+        "p50_ms": 3.191,
+        "p95_ms": 23.807,
+        "p99_ms": 113.855
+      },
+      "GET": {
+        "rps": 8841.73,
+        "avg_ms": 1.848,
+        "p50_ms": 1.423,
+        "p95_ms": 4.367,
+        "p99_ms": 8.919
+      }
+    },
+    {
+      "path": "loopback",
+      "value_bytes": 100,
+      "pipeline": 16,
+      "clients": 50,
+      "SET": {
+        "rps": 259067.36,
+        "avg_ms": 2.856,
+        "p50_ms": 2.663,
+        "p95_ms": 4.415,
+        "p99_ms": 5.119
+      },
+      "GET": {
+        "rps": 574712.69,
+        "avg_ms": 1.047,
+        "p50_ms": 0.943,
+        "p95_ms": 1.871,
+        "p99_ms": 2.391
+      }
+    },
+    {
+      "path": "network",
+      "value_bytes": 100,
+      "pipeline": 1,
+      "clients": 50,
+      "SET": {
+        "rps": 25144.58,
+        "avg_ms": 1.252,
+        "p50_ms": 0.991,
+        "p95_ms": 3.015,
+        "p99_ms": 6.087
+      },
+      "GET": {
+        "rps": 23969.32,
+        "avg_ms": 1.221,
+        "p50_ms": 0.959,
+        "p95_ms": 2.999,
+        "p99_ms": 6.255
+      }
+    },
+    {
+      "path": "network",
+      "value_bytes": 37705,
+      "pipeline": 1,
+      "clients": 50,
+      "SET": {
+        "rps": 4832.44,
+        "avg_ms": 9.834,
+        "p50_ms": 4.471,
+        "p95_ms": 27.967,
+        "p99_ms": 99.135
+      },
+      "GET": {
+        "rps": 9425.51,
+        "avg_ms": 1.734,
+        "p50_ms": 1.239,
+        "p95_ms": 3.327,
+        "p99_ms": 6.575
+      }
+    },
+    {
+      "path": "network",
+      "value_bytes": 100,
+      "pipeline": 16,
+      "clients": 50,
+      "SET": {
+        "rps": 133600.53,
+        "avg_ms": 5.512,
+        "p50_ms": 4.887,
+        "p95_ms": 11.599,
+        "p99_ms": 15.607
+      },
+      "GET": {
+        "rps": 295420.97,
+        "avg_ms": 2.38,
+        "p50_ms": 2.183,
+        "p95_ms": 4.255,
+        "p99_ms": 7.887
+      }
+    }
+  ]
+}

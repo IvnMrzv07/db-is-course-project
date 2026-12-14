@@ -1,6 +1,27 @@
 # System Architecture
 
-> The running pipeline uses MongoDB and RabbitMQ. The optional `cs-replicated` stand adds three voting data members. The optional `cs-sharded` stand adds three shards, distributed aggregation and Elasticsearch. Earlier design and technology decisions below give the background to the active implementation. [Current runtime](mongo-runtime.md)
+## Чинна архітектура (грудень 2026)
+
+Розділи нижче описують початкову цільову архітектуру від вересня 2026 року: шість мікросервісів і PostgreSQL для структурованих фактів. У реалізації залишилася лише MongoDB (рішення `D-mongo-only` у [project-decisions.md](project-decisions.md)), а початковий план звіт розглядає в розділі «Аналіз відхилених рішень».
+
+Працюють три сервіси: `content_service` (корпус, статистика, редагування), `ingestion_service` (завдання імпорту й генератор `load-cs`) і `search_service` (Elasticsearch і кеш Redis). `competition_service`, `identity_service` і `analytics_service` лишилися каркасами з портами й адаптерами. Кожен сервіс має шари `domain` → `application` → `infrastructure`/`presentation`; команди й запити розділено (`services/commands`, `services/queries`).
+
+Стенд захисту `cs-sharded-replicated` (порт 8084):
+
+| Компонент | Склад |
+|---|---|
+| MongoDB 7.0 | `cfg-rs` ×3, `shard1-rs`…`shard3-rs` по три члени (PRIMARY і два SECONDARY, кеш WiredTiger 0,25 ГБ), `mongos`; шард-ключ `{_id: 'hashed'}` |
+| RabbitMQ 4.1 | черги `corpus.store`, `corpus.completed`, `search.index` з підтвердженнями публікації |
+| Elasticsearch 8.15 | індекс `cs-documents-v2` за аліасом `cs-documents` |
+| Redis 7.4 | кеш результатів пошуку (600 с) і останні 100 запитів |
+| Процеси | `content_api`, `content_worker`, `content_dispatcher`, `content_reader`, `ingestion_api`, `ingestion_worker`, `search_api`, `search_worker`, `web` (nginx + React) |
+
+Маршрути до MongoDB:
+
+- Запис іде на PRIMARY шарда: транзакції `with_transaction` (`readConcern snapshot`, `w:majority`), outbox, точкове читання документа після правки і весь `ingestion_service`.
+- Читання статистики, списків, профілів гравців, map-reduce і фонового читача `content_reader` використовує `READ_PREFERENCE=secondaryPreferred` з `maxStalenessSeconds=90`. Лічильники `opcounters` кожного члена в `/api/v1/cluster/status` показують читання на SECONDARY і вставки на PRIMARY.
+
+Схема модулів — [modules.png](diagrams/images/modules.png), топології — [cluster-topologies.png](diagrams/images/cluster-topologies.png). Фінальні заміри — у [bottlenecks-summary/results.md](coursework/stages/bottlenecks-summary/results.md), відповідність вимогам — у [матриці трасування](coursework/requirements-traceability.md).
 
 ## Purpose and status
 
@@ -8,7 +29,7 @@ The system is a website for exploring professional Counter-Strike tournaments, t
 
 The agreed architecture consists of six independently deployable microservices. Each service uses layered architecture, hexagonal architecture, and explicit CQRS. HTTP supports immediate operations; RabbitMQ supports background commands and integration events. Async I/O supports concurrent network and database operations, while separate worker processes execute background and CPU-intensive work. The coursework additionally requires a high-volume text pipeline, a primary NoSQL corpus distributed over at least three shards, normalized search caching, and a live operational dashboard.
 
-This document defines the architectural baseline. Typed class stubs and composition roots now exist, but runtime behavior is not implemented. Package structures are specified in [Service structure](service-structure.md), class details in [Code inventory](code-inventory.md), and interactions in [Diagrams](diagrams.md). Confirmed decisions and open choices are recorded separately in [Project decisions](project-decisions.md).
+This section preserves the September architectural baseline; the current implementation is summarized above. Package structures are specified in [Service structure](service-structure.md), class details in [Code inventory](code-inventory.md), and interactions in [Diagrams](diagrams.md). Confirmed decisions and open choices are recorded separately in [Project decisions](project-decisions.md).
 
 The [coursework requirements and acceptance plan](coursework-requirements.md) specifies the revised topology, mandatory tests, measurable targets, report requirements, and source ambiguities. It is part of this architecture, not an optional appendix.
 
@@ -70,16 +91,16 @@ Unknown values remain unknown; for example, an unknown prize pool is not zero. M
 
 | Service | Authoritative responsibility | Storage |
 | --- | --- | --- |
-| `competition_service` | Players, teams, tournaments, matches, maps, player statistics, lineups, verified memberships, accepted competition identity mappings. | PostgreSQL. |
+| `competition_service` | Players, teams, tournaments, matches, maps, player statistics, lineups, verified memberships, accepted competition identity mappings. | Its own MongoDB database (skeleton). |
 | `content_service` | Primary raw text/metadata corpus, extended profiles, biographies, articles, interviews, highlight metadata, drafts, publication state, and persisted corpus counts. | MongoDB with the high-volume corpus distributed over three shards. |
-| `analytics_service` | Derived statistical tables, player/team relationship queries (recursive SQL over lineups), and processing checkpoints. | Its own PostgreSQL database and an optional Redis cache (not implemented). |
+| `analytics_service` | Derived statistical collections, player/team relationship queries (bounded lookups over lineups), and processing checkpoints. | Its own MongoDB database (skeleton). |
 | `search_service` | Derived search documents, indexing progress, and bounded recent-query telemetry. | Elasticsearch and Redis search-result cache. |
-| `identity_service` | Accounts, roles, and bookmarks. | Its own PostgreSQL database. |
-| `ingestion_service` | Import/enrichment/replay jobs, live rate configuration, checkpoints, validation issues, and unresolved identity candidates. | Its own PostgreSQL database and source snapshot file storage. |
+| `identity_service` | Accounts, roles, and bookmarks. | Its own MongoDB database (skeleton). |
+| `ingestion_service` | Import/enrichment/replay jobs, live rate configuration, checkpoints, validation issues, and unresolved identity candidates. | MongoDB database `ingestion` (`replay_jobs`, `replay_batches`, `replay_control`) and prepared source snapshot files. |
 
-Multiple services may share one PostgreSQL server in development, using separate databases and credentials. A service must not query or mutate another service's tables. Redis users have isolated key namespaces and appropriate access controls.
+MongoDB is the only database ([D-mongo-only](project-decisions.md#d-mongo-only)). Services share one MongoDB deployment with separate databases. A service must not query or mutate another service's collections. Redis users have isolated key namespaces and appropriate access controls.
 
-PostgreSQL owns the canonical player identity and competition facts. MongoDB owns the extended profile document keyed by the internal player ID. A name or nationality displayed in several places does not create several authoritative owners. Any copies in content, analytics, or search are explicitly treated as derived values.
+The Competition database owns the canonical player identity and competition facts. The Content database owns the extended profile document keyed by the internal player ID. A name or nationality displayed in several places does not create several authoritative owners. Any copies in content, analytics, or search are explicitly treated as derived values.
 
 Ingestion proposes identity matches; competition accepts and owns the resulting identity mappings. An enrichment job submits changes to the service that owns each fact rather than writing directly to all databases.
 
@@ -175,13 +196,13 @@ Messages need unique IDs, schema versions, correlation IDs, and relevant entity 
 
 ### Delivery and consistency
 
-Use a transactional outbox for authoritative changes and their pending events. A separate dispatcher publishes committed outbox entries. PostgreSQL changes and outbox entries share a transaction. MongoDB uses an equivalent atomic design and a transaction-capable deployment where multi-document transactions are required.
+Use a transactional outbox for authoritative changes and their pending events. A separate dispatcher publishes committed outbox entries. Domain changes and outbox entries share one MongoDB multi-document transaction (majority write concern) on a replica set or sharded cluster.
 
 Use publisher confirms and acknowledge consumed messages only after successful durable processing. Delivery is at least once: consumers must tolerate duplicates. Store processed message identities or use equivalent idempotent updates, and check entity versions to prevent stale events from overwriting newer state. Delta-based projections additionally require gap detection or authoritative recomputation.
 
 Retries are bounded. Persistently failing messages move to a failed-message queue with enough context for inspection and replay. RabbitMQ confirmations do not imply that every downstream service has completed processing. See [RabbitMQ reliability](https://www.rabbitmq.com/docs/reliability).
 
-There is no transaction spanning PostgreSQL, MongoDB, Elasticsearch, and Redis. Authoritative writes are locally transactional; derived data converges asynchronously. Statistical projections and the search index have independent checkpoints. The UI distinguishes imported records from fully updated search and analytics.
+There is no transaction spanning MongoDB, Elasticsearch, and Redis. Authoritative writes are locally transactional; derived data converges asynchronously. Statistical projections and the search index have independent checkpoints. The UI distinguishes imported records from fully updated search and analytics.
 
 ## Processing flows
 
@@ -230,7 +251,7 @@ Normal comparison requests do not fetch the full history from competition. Cache
 4. Unpublishing or removal causes the document to be removed or excluded from results.
 5. Full-text queries read Elasticsearch. Opening a result retrieves the current authoritative record, which still enforces publication state.
 
-Search results may briefly lag publication changes. No draft content is included in the public index. Search uses Redis for results after versioned query normalization. The default unordered keyword mode lowercases and sorts tokens; filters, corpus, pagination, language, and index version also enter the cache key. Ordered phrase queries must use separate semantics. Return highlighted terms and snippets. Record Found/Empty/Error outcomes for cache hits and misses in bounded search telemetry. Language-aware inflection handling is planned to cover the stricter grading-table wording; the exact language/analyzer remains open.
+Search results may briefly lag publication changes. No draft content is included in the public index. Search uses Redis for results after versioned query normalization. The default unordered keyword mode lowercases and sorts tokens; filters, corpus, pagination, language, and index version also enter the cache key. Ordered phrase queries must use separate semantics. Return highlighted terms and snippets. Record Found/Empty/Error outcomes for cache hits and misses in bounded search telemetry. Normalization v2 (`cs:search:v2`) applies NFKC and casefolding to every script, strips edge punctuation, sorts words in `all`/`any` modes and light-stems the cache key; the index stems title and text with `light_english`, while team, player, tournament and map names are not stemmed.
 
 ## Asynchronous execution and scaling
 

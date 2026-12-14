@@ -1,0 +1,1240 @@
+{
+  "started_at": "2026-12-14T20:16:32.474956+00:00",
+  "job_id": "16677bbf-d5ed-4643-a2b6-6f87b489b51d",
+  "write_rates": {
+    "20": {
+      "target": 20,
+      "written_per_sec": {
+        "median": 18.9,
+        "max": 24.0,
+        "min": 7.1
+      },
+      "durable_per_sec": {
+        "median": 19.6,
+        "max": 20.2,
+        "min": 12.6
+      },
+      "backlog_last": 104,
+      "samples": [
+        {
+          "t": 966659.52,
+          "durable_per_sec": 1.6,
+          "load_cs": 16,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 15.1,
+          "backlog": 22
+        },
+        {
+          "t": 966660.67,
+          "durable_per_sec": 3.8,
+          "load_cs": 38,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 19.1,
+          "backlog": 40
+        },
+        {
+          "t": 966661.81,
+          "durable_per_sec": 6.2,
+          "load_cs": 62,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 21.1,
+          "backlog": 48
+        },
+        {
+          "t": 966662.9,
+          "durable_per_sec": 8.6,
+          "load_cs": 86,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 22.1,
+          "backlog": 58
+        },
+        {
+          "t": 966663.97,
+          "durable_per_sec": 10.8,
+          "load_cs": 108,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 20.5,
+          "backlog": 58
+        },
+        {
+          "t": 966665.06,
+          "durable_per_sec": 12.6,
+          "load_cs": 126,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 16.5,
+          "backlog": 58
+        },
+        {
+          "t": 966666.15,
+          "durable_per_sec": 15.2,
+          "load_cs": 152,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 23.8,
+          "backlog": 64
+        },
+        {
+          "t": 966667.21,
+          "durable_per_sec": 17.2,
+          "load_cs": 172,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 19.0,
+          "backlog": 56
+        },
+        {
+          "t": 966668.29,
+          "durable_per_sec": 19.4,
+          "load_cs": 194,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 20.3,
+          "backlog": 62
+        },
+        {
+          "t": 966669.36,
+          "durable_per_sec": 20.0,
+          "load_cs": 214,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 18.6,
+          "backlog": 70
+        },
+        {
+          "t": 966670.43,
+          "durable_per_sec": 20.0,
+          "load_cs": 238,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 22.5,
+          "backlog": 72
+        },
+        {
+          "t": 966671.48,
+          "durable_per_sec": 20.0,
+          "load_cs": 258,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 19.0,
+          "backlog": 74
+        },
+        {
+          "t": 966672.55,
+          "durable_per_sec": 19.8,
+          "load_cs": 280,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 20.6,
+          "backlog": 68
+        },
+        {
+          "t": 966673.63,
+          "durable_per_sec": 19.8,
+          "load_cs": 304,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 22.2,
+          "backlog": 50
+        },
+        {
+          "t": 966674.69,
+          "durable_per_sec": 20.0,
+          "load_cs": 322,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 17.0,
+          "backlog": 48
+        },
+        {
+          "t": 966675.76,
+          "durable_per_sec": 19.6,
+          "load_cs": 342,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 18.7,
+          "backlog": 54
+        },
+        {
+          "t": 966676.82,
+          "durable_per_sec": 19.8,
+          "load_cs": 364,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 20.8,
+          "backlog": 56
+        },
+        {
+          "t": 966677.91,
+          "durable_per_sec": 19.6,
+          "load_cs": 384,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 18.4,
+          "backlog": 58
+        },
+        {
+          "t": 966678.99,
+          "durable_per_sec": 20.2,
+          "load_cs": 410,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 24.0,
+          "backlog": 62
+        },
+        {
+          "t": 966680.08,
+          "durable_per_sec": 18.8,
+          "load_cs": 420,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 9.2,
+          "backlog": 70
+        },
+        {
+          "t": 966681.35,
+          "durable_per_sec": 18.0,
+          "load_cs": 436,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 12.6,
+          "backlog": 88
+        },
+        {
+          "t": 966682.57,
+          "durable_per_sec": 16.6,
+          "load_cs": 448,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 9.9,
+          "backlog": 92
+        },
+        {
+          "t": 966683.69,
+          "durable_per_sec": 15.2,
+          "load_cs": 456,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 7.1,
+          "backlog": 104
+        }
+      ]
+    },
+    "50": {
+      "target": 50,
+      "written_per_sec": {
+        "median": 53.3,
+        "max": 64.9,
+        "min": 34.0
+      },
+      "durable_per_sec": {
+        "median": 47.8,
+        "max": 53.5,
+        "min": 32.2
+      },
+      "backlog_last": 1165,
+      "samples": [
+        {
+          "t": 966684.87,
+          "durable_per_sec": 17.2,
+          "load_cs": 500,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 40.5,
+          "backlog": 148
+        },
+        {
+          "t": 966685.95,
+          "durable_per_sec": 18.7,
+          "load_cs": 535,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 32.5,
+          "backlog": 186
+        },
+        {
+          "t": 966687.09,
+          "durable_per_sec": 22.0,
+          "load_cs": 595,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 52.7,
+          "backlog": 249
+        },
+        {
+          "t": 966688.15,
+          "durable_per_sec": 29.3,
+          "load_cs": 685,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 84.6,
+          "backlog": 294
+        },
+        {
+          "t": 966689.26,
+          "durable_per_sec": 30.1,
+          "load_cs": 715,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 26.9,
+          "backlog": 324
+        },
+        {
+          "t": 966690.44,
+          "durable_per_sec": 32.2,
+          "load_cs": 755,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 34.0,
+          "backlog": 348
+        },
+        {
+          "t": 966691.53,
+          "durable_per_sec": 37.5,
+          "load_cs": 815,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 55.2,
+          "backlog": 404
+        },
+        {
+          "t": 966692.62,
+          "durable_per_sec": 40.0,
+          "load_cs": 855,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 36.7,
+          "backlog": 439
+        },
+        {
+          "t": 966693.75,
+          "durable_per_sec": 43.1,
+          "load_cs": 895,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 35.4,
+          "backlog": 478
+        },
+        {
+          "t": 966694.85,
+          "durable_per_sec": 45.0,
+          "load_cs": 955,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 54.4,
+          "backlog": 525
+        },
+        {
+          "t": 966695.93,
+          "durable_per_sec": 46.5,
+          "load_cs": 1015,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 55.7,
+          "backlog": 583
+        },
+        {
+          "t": 966697.01,
+          "durable_per_sec": 48.5,
+          "load_cs": 1085,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 64.9,
+          "backlog": 654
+        },
+        {
+          "t": 966698.13,
+          "durable_per_sec": 45.0,
+          "load_cs": 1140,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 49.0,
+          "backlog": 697
+        },
+        {
+          "t": 966699.22,
+          "durable_per_sec": 47.5,
+          "load_cs": 1195,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 50.6,
+          "backlog": 748
+        },
+        {
+          "t": 966700.31,
+          "durable_per_sec": 48.0,
+          "load_cs": 1235,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 36.5,
+          "backlog": 784
+        },
+        {
+          "t": 966701.39,
+          "durable_per_sec": 47.5,
+          "load_cs": 1295,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 55.7,
+          "backlog": 830
+        },
+        {
+          "t": 966702.47,
+          "durable_per_sec": 50.0,
+          "load_cs": 1355,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 55.8,
+          "backlog": 890
+        },
+        {
+          "t": 966703.57,
+          "durable_per_sec": 52.0,
+          "load_cs": 1420,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 59.1,
+          "backlog": 950
+        },
+        {
+          "t": 966704.64,
+          "durable_per_sec": 53.5,
+          "load_cs": 1480,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 55.9,
+          "backlog": 990
+        },
+        {
+          "t": 966705.75,
+          "durable_per_sec": 51.5,
+          "load_cs": 1530,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 44.8,
+          "backlog": 1030
+        },
+        {
+          "t": 966706.88,
+          "durable_per_sec": 48.0,
+          "load_cs": 1575,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 39.9,
+          "backlog": 1080
+        },
+        {
+          "t": 966707.93,
+          "durable_per_sec": 49.0,
+          "load_cs": 1630,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 52.3,
+          "backlog": 1105
+        },
+        {
+          "t": 966709.1,
+          "durable_per_sec": 50.0,
+          "load_cs": 1695,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 55.8,
+          "backlog": 1165
+        }
+      ]
+    },
+    "MAX": {
+      "target": "MAX",
+      "written_per_sec": {
+        "median": 913.3,
+        "max": 1875.1,
+        "min": 0.0
+      },
+      "durable_per_sec": {
+        "median": 808.0,
+        "max": 1100.0,
+        "min": 150.0
+      },
+      "backlog_last": 20000,
+      "samples": [
+        {
+          "t": 966710.62,
+          "durable_per_sec": 98.0,
+          "load_cs": 2230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 491.3,
+          "backlog": 3175
+        },
+        {
+          "t": 966711.7,
+          "durable_per_sec": 191.0,
+          "load_cs": 3230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 931.2,
+          "backlog": 4675
+        },
+        {
+          "t": 966712.77,
+          "durable_per_sec": 284.5,
+          "load_cs": 4230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 930.4,
+          "backlog": 5670
+        },
+        {
+          "t": 966713.83,
+          "durable_per_sec": 378.0,
+          "load_cs": 5230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 941.6,
+          "backlog": 8170
+        },
+        {
+          "t": 966714.95,
+          "durable_per_sec": 472.5,
+          "load_cs": 6230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 896.3,
+          "backlog": 9670
+        },
+        {
+          "t": 966716.06,
+          "durable_per_sec": 568.5,
+          "load_cs": 6730,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 451.3,
+          "backlog": 10670
+        },
+        {
+          "t": 966717.12,
+          "durable_per_sec": 664.0,
+          "load_cs": 8230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 1414.6,
+          "backlog": 12170
+        },
+        {
+          "t": 966718.16,
+          "durable_per_sec": 808.0,
+          "load_cs": 9730,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 1434.9,
+          "backlog": 13670
+        },
+        {
+          "t": 966719.29,
+          "durable_per_sec": 902.0,
+          "load_cs": 11230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 1336.1,
+          "backlog": 14660
+        },
+        {
+          "t": 966720.36,
+          "durable_per_sec": 1000.0,
+          "load_cs": 12230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 928.4,
+          "backlog": 16160
+        },
+        {
+          "t": 966721.42,
+          "durable_per_sec": 1000.0,
+          "load_cs": 13230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 943.7,
+          "backlog": 17160
+        },
+        {
+          "t": 966722.48,
+          "durable_per_sec": 1000.0,
+          "load_cs": 14230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 941.8,
+          "backlog": 18660
+        },
+        {
+          "t": 966723.6,
+          "durable_per_sec": 1000.0,
+          "load_cs": 15230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 894.4,
+          "backlog": 19660
+        },
+        {
+          "t": 966724.67,
+          "durable_per_sec": 1100.0,
+          "load_cs": 17230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 1875.1,
+          "backlog": 20150
+        },
+        {
+          "t": 966725.72,
+          "durable_per_sec": 1100.0,
+          "load_cs": 18230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 952.5,
+          "backlog": 20135
+        },
+        {
+          "t": 966726.79,
+          "durable_per_sec": 1100.0,
+          "load_cs": 19230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 936.8,
+          "backlog": 20130
+        },
+        {
+          "t": 966727.86,
+          "durable_per_sec": 1000.0,
+          "load_cs": 19730,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 466.1,
+          "backlog": 20115
+        },
+        {
+          "t": 966728.95,
+          "durable_per_sec": 950.0,
+          "load_cs": 20730,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 913.3,
+          "backlog": 20070
+        },
+        {
+          "t": 966730.08,
+          "durable_per_sec": 850.0,
+          "load_cs": 20730,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 0.0,
+          "backlog": 20025
+        },
+        {
+          "t": 966731.21,
+          "durable_per_sec": 750.0,
+          "load_cs": 20730,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 0.0,
+          "backlog": 20455
+        },
+        {
+          "t": 966732.28,
+          "durable_per_sec": 700.0,
+          "load_cs": 21230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 466.7,
+          "backlog": 20245
+        },
+        {
+          "t": 966733.31,
+          "durable_per_sec": 550.0,
+          "load_cs": 21230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 0.0,
+          "backlog": 20015
+        },
+        {
+          "t": 966734.36,
+          "durable_per_sec": 500.0,
+          "load_cs": 21730,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 479.2,
+          "backlog": 20410
+        },
+        {
+          "t": 966735.44,
+          "durable_per_sec": 350.0,
+          "load_cs": 21730,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 0.0,
+          "backlog": 20220
+        },
+        {
+          "t": 966736.5,
+          "durable_per_sec": 250.0,
+          "load_cs": 21730,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 0.0,
+          "backlog": 20095
+        },
+        {
+          "t": 966737.55,
+          "durable_per_sec": 150.0,
+          "load_cs": 21730,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 0.0,
+          "backlog": 19000
+        },
+        {
+          "t": 966738.59,
+          "durable_per_sec": 250.0,
+          "load_cs": 23230,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 1444.6,
+          "backlog": 20000
+        },
+        {
+          "t": 966739.64,
+          "durable_per_sec": 400.0,
+          "load_cs": 24730,
+          "reads_per_sec": 0.0,
+          "repeat_ratio": 0.142,
+          "read_p95_ms": null,
+          "read_errors": 0,
+          "written_per_sec": 1431.7,
+          "backlog": 20000
+        }
+      ]
+    }
+  },
+  "shadow_read": {
+    "50": {
+      "reaction_s": 2.7,
+      "reads_per_sec": {
+        "median": 50.0,
+        "max": 53.8,
+        "min": 47.4
+      },
+      "repeat_ratio_max": 0.1786,
+      "read_p95_ms": {
+        "median": 33.4,
+        "max": 125.3,
+        "min": 13.4
+      },
+      "errors": 0,
+      "written_per_sec_under_reads": {
+        "median": 953.7,
+        "max": 1876.7,
+        "min": 0.0
+      }
+    },
+    "200": {
+      "reaction_s": 2.4,
+      "reads_per_sec": {
+        "median": 197.3,
+        "max": 242.6,
+        "min": 146.2
+      },
+      "repeat_ratio_max": 0.167,
+      "read_p95_ms": {
+        "median": 201.7,
+        "max": 765.6,
+        "min": 28.5
+      },
+      "errors": 3,
+      "written_per_sec_under_reads": {
+        "median": 884.6,
+        "max": 1392.9,
+        "min": 0.0
+      }
+    }
+  },
+  "opcounters_per_sec": {
+    "shard1a": {
+      "role": "PRIMARY",
+      "insert": 301.3,
+      "query": 16.9,
+      "getmore": 26.1
+    },
+    "shard1b": {
+      "role": "SECONDARY",
+      "insert": 0.0,
+      "query": 30.8,
+      "getmore": 39.9
+    },
+    "shard1c": {
+      "role": "SECONDARY",
+      "insert": 0.0,
+      "query": 29.6,
+      "getmore": 14.2
+    },
+    "shard2a": {
+      "role": "PRIMARY",
+      "insert": 301.3,
+      "query": 19.1,
+      "getmore": 38.4
+    },
+    "shard2b": {
+      "role": "SECONDARY",
+      "insert": 0.0,
+      "query": 29.5,
+      "getmore": 37.5
+    },
+    "shard2c": {
+      "role": "SECONDARY",
+      "insert": 0.0,
+      "query": 30.2,
+      "getmore": 12.5
+    },
+    "shard3a": {
+      "role": "PRIMARY",
+      "insert": 293.7,
+      "query": 1.8,
+      "getmore": 10.7
+    },
+    "shard3b": {
+      "role": "SECONDARY",
+      "insert": 0.0,
+      "query": 30.2,
+      "getmore": 24.0
+    },
+    "shard3c": {
+      "role": "SECONDARY",
+      "insert": 0.0,
+      "query": 28.4,
+      "getmore": 12.8
+    }
+  },
+  "sse": {
+    "content_type": "text/event-stream; charset=utf-8",
+    "first_record_after_s": 0.01,
+    "example": {
+      "at": null,
+      "service": null,
+      "level": null,
+      "message": null
+    },
+    "records": 1908,
+    "services": {
+      "?": 1,
+      "content_api": 510,
+      "content_worker": 642,
+      "ingestion_worker": 609,
+      "ingestion_api": 129,
+      "search_api": 14,
+      "content_reader": 3
+    },
+    "pings": 0,
+    "seconds": 151.7,
+    "delivery_lag_ms": {
+      "p50": 132,
+      "max": 981
+    }
+  },
+  "primary_failover": {
+    "killed": [
+      "shard2a"
+    ],
+    "old_primary": "shard2a:27018",
+    "new_primary": "shard2c:27018",
+    "election_s": 12.8,
+    "rejoined_as_secondary_s": 13.1,
+    "written_during": 4240,
+    "written_per_sec_after": {
+      "median": 76.4,
+      "max": 171.7,
+      "min": 0.0
+    },
+    "read_errors_after": 0
+  },
+  "shard_outage": {
+    "stopped_seconds": 33.2,
+    "written_per_sec_while_down": {
+      "median": 0.0,
+      "max": 0.0,
+      "min": 0.0
+    },
+    "backlog_while_down": 3720,
+    "cluster_status_while_down": "degraded",
+    "shard3_status_while_down": "degraded",
+    "document_list_while_down": {
+      "degraded": true
+    },
+    "search_while_down": {
+      "status": "found",
+      "total": 636
+    },
+    "reads_while_down": {
+      "median": 44.0,
+      "max": 108.2,
+      "min": 0.0
+    },
+    "write_resumed_after_start_s": 18.3,
+    "written_per_sec_after": {
+      "median": 93.0,
+      "max": 150.5,
+      "min": 72.0
+    }
+  },
+  "verify": {
+    "job_status": "cancelled",
+    "inserted": 94800,
+    "backlog": 480,
+    "job_id": "16677bbf-d5ed-4643-a2b6-6f87b489b51d",
+    "confirmed": 94800,
+    "found": 94800,
+    "missing": 0,
+    "missing_sample": [],
+    "in_flight_found": 0,
+    "unexpected": 0,
+    "ok": true
+  },
+  "search_and_cards": {
+    "english": {
+      "total": 89,
+      "took_ms": 173,
+      "cache_hit_first": true,
+      "cache_hit_reordered": true,
+      "highlighted_fields": [
+        "text",
+        "title"
+      ],
+      "score_keys_in_response": []
+    },
+    "cyrillic": {
+      "status": "empty",
+      "cache_hit_first": true,
+      "cache_hit_casefold": true
+    },
+    "missing_marker": {
+      "status": "empty",
+      "total": 0
+    },
+    "tournament": {
+      "name": "IEM Cologne Major 2026",
+      "keys": [
+        "champion",
+        "final",
+        "first_played",
+        "last_played",
+        "map_pool",
+        "maps",
+        "name",
+        "participants",
+        "recent_series",
+        "series",
+        "teams",
+        "winners"
+      ],
+      "champion": "Team Falcons"
+    },
+    "team": {
+      "name": "Team Vitality",
+      "series": {
+        "played": 196,
+        "wins": 156,
+        "losses": 40,
+        "win_share": 0.796
+      },
+      "roster": 5,
+      "recent_series": 10,
+      "similar": 5
+    },
+    "player": {
+      "name": "ropz (Robin Kool), EE",
+      "maps": 504,
+      "keys": [
+        "country",
+        "metrics",
+        "minimum_maps",
+        "name",
+        "player_id",
+        "recommendations",
+        "teams"
+      ]
+    },
+    "routing_comparison": {
+      "status": "ok",
+      "shards": 3,
+      "consistent": true,
+      "mismatches": 0,
+      "point": {
+        "filter": "{_id: <id>}",
+        "p50_ms": 2.2,
+        "p95_ms": 3.57,
+        "min_ms": 1.98,
+        "max_ms": 4.32,
+        "mean_ms": 2.45,
+        "plan": {
+          "stage": "SINGLE_SHARD",
+          "shards": 1,
+          "shard_names": [
+            "shard1-rs"
+          ],
+          "per_shard": [
+            {
+              "shard": "shard1-rs",
+              "stage": "PROJECTION_SIMPLE",
+              "returned": 1,
+              "keys_examined": 1,
+              "docs_examined": 1
+            }
+          ],
+          "returned": 1,
+          "keys_examined": 1,
+          "docs_examined": 1,
+          "time_ms": 1
+        }
+      },
+      "scatter": {
+        "filter": "{metadata.played_at: <date>, source_id: <id>}",
+        "p50_ms": 2.71,
+        "p95_ms": 3.22,
+        "min_ms": 2.58,
+        "max_ms": 3.36,
+        "mean_ms": 2.82,
+        "plan": {
+          "stage": "SHARD_MERGE",
+          "shards": 3,
+          "shard_names": [
+            "shard1-rs",
+            "shard2-rs",
+            "shard3-rs"
+          ],
+          "per_shard": [
+            {
+              "shard": "shard1-rs",
+              "stage": "LIMIT",
+              "returned": 1,
+              "keys_examined": 1,
+              "docs_examined": 1
+            },
+            {
+              "shard": "shard2-rs",
+              "stage": "LIMIT",
+              "returned": 0,
+              "keys_examined": 0,
+              "docs_examined": 0
+            },
+            {
+              "shard": "shard3-rs",
+              "stage": "LIMIT",
+              "returned": 0,
+              "keys_examined": 0,
+              "docs_examined": 0
+            }
+          ],
+          "returned": 1,
+          "keys_examined": 1,
+          "docs_examined": 1,
+          "time_ms": 2
+        }
+      },
+      "ratio_p50": 1.23,
+      "ratio_p95": 0.9
+    }
+  },
+  "cleanup": {
+    "purge_50_percent": {
+      "scope": "load-cs",
+      "stored_before": 94800,
+      "target": 47400,
+      "deleted": 47400,
+      "dry_run": false,
+      "stored_after": 47400
+    },
+    "purge_all_load_cs": {
+      "scope": "load-cs",
+      "stored_before": 47400,
+      "target": 47400,
+      "deleted": 47400,
+      "dry_run": false,
+      "stored_after": 0
+    },
+    "stored_by_scope": {
+      "kaggle-cs": 20675,
+      "synthetic-cs": 79325,
+      "load-cs": 0
+    },
+    "stored_documents": 100000,
+    "read_target": 0
+  },
+  "finished_at": "2026-12-14T20:24:44.021340+00:00",
+  "log": [
+    "22:16:32 Старт load-cs з темпом 20 док/с",
+    "22:16:32 Темп запису 20",
+    "22:16:57 Темп запису 50",
+    "22:17:23 Темп запису MAX",
+    "22:17:56 Фонове читання 50 чит/с під MAX: реакція 2.7 с",
+    "22:18:19 Фонове читання 200 чит/с під MAX: реакція 2.4 с",
+    "22:19:04 SSE: 1908 записів, затримка {'p50': 132, 'max': 981}",
+    "22:19:09 kill PRIMARY shard2-rs (shard2a:27018) під записом 200 док/с",
+    "22:19:42 Новий PRIMARY shard2c:27018 через 12.8 с; запис після виборів {'median': 76.4, 'max': 171.7, 'min': 0.0}",
+    "22:19:59 shard2a:27018 повернувся SECONDARY через 13.1 с",
+    "22:20:04 stop усього shard3-rs (3 члени) під записом 100 док/с",
+    "22:20:34 Шард 3 вимкнено: запис {'median': 0.0, 'max': 0.0, 'min': 0.0}, кластер degraded",
+    "22:20:55 Запис відновився через 18.3 с після start",
+    "22:24:15 verify: {'job_status': 'cancelled', 'inserted': 94800, 'backlog': 480, 'job_id': '16677bbf-d5ed-4643-a2b6-6f87b489b51d', 'confirmed': 94800, 'found': 94800, 'missing': 0, 'missing_sample': [], 'in_flight_found': 0, 'unexpected': 0, 'ok': True}",
+    "22:24:17 Пошук: {'total': 89, 'took_ms': 173, 'cache_hit_first': False, 'cache_hit_reordered': True, 'highlight': None, 'score_in_response': True}; кирилиця: {'status': 'empty', 'cache_hit_first': False, 'cache_hit_casefold': True}",
+    "22:24:30 purge --percent 50: {'scope': 'load-cs', 'stored_before': 94800, 'target': 47400, 'deleted': 47400, 'dry_run': False, 'stored_after': 47400}",
+    "22:24:43 purge (усе load-cs): {'scope': 'load-cs', 'stored_before': 47400, 'target': 47400, 'deleted': 47400, 'dry_run': False, 'stored_after': 0}"
+  ]
+}

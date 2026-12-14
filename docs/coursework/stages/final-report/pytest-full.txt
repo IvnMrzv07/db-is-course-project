@@ -1,0 +1,418 @@
+﻿============================= test session starts =============================
+platform win32 -- Python 3.14.4, pytest-8.3.5, pluggy-1.7.0 -- C:\Users\Я\db-is-course-project\.venv\Scripts\python.exe
+rootdir: C:\Users\Я\db-is-course-project
+configfile: pyproject.toml
+testpaths: tests
+plugins: anyio-4.16.0
+collecting ... collected 289 items
+
+tests/test_architecture.py::ArchitectureTests::test_all_modules_import_and_annotations_resolve PASSED [  0%]
+tests/test_architecture.py::ArchitectureTests::test_class_diagrams_reference_declared_classes PASSED [  0%]
+tests/test_architecture.py::ArchitectureTests::test_cqrs_is_present_in_every_service PASSED [  1%]
+tests/test_architecture.py::ArchitectureTests::test_every_composition_root_builds_without_external_services PASSED [  1%]
+tests/test_architecture.py::ArchitectureTests::test_inward_dependencies_and_no_cross_service_imports PASSED [  1%]
+tests/test_architecture.py::ArchitectureTests::test_public_account_dto_excludes_secrets PASSED [  2%]
+tests/test_architecture.py::ArchitectureTests::test_request_mapper_gets_actor_from_trusted_context PASSED [  2%]
+tests/test_architecture.py::ArchitectureTests::test_structural_adapters_match_port_signatures PASSED [  2%]
+tests/test_architecture.py::StubBehaviorTests::test_controller_delegates_to_query_boundary PASSED [  3%]
+tests/test_architecture.py::StubBehaviorTests::test_unimplemented_repository_does_not_report_success PASSED [  3%]
+tests/test_corpus_runtime.py::test_conversion_stable_ids_and_no_invented_values PASSED [  3%]
+tests/test_corpus_runtime.py::test_v2_structured_metadata PASSED         [  4%]
+tests/test_corpus_runtime.py::test_invalid_source_record[changes0] PASSED [  4%]
+tests/test_corpus_runtime.py::test_invalid_source_record[changes1] PASSED [  4%]
+tests/test_corpus_runtime.py::test_invalid_source_record[changes2] PASSED [  5%]
+tests/test_corpus_runtime.py::test_invalid_source_record[changes3] PASSED [  5%]
+tests/test_corpus_runtime.py::test_invalid_source_record[changes4] PASSED [  5%]
+tests/test_corpus_runtime.py::test_invalid_source_record[changes5] PASSED [  6%]
+tests/test_corpus_runtime.py::test_invalid_source_record[changes6] PASSED [  6%]
+tests/test_corpus_runtime.py::test_invalid_source_record[changes7] PASSED [  6%]
+tests/test_corpus_runtime.py::test_invalid_source_record[changes8] PASSED [  7%]
+tests/test_corpus_runtime.py::test_invalid_source_record[changes9] PASSED [  7%]
+tests/test_corpus_runtime.py::test_full_archive_reproducible PASSED      [  7%]
+tests/test_corpus_runtime.py::test_literal_search_and_combined_filters PASSED [  8%]
+tests/test_corpus_runtime.py::test_query_validation[arguments0] PASSED   [  8%]
+tests/test_corpus_runtime.py::test_query_validation[arguments1] PASSED   [  8%]
+tests/test_corpus_runtime.py::test_query_validation[arguments2] PASSED   [  9%]
+tests/test_corpus_runtime.py::test_query_validation[arguments3] PASSED   [  9%]
+tests/test_corpus_runtime.py::test_query_validation[arguments4] PASSED   [ 10%]
+tests/test_corpus_runtime.py::test_query_validation[arguments5] PASSED   [ 10%]
+tests/test_corpus_runtime.py::test_query_validation[arguments6] PASSED   [ 10%]
+tests/test_corpus_runtime.py::test_http_controller_service_repository_flow PASSED [ 11%]
+tests/test_corpus_runtime.py::test_mongo_error_becomes_service_unavailable PASSED [ 11%]
+tests/test_corpus_runtime.py::test_operator_auth_and_rate_bounds PASSED  [ 11%]
+tests/test_corpus_runtime.py::test_command_validation_precedes_database PASSED [ 12%]
+tests/test_corpus_runtime.py::test_batch_idempotency_and_new_job_duplicates PASSED [ 12%]
+tests/test_corpus_runtime.py::test_batch_rollback_if_outbox_write_fails PASSED [ 12%]
+tests/test_corpus_runtime.py::test_reject_replacing_immutable_snapshot PASSED [ 13%]
+tests/test_defense_features.py::test_cache_normalization_preserves_phrase_order_punctuation_and_scope PASSED [ 13%]
+tests/test_defense_features.py::test_found_empty_cache_and_request_history_are_independent_of_transport PASSED [ 13%]
+tests/test_defense_features.py::test_log_level_and_filtered_redacted_messages PASSED [ 14%]
+tests/test_defense_features.py::test_recreating_index_clears_cached_search_and_history PASSED [ 14%]
+tests/test_distributed_aggregation.py::test_query_validation[arguments0] PASSED [ 14%]
+tests/test_distributed_aggregation.py::test_query_validation[arguments1] PASSED [ 15%]
+tests/test_distributed_aggregation.py::test_query_validation[arguments2] PASSED [ 15%]
+tests/test_distributed_aggregation.py::test_query_validation[arguments3] PASSED [ 15%]
+tests/test_distributed_aggregation.py::test_query_validation[arguments4] PASSED [ 16%]
+tests/test_distributed_aggregation.py::test_query_validation[arguments5] PASSED [ 16%]
+tests/test_distributed_aggregation.py::test_query_validation[arguments6] PASSED [ 16%]
+tests/test_distributed_aggregation.py::test_query_validation[arguments7] PASSED [ 17%]
+tests/test_distributed_aggregation.py::test_query_validation[arguments8] PASSED [ 17%]
+tests/test_distributed_aggregation.py::test_query_validation[arguments9] PASSED [ 17%]
+tests/test_distributed_aggregation.py::test_document_type_is_fixed_for_type_specific_metrics PASSED [ 18%]
+tests/test_distributed_aggregation.py::test_match_is_v2_only_and_index_friendly PASSED [ 18%]
+tests/test_distributed_aggregation.py::test_pipeline_shapes PASSED       [ 19%]
+tests/test_distributed_aggregation.py::test_map_reduce_command_uses_the_same_filter_and_inline_output PASSED [ 19%]
+tests/test_distributed_aggregation.py::test_normalize_flattens_keys_and_integral_floats PASSED [ 19%]
+tests/test_distributed_aggregation.py::test_python_sort_matches_mongo_order_null_first_and_tie_breaks PASSED [ 20%]
+tests/test_distributed_aggregation.py::test_summarize_sharded_explain PASSED [ 20%]
+tests/test_distributed_aggregation.py::test_summarize_map_reduce_and_unsharded_explain PASSED [ 20%]
+tests/test_distributed_aggregation.py::test_derived_indicators PASSED    [ 21%]
+tests/test_distributed_aggregation.py::test_team_win_share_uses_known_results_including_draws PASSED [ 21%]
+tests/test_distributed_aggregation.py::test_compare_rows_tolerates_float_summation_order_only PASSED [ 21%]
+tests/test_distributed_aggregation.py::test_service_runs_both_engines_and_checks_coverage PASSED [ 22%]
+tests/test_distributed_aggregation.py::test_http_endpoint_validation_and_errors PASSED [ 22%]
+tests/test_distributed_aggregation.py::test_real_mongo_engines_agree_on_incomplete_v2_documents PASSED [ 22%]
+tests/test_distributed_aggregation.py::test_live_sharded_stand[metric=document_types] PASSED [ 23%]
+tests/test_distributed_aggregation.py::test_live_sharded_stand[metric=map_pool] PASSED [ 23%]
+tests/test_distributed_aggregation.py::test_live_sharded_stand[metric=series_scores] PASSED [ 23%]
+tests/test_distributed_aggregation.py::test_live_sharded_stand[metric=top_players&document_type=series&limit=10] PASSED [ 24%]
+tests/test_high_load.py::test_duplicate_inside_one_batch_is_counted_once PASSED [ 24%]
+tests/test_high_load.py::test_batch_mixes_new_and_stored_documents PASSED [ 24%]
+tests/test_high_load.py::test_batch_size_limits PASSED                   [ 25%]
+tests/test_high_load.py::test_counter_slots_are_stable_bounded_and_summed_with_legacy_rows PASSED [ 25%]
+tests/test_high_load.py::test_dispatch_marks_only_confirmed_rows PASSED  [ 25%]
+tests/test_high_load.py::test_worker_roles PASSED                        [ 26%]
+tests/test_high_load.py::test_consumer_runs_batches_concurrently_and_acks_after_the_handler PASSED [ 26%]
+tests/test_high_load.py::test_failed_ack_does_not_stop_the_consumer PASSED [ 26%]
+tests/test_high_load.py::test_poison_message_is_quarantined_after_five_attempts PASSED [ 27%]
+tests/test_high_load.py::test_broker_concurrency_must_be_positive PASSED [ 27%]
+tests/test_high_load.py::test_rates_and_batch_sizes PASSED               [ 28%]
+tests/test_high_load.py::test_pacing_does_not_accumulate_staging_time PASSED [ 28%]
+tests/test_high_load.py::test_outbox_reference_is_rebuilt_from_the_immutable_snapshot PASSED [ 28%]
+tests/test_high_load.py::test_ordered_load_ids_are_deterministic_increasing_and_distinct_per_job PASSED [ 29%]
+tests/test_high_load.py::test_random_load_ids_and_invalid_input PASSED   [ 29%]
+tests/test_high_load.py::test_generated_documents_are_reproducible_unique_and_consistent PASSED [ 29%]
+tests/test_high_load.py::test_load_base_is_verified PASSED               [ 30%]
+tests/test_high_load.py::test_content_stores_load_documents_without_search_events PASSED [ 30%]
+tests/test_high_load.py::test_load_documents_stay_out_of_default_reads PASSED [ 30%]
+tests/test_high_load.py::test_unavailability_is_classified_by_cause[error0-True] PASSED [ 31%]
+tests/test_high_load.py::test_unavailability_is_classified_by_cause[error1-True] PASSED [ 31%]
+tests/test_high_load.py::test_unavailability_is_classified_by_cause[error2-True] PASSED [ 31%]
+tests/test_high_load.py::test_unavailability_is_classified_by_cause[error3-True] PASSED [ 32%]
+tests/test_high_load.py::test_unavailability_is_classified_by_cause[error4-True] PASSED [ 32%]
+tests/test_high_load.py::test_unavailability_is_classified_by_cause[error5-True] PASSED [ 32%]
+tests/test_high_load.py::test_unavailability_is_classified_by_cause[error6-True] PASSED [ 33%]
+tests/test_high_load.py::test_unavailability_is_classified_by_cause[error7-True] PASSED [ 33%]
+tests/test_high_load.py::test_unavailability_is_classified_by_cause[error8-False] PASSED [ 33%]
+tests/test_high_load.py::test_unavailability_is_classified_by_cause[error9-False] PASSED [ 34%]
+tests/test_high_load.py::test_unavailability_is_classified_by_cause[error10-False] PASSED [ 34%]
+tests/test_high_load.py::test_unavailability_is_classified_by_cause[error11-False] PASSED [ 34%]
+tests/test_high_load.py::test_unavailability_is_classified_by_cause[error12-False] PASSED [ 35%]
+tests/test_high_load.py::test_persist_batch_reports_outages_separately_from_bad_data[failure0-StoreUnavailable] PASSED [ 35%]
+tests/test_high_load.py::test_persist_batch_reports_outages_separately_from_bad_data[failure1-StoreUnavailable] PASSED [ 35%]
+tests/test_high_load.py::test_persist_batch_reports_outages_separately_from_bad_data[failure2-OperationFailure] PASSED [ 36%]
+tests/test_high_load.py::test_persist_batch_reports_outages_separately_from_bad_data[failure3-ValueError] PASSED [ 36%]
+tests/test_high_load.py::test_hanging_commit_is_limited PASSED           [ 37%]
+tests/test_high_load.py::test_outage_requeues_without_spending_attempts_and_backs_off PASSED [ 37%]
+tests/test_high_load.py::test_shard_view_needs_a_reachable_primary PASSED [ 37%]
+tests/test_high_load.py::test_cluster_status_for_a_router_and_a_single_node PASSED [ 38%]
+tests/test_high_load.py::test_sharded_status_reports_replica_members_and_config_servers PASSED [ 38%]
+tests/test_high_load.py::test_replica_set_view_reports_roles_health_and_lag PASSED [ 38%]
+tests/test_live_tracing.py::test_mongo_tracer_logs_command_collection_duration_and_node_at_debug PASSED [ 39%]
+tests/test_live_tracing.py::test_get_more_names_its_collection PASSED    [ 39%]
+tests/test_live_tracing.py::test_mongo_tracer_is_silent_and_keeps_no_state_above_debug PASSED [ 39%]
+tests/test_live_tracing.py::test_tracer_installs_once_under_the_service_logger PASSED [ 40%]
+tests/test_live_tracing.py::test_elasticsearch_trace_reports_took_shards_and_response_time PASSED [ 40%]
+tests/test_live_tracing.py::test_follower_returns_only_new_matching_records_and_survives_partial_lines_and_rotation PASSED [ 40%]
+tests/test_live_tracing.py::test_sse_event_is_one_json_data_line PASSED  [ 41%]
+tests/test_live_tracing.py::test_stream_endpoint_sends_backlog_then_new_records PASSED [ 41%]
+tests/test_live_tracing.py::test_nginx_does_not_buffer_the_log_stream PASSED [ 41%]
+tests/test_live_tracing.py::test_nginx_resolves_every_api_upstream_per_request PASSED [ 42%]
+tests/test_live_tracing.py::test_operations_ui_streams_logs_with_authorization_and_falls_back_to_polling PASSED [ 42%]
+tests/test_load_tools.py::test_no_slowdown_for_steady_noisy_speed PASSED [ 42%]
+tests/test_load_tools.py::test_slowdown_is_reported_when_it_lasts PASSED [ 43%]
+tests/test_load_tools.py::test_slowdown_needs_a_baseline_and_ignores_pauses PASSED [ 43%]
+tests/test_load_tools.py::test_outage_rows_without_counters_do_not_break_the_summary PASSED [ 43%]
+tests/test_load_tools.py::test_phases_compare_the_first_and_last_minute PASSED [ 44%]
+tests/test_load_tools.py::test_rolling_waits_for_a_full_window PASSED    [ 44%]
+tests/test_load_tools.py::test_shard_metrics_of_both_server_generations PASSED [ 44%]
+tests/test_load_tools.py::test_percentile PASSED                         [ 45%]
+tests/test_load_tools.py::test_scenarios_are_valid PASSED                [ 45%]
+tests/test_load_tools.py::test_unknown_scenario_steps_are_rejected PASSED [ 46%]
+tests/test_load_tools.py::test_job_status_retries_transient_transport_failure PASSED [ 46%]
+tests/test_load_tools.py::test_host_thermal_state_of_both_mac_generations PASSED [ 46%]
+tests/test_mongo_replay_runtime.py::test_replay_controls_out_of_order_completion_and_restart PASSED [ 47%]
+tests/test_mongo_replay_runtime.py::test_max_backpressure_and_recovery_after_publish_failure PASSED [ 47%]
+tests/test_mongo_replay_runtime.py::test_cancel_preserves_a_batch_that_may_already_have_reached_the_broker PASSED [ 47%]
+tests/test_mongo_runtime.py::test_real_mongo_transactions_queries_idempotency_and_rollback PASSED [ 48%]
+tests/test_mongo_runtime.py::test_concurrent_batches_lose_and_duplicate_nothing PASSED [ 48%]
+tests/test_mongo_runtime.py::test_beanie_edit_versions_and_template_migration PASSED [ 48%]
+tests/test_mongo_runtime.py::test_hashed_shard_key_routes_one_document_to_one_shard_and_spreads_a_batch PASSED [ 49%]
+tests/test_mongo_runtime.py::test_secondary_preferred_reads_reach_shard_secondaries_and_the_point_read_stays_on_primary PASSED [ 49%]
+tests/test_operations.py::test_destructive_commands_need_confirmation[command0] PASSED [ 49%]
+tests/test_operations.py::test_destructive_commands_need_confirmation[command1] PASSED [ 50%]
+tests/test_operations.py::test_destructive_commands_need_confirmation[command2] PASSED [ 50%]
+tests/test_operations.py::test_service_consoles_need_confirmation PASSED [ 50%]
+tests/test_operations.py::test_reset_stops_writers_before_emptying_and_always_restarts_them PASSED [ 51%]
+tests/test_operations.py::test_verify_and_purge_recompute_ids_from_the_job PASSED [ 51%]
+tests/test_operations.py::test_shard_commands_and_environment PASSED     [ 51%]
+tests/test_operations.py::test_content_console_parses_load_jobs PASSED   [ 52%]
+tests/test_operations.py::test_one_and_three_shard_stands_use_the_same_compose_file PASSED [ 52%]
+tests/test_operations.py::test_sharded_stand_limits_memory_and_disk PASSED [ 52%]
+tests/test_operations.py::test_sharded_replicated_stand_has_three_member_replica_sets_and_healthchecks PASSED [ 53%]
+tests/test_operations.py::test_web_waits_for_healthy_apis_on_the_default_stack PASSED [ 53%]
+tests/test_pipeline_runtime.py::test_load_job_runs_through_outages_and_verifies[load-cs] PASSED [ 53%]
+tests/test_pipeline_runtime.py::test_load_job_runs_through_outages_and_verifies[load-cs-random] PASSED [ 54%]
+tests/test_pipeline_runtime.py::test_partial_and_full_deletion PASSED    [ 54%]
+tests/test_pipeline_runtime.py::test_deletion_during_writing_keeps_counters_exact PASSED [ 55%]
+tests/test_pipeline_runtime.py::test_lean_indexes_skip_load_documents_and_survive_restarts PASSED [ 55%]
+tests/test_player_profiles.py::test_profile_counts_one_match_across_map_and_series_and_ranks_comparable_players PASSED [ 55%]
+tests/test_player_profiles.py::test_profile_returns_missing_for_unknown_player PASSED [ 56%]
+tests/test_query_normalization.py::test_cyrillic_words_are_sorted_and_casefolded_in_unordered_modes PASSED [ 56%]
+tests/test_query_normalization.py::test_unicode_nfkc_and_case_folding PASSED [ 56%]
+tests/test_query_normalization.py::test_edge_punctuation_is_removed_but_nicknames_survive PASSED [ 57%]
+tests/test_query_normalization.py::test_light_stemmer_merges_plural_forms_only_where_safe PASSED [ 57%]
+tests/test_query_normalization.py::test_cache_key_is_stemmed_and_versioned PASSED [ 57%]
+tests/test_query_normalization.py::test_phrase_and_fuzzy_keep_word_order_and_repeats[phrase] PASSED [ 58%]
+tests/test_query_normalization.py::test_phrase_and_fuzzy_keep_word_order_and_repeats[fuzzy] PASSED [ 58%]
+tests/test_query_normalization.py::test_empty_query_stays_match_all PASSED [ 58%]
+tests/test_read_workload.py::test_repeat_share_never_exceeds_20_percent_on_10000_requests[0.0] PASSED [ 59%]
+tests/test_read_workload.py::test_repeat_share_never_exceeds_20_percent_on_10000_requests[0.15] PASSED [ 59%]
+tests/test_read_workload.py::test_repeat_share_never_exceeds_20_percent_on_10000_requests[0.2] PASSED [ 59%]
+tests/test_read_workload.py::test_repeat_limit_holds_for_a_tiny_key_space_and_any_ratio_window PASSED [ 60%]
+tests/test_read_workload.py::test_generator_validation_and_request_mix PASSED [ 60%]
+tests/test_read_workload.py::test_token_bucket_paces_to_the_target_rate PASSED [ 60%]
+tests/test_read_workload.py::test_meter_reports_rate_repeat_ratio_errors_and_percentiles PASSED [ 61%]
+tests/test_read_workload.py::test_rate_command_validates_before_any_io PASSED [ 61%]
+tests/test_read_workload.py::test_query_service_marks_a_silent_reader PASSED [ 61%]
+tests/test_read_workload.py::test_read_load_api_validation_and_operator_token PASSED [ 62%]
+tests/test_read_workload.py::test_read_preference_setting PASSED         [ 62%]
+tests/test_read_workload.py::test_read_only_adapters_use_the_read_preference_and_writes_stay_on_primary PASSED [ 62%]
+tests/test_read_workload.py::test_browse_and_map_reduce_commands_pass_the_read_preference PASSED [ 63%]
+tests/test_read_workload.py::test_ingestion_service_never_reads_from_secondaries PASSED [ 63%]
+tests/test_read_workload.py::test_cluster_status_reports_opcounters_per_replica_member PASSED [ 64%]
+tests/test_read_workload.py::test_member_counters_reuse_credentials_and_report_unreachable_members PASSED [ 64%]
+tests/test_read_workload.py::test_shadow_loop_paces_reads_and_reports_metrics PASSED [ 64%]
+tests/test_replay_history_import.py::test_history_import_preserves_id_checkpoint_and_bson_timestamp PASSED [ 65%]
+tests/test_replay_history_import.py::test_history_import_rejects_jobs_with_unfinished_work[changes0] PASSED [ 65%]
+tests/test_replay_history_import.py::test_history_import_rejects_jobs_with_unfinished_work[changes1] PASSED [ 65%]
+tests/test_replay_history_import.py::test_history_import_rejects_jobs_with_unfinished_work[changes2] PASSED [ 66%]
+tests/test_runtime_refinements.py::test_level_filter_selects_level_and_above PASSED [ 66%]
+tests/test_runtime_refinements.py::test_idle_delay_backs_off_to_250_ms PASSED [ 66%]
+tests/test_runtime_refinements.py::test_worker_logs_through_named_service_logger PASSED [ 67%]
+tests/test_runtime_refinements.py::test_idle_producer_opens_no_transaction PASSED [ 67%]
+tests/test_runtime_refinements.py::test_migration_required_names_the_command PASSED [ 67%]
+tests/test_runtime_refinements.py::test_migration_rebases_unedited_and_keeps_operator_edits PASSED [ 68%]
+tests/test_runtime_refinements.py::test_migration_is_recorded_and_not_repeated PASSED [ 68%]
+tests/test_search_cache.py::test_cache_lives_ten_minutes PASSED          [ 68%]
+tests/test_search_cache.py::test_burst_of_invalidations_bumps_once_then_once_more_after_the_window PASSED [ 69%]
+tests/test_search_cache.py::test_isolated_invalidations_bump_immediately PASSED [ 69%]
+tests/test_search_cache.py::test_a_window_held_by_another_worker_still_leads_to_a_bump PASSED [ 69%]
+tests/test_search_cache.py::test_redis_outage_never_raises PASSED        [ 70%]
+tests/test_search_service.py::test_index_event_projection_is_public_and_deterministic PASSED [ 70%]
+tests/test_search_service.py::test_store_stages_index_event_in_the_same_transaction PASSED [ 70%]
+tests/test_search_service.py::test_index_event_rolls_back_with_the_batch PASSED [ 71%]
+tests/test_search_service.py::test_backfill_streams_corpus_in_bounded_events PASSED [ 71%]
+tests/test_search_service.py::test_projection_lifts_searchable_metadata_and_keeps_full_metadata PASSED [ 71%]
+tests/test_search_service.py::test_projection_rejects_invalid_documents[changes0] PASSED [ 72%]
+tests/test_search_service.py::test_projection_rejects_invalid_documents[changes1] PASSED [ 72%]
+tests/test_search_service.py::test_projection_rejects_invalid_documents[changes2] PASSED [ 73%]
+tests/test_search_service.py::test_projection_rejects_invalid_documents[changes3] PASSED [ 73%]
+tests/test_search_service.py::test_projection_rejects_invalid_documents[changes4] PASSED [ 73%]
+tests/test_search_service.py::test_projection_rejects_invalid_documents[changes5] PASSED [ 74%]
+tests/test_search_service.py::test_projection_rejects_invalid_documents[changes6] PASSED [ 74%]
+tests/test_search_service.py::test_indexing_is_idempotent_by_document_id_and_version PASSED [ 74%]
+tests/test_search_service.py::test_invalid_event_is_rejected_before_any_write PASSED [ 75%]
+tests/test_search_service.py::test_bulk_uses_external_version_and_classifies_failures PASSED [ 75%]
+tests/test_search_service.py::test_query_validation[arguments0] PASSED   [ 75%]
+tests/test_search_service.py::test_query_validation[arguments1] PASSED   [ 76%]
+tests/test_search_service.py::test_query_validation[arguments2] PASSED   [ 76%]
+tests/test_search_service.py::test_query_validation[arguments3] PASSED   [ 76%]
+tests/test_search_service.py::test_query_validation[arguments4] PASSED   [ 77%]
+tests/test_search_service.py::test_query_validation[arguments5] PASSED   [ 77%]
+tests/test_search_service.py::test_query_validation[arguments6] PASSED   [ 77%]
+tests/test_search_service.py::test_query_validation[arguments7] PASSED   [ 78%]
+tests/test_search_service.py::test_search_body_modes PASSED              [ 78%]
+tests/test_search_service.py::test_search_body_filters_highlight_and_facets PASSED [ 78%]
+tests/test_search_service.py::test_search_body_latency_budget PASSED     [ 79%]
+tests/test_search_service.py::test_search_requests_the_shard_request_cache_only_for_filtered_queries PASSED [ 79%]
+tests/test_search_service.py::test_snippet_comes_from_the_no_match_fragment_without_the_full_text PASSED [ 79%]
+tests/test_search_service.py::test_hits_link_players_by_id_without_their_statistics PASSED [ 80%]
+tests/test_search_service.py::test_parse_search_response PASSED          [ 80%]
+tests/test_search_service.py::test_relevance_is_expressed_by_order_not_by_score PASSED [ 80%]
+tests/test_search_service.py::test_index_v2_stems_text_but_not_names PASSED [ 81%]
+tests/test_search_service.py::test_recreate_drops_every_index_behind_the_alias PASSED [ 81%]
+tests/test_search_service.py::test_adapter_maps_transport_failures_to_unavailable PASSED [ 82%]
+tests/test_search_service.py::test_service_states PASSED                 [ 82%]
+tests/test_search_service.py::test_http_states[index0-/api/v1/search?q=Mirage&mode=fuzzy&include_synthetic=false-200-found] PASSED [ 82%]
+tests/test_search_service.py::test_http_states[index1-/api/v1/search?q=zzzz-200-empty] PASSED [ 83%]
+tests/test_search_service.py::test_http_states[index2-/api/v1/search?q=x-503-degraded] PASSED [ 83%]
+tests/test_search_service.py::test_http_states[index3-/api/v1/search/status-503-degraded] PASSED [ 83%]
+tests/test_search_service.py::test_http_states[index4-/api/v1/search?mode=regex-422-None] PASSED [ 84%]
+tests/test_search_service.py::test_http_states[index5-/api/v1/search?page=501-422-None] PASSED [ 84%]
+tests/test_search_service.py::test_http_unexpected_error_is_reported_as_error_state PASSED [ 84%]
+tests/test_search_service.py::test_stand_index_holds_the_whole_corpus PASSED [ 85%]
+tests/test_search_service.py::test_stand_search_found_filtered_and_empty PASSED [ 85%]
+tests/test_search_service.py::test_stand_search_finds_a_freshly_edited_marker_and_highlights_it PASSED [ 85%]
+tests/test_search_service.py::test_stand_search_for_a_missing_marker_is_an_empty_200 PASSED [ 86%]
+tests/test_search_service.py::test_highlight_markers_survive_lucene_fragment_trim PASSED [ 86%]
+tests/test_stack_integration.py::test_real_import_search_duplicates_pause_restart_and_persistence PASSED [ 86%]
+tests/test_synthetic_corpus.py::test_cs2_round_score_rule[13-11-True] PASSED [ 87%]
+tests/test_synthetic_corpus.py::test_cs2_round_score_rule[13-0-True] PASSED [ 87%]
+tests/test_synthetic_corpus.py::test_cs2_round_score_rule[13-12-False] PASSED [ 87%]
+tests/test_synthetic_corpus.py::test_cs2_round_score_rule[16-14-True] PASSED [ 88%]
+tests/test_synthetic_corpus.py::test_cs2_round_score_rule[16-12-True] PASSED [ 88%]
+tests/test_synthetic_corpus.py::test_cs2_round_score_rule[16-11-False] PASSED [ 88%]
+tests/test_synthetic_corpus.py::test_cs2_round_score_rule[19-17-True] PASSED [ 89%]
+tests/test_synthetic_corpus.py::test_cs2_round_score_rule[14-12-False] PASSED [ 89%]
+tests/test_synthetic_corpus.py::test_cs2_round_score_rule[1-0-False] PASSED [ 89%]
+tests/test_synthetic_corpus.py::test_series_domain_rules[changes0-None] PASSED [ 90%]
+tests/test_synthetic_corpus.py::test_series_domain_rules[changes1-same_team] PASSED [ 90%]
+tests/test_synthetic_corpus.py::test_series_domain_rules[changes2-score_not_non_negative_int] PASSED [ 91%]
+tests/test_synthetic_corpus.py::test_series_domain_rules[changes3-score_not_non_negative_int] PASSED [ 91%]
+tests/test_synthetic_corpus.py::test_series_domain_rules[changes4-score_inconsistent_with_best_of] PASSED [ 91%]
+tests/test_synthetic_corpus.py::test_series_domain_rules[changes5-score_inconsistent_with_best_of] PASSED [ 92%]
+tests/test_synthetic_corpus.py::test_series_domain_rules[changes6-None] PASSED [ 92%]
+tests/test_synthetic_corpus.py::test_series_domain_rules[changes7-unknown_best_of] PASSED [ 92%]
+tests/test_synthetic_corpus.py::test_series_domain_rules[changes8-datetime_out_of_range] PASSED [ 93%]
+tests/test_synthetic_corpus.py::test_map_domain_rules PASSED             [ 93%]
+tests/test_synthetic_corpus.py::test_assembly_exact_volume_relations_and_pseudonyms PASSED [ 93%]
+tests/test_synthetic_corpus.py::test_assembly_trims_last_series_to_budget PASSED [ 94%]
+tests/test_synthetic_corpus.py::test_synthetic_ids_never_collide_with_factual_ids PASSED [ 94%]
+tests/test_synthetic_corpus.py::test_prepare_synthetic_snapshot_and_collision_guard PASSED [ 94%]
+tests/test_synthetic_corpus.py::test_prepared_snapshot_reads_offsets_lazily PASSED [ 95%]
+tests/test_synthetic_corpus.py::test_content_enforces_scope_flag_and_counts_per_scope PASSED [ 95%]
+tests/test_synthetic_corpus.py::test_generated_snapshot_volume_and_isolation PASSED [ 95%]
+tests/test_tournaments_and_routing.py::test_tournament_summary_names_the_champion_participants_and_map_pool PASSED [ 96%]
+tests/test_tournaments_and_routing.py::test_team_profile_reports_roster_map_win_share_recent_series_and_is_case_insensitive PASSED [ 96%]
+tests/test_tournaments_and_routing.py::test_similar_teams_rank_by_map_win_shares_and_pool_and_skip_small_samples PASSED [ 96%]
+tests/test_tournaments_and_routing.py::test_query_service_returns_none_for_unknown_names_without_the_expensive_ranking PASSED [ 97%]
+tests/test_tournaments_and_routing.py::test_flatten_keeps_line_ups_only_on_series_rows PASSED [ 97%]
+tests/test_tournaments_and_routing.py::test_routing_comparison_alternates_order_and_reports_percentiles PASSED [ 97%]
+tests/test_tournaments_and_routing.py::test_explain_summary_for_targeted_broadcast_and_unsharded_reads PASSED [ 98%]
+tests/test_tournaments_and_routing.py::test_scatter_filter_has_no_shard_key_and_adapters_use_the_read_preference PASSED [ 98%]
+tests/test_tournaments_and_routing.py::test_api_routes_names_with_special_characters_and_validates_samples PASSED [ 98%]
+tests/test_tournaments_and_routing.py::test_stand_point_read_targets_one_shard_and_the_scatter_read_every_shard PASSED [ 99%]
+tests/test_tournaments_and_routing.py::test_stand_tournament_and_team_statistics_agree PASSED [ 99%]
+tests/test_tournaments_and_routing.py::test_owned_documents_exclude_orphans_left_by_a_migration PASSED [100%]
+
+============================== warnings summary ===============================
+.venv\Lib\site-packages\starlette\testclient.py:37
+  C:\Users\Я\db-is-course-project\.venv\Lib\site-packages\starlette\testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+.venv\Lib\site-packages\fastapi\routing.py:233: 32 warnings
+  C:\Users\Я\db-is-course-project\.venv\Lib\site-packages\fastapi\routing.py:233: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    is_coroutine = asyncio.iscoroutinefunction(dependant.call)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+============================== slowest durations ==============================
+208.20s call     tests/test_stack_integration.py::test_real_import_search_duplicates_pause_restart_and_persistence
+53.42s call     tests/test_synthetic_corpus.py::test_generated_snapshot_volume_and_isolation
+29.13s call     tests/test_pipeline_runtime.py::test_partial_and_full_deletion
+23.20s call     tests/test_pipeline_runtime.py::test_deletion_during_writing_keeps_counters_exact
+16.31s call     tests/test_corpus_runtime.py::test_full_archive_reproducible
+16.09s call     tests/test_distributed_aggregation.py::test_live_sharded_stand[metric=top_players&document_type=series&limit=10]
+15.15s call     tests/test_distributed_aggregation.py::test_live_sharded_stand[metric=document_types]
+12.62s call     tests/test_search_service.py::test_stand_search_finds_a_freshly_edited_marker_and_highlights_it
+11.25s call     tests/test_pipeline_runtime.py::test_load_job_runs_through_outages_and_verifies[load-cs-random]
+11.10s call     tests/test_pipeline_runtime.py::test_lean_indexes_skip_load_documents_and_survive_restarts
+10.38s call     tests/test_pipeline_runtime.py::test_load_job_runs_through_outages_and_verifies[load-cs]
+8.64s call     tests/test_search_service.py::test_stand_search_found_filtered_and_empty
+8.54s call     tests/test_distributed_aggregation.py::test_live_sharded_stand[metric=map_pool]
+7.76s call     tests/test_distributed_aggregation.py::test_live_sharded_stand[metric=series_scores]
+6.90s call     tests/test_tournaments_and_routing.py::test_stand_tournament_and_team_statistics_agree
+4.84s call     tests/test_mongo_runtime.py::test_secondary_preferred_reads_reach_shard_secondaries_and_the_point_read_stays_on_primary
+4.75s call     tests/test_mongo_runtime.py::test_hashed_shard_key_routes_one_document_to_one_shard_and_spreads_a_batch
+4.16s call     tests/test_mongo_replay_runtime.py::test_replay_controls_out_of_order_completion_and_restart
+4.04s call     tests/test_mongo_replay_runtime.py::test_max_backpressure_and_recovery_after_publish_failure
+4.03s call     tests/test_mongo_runtime.py::test_concurrent_batches_lose_and_duplicate_nothing
+3.02s call     tests/test_mongo_replay_runtime.py::test_cancel_preserves_a_batch_that_may_already_have_reached_the_broker
+2.91s call     tests/test_mongo_runtime.py::test_beanie_edit_versions_and_template_migration
+2.43s call     tests/test_mongo_runtime.py::test_real_mongo_transactions_queries_idempotency_and_rollback
+2.42s call     tests/test_tournaments_and_routing.py::test_stand_point_read_targets_one_shard_and_the_scatter_read_every_shard
+2.10s call     tests/test_search_service.py::test_stand_index_holds_the_whole_corpus
+2.08s call     tests/test_search_service.py::test_stand_search_for_a_missing_marker_is_an_empty_200
+1.35s call     tests/test_distributed_aggregation.py::test_real_mongo_engines_agree_on_incomplete_v2_documents
+0.85s call     tests/test_search_service.py::test_http_states[index0-/api/v1/search?q=Mirage&mode=fuzzy&include_synthetic=false-200-found]
+0.61s call     tests/test_architecture.py::ArchitectureTests::test_inward_dependencies_and_no_cross_service_imports
+0.61s call     tests/test_architecture.py::ArchitectureTests::test_all_modules_import_and_annotations_resolve
+0.61s call     tests/test_read_workload.py::test_shadow_loop_paces_reads_and_reports_metrics
+0.53s call     tests/test_search_service.py::test_http_unexpected_error_is_reported_as_error_state
+0.53s call     tests/test_search_service.py::test_http_states[index5-/api/v1/search?page=501-422-None]
+0.53s call     tests/test_search_service.py::test_http_states[index1-/api/v1/search?q=zzzz-200-empty]
+0.47s call     tests/test_search_service.py::test_http_states[index2-/api/v1/search?q=x-503-degraded]
+0.44s call     tests/test_read_workload.py::test_repeat_share_never_exceeds_20_percent_on_10000_requests[0.2]
+0.42s call     tests/test_search_service.py::test_http_states[index4-/api/v1/search?mode=regex-422-None]
+0.39s call     tests/test_architecture.py::ArchitectureTests::test_class_diagrams_reference_declared_classes
+0.39s call     tests/test_search_service.py::test_http_states[index3-/api/v1/search/status-503-degraded]
+0.35s call     tests/test_read_workload.py::test_repeat_share_never_exceeds_20_percent_on_10000_requests[0.15]
+0.33s call     tests/test_read_workload.py::test_repeat_share_never_exceeds_20_percent_on_10000_requests[0.0]
+0.32s call     tests/test_synthetic_corpus.py::test_assembly_exact_volume_relations_and_pseudonyms
+0.32s call     tests/test_read_workload.py::test_repeat_limit_holds_for_a_tiny_key_space_and_any_ratio_window
+0.27s call     tests/test_search_cache.py::test_burst_of_invalidations_bumps_once_then_once_more_after_the_window
+0.26s setup    tests/test_high_load.py::test_generated_documents_are_reproducible_unique_and_consistent
+0.21s call     tests/test_synthetic_corpus.py::test_prepare_synthetic_snapshot_and_collision_guard
+0.21s call     tests/test_read_workload.py::test_member_counters_reuse_credentials_and_report_unreachable_members
+0.19s call     tests/test_high_load.py::test_generated_documents_are_reproducible_unique_and_consistent
+0.12s call     tests/test_high_load.py::test_consumer_runs_batches_concurrently_and_acks_after_the_handler
+0.12s call     tests/test_read_workload.py::test_generator_validation_and_request_mix
+0.11s call     tests/test_operations.py::test_sharded_replicated_stand_has_three_member_replica_sets_and_healthchecks
+0.09s call     tests/test_search_cache.py::test_a_window_held_by_another_worker_still_leads_to_a_bump
+0.08s call     tests/test_operations.py::test_sharded_stand_limits_memory_and_disk
+0.06s call     tests/test_high_load.py::test_hanging_commit_is_limited
+0.06s call     tests/test_search_cache.py::test_isolated_invalidations_bump_immediately
+0.05s call     tests/test_corpus_runtime.py::test_operator_auth_and_rate_bounds
+0.04s call     tests/test_live_tracing.py::test_follower_returns_only_new_matching_records_and_survives_partial_lines_and_rotation
+0.04s call     tests/test_distributed_aggregation.py::test_http_endpoint_validation_and_errors
+0.03s call     tests/test_tournaments_and_routing.py::test_api_routes_names_with_special_characters_and_validates_samples
+0.03s call     tests/test_read_workload.py::test_read_load_api_validation_and_operator_token
+0.03s call     tests/test_defense_features.py::test_log_level_and_filtered_redacted_messages
+0.03s call     tests/test_load_tools.py::test_slowdown_is_reported_when_it_lasts
+0.03s call     tests/test_runtime_refinements.py::test_migration_is_recorded_and_not_repeated
+0.03s call     tests/test_operations.py::test_web_waits_for_healthy_apis_on_the_default_stack
+0.03s call     tests/test_live_tracing.py::test_stream_endpoint_sends_backlog_then_new_records
+0.02s call     tests/test_corpus_runtime.py::test_conversion_stable_ids_and_no_invented_values
+0.02s call     tests/test_read_workload.py::test_ingestion_service_never_reads_from_secondaries
+0.02s call     tests/test_high_load.py::test_content_stores_load_documents_without_search_events
+0.02s call     tests/test_corpus_runtime.py::test_http_controller_service_repository_flow
+0.02s setup    tests/test_corpus_runtime.py::test_full_archive_reproducible
+0.02s call     tests/test_high_load.py::test_load_base_is_verified
+0.01s call     tests/test_architecture.py::StubBehaviorTests::test_controller_delegates_to_query_boundary
+0.01s call     tests/test_runtime_refinements.py::test_level_filter_selects_level_and_above
+0.01s call     tests/test_search_cache.py::test_redis_outage_never_raises
+0.01s call     tests/test_synthetic_corpus.py::test_assembly_trims_last_series_to_budget
+0.01s call     tests/test_search_service.py::test_backfill_streams_corpus_in_bounded_events
+0.01s call     tests/test_operations.py::test_shard_commands_and_environment
+0.01s call     tests/test_load_tools.py::test_no_slowdown_for_steady_noisy_speed
+0.01s call     tests/test_operations.py::test_service_consoles_need_confirmation
+0.01s call     tests/test_high_load.py::test_counter_slots_are_stable_bounded_and_summed_with_legacy_rows
+0.01s call     tests/test_search_service.py::test_store_stages_index_event_in_the_same_transaction
+0.01s call     tests/test_load_tools.py::test_scenarios_are_valid
+0.01s call     tests/test_architecture.py::StubBehaviorTests::test_unimplemented_repository_does_not_report_success
+0.01s call     tests/test_distributed_aggregation.py::test_service_runs_both_engines_and_checks_coverage
+0.01s call     tests/test_defense_features.py::test_recreating_index_clears_cached_search_and_history
+0.01s call     tests/test_search_service.py::test_service_states
+0.01s teardown tests/test_pipeline_runtime.py::test_load_job_runs_through_outages_and_verifies[load-cs]
+0.01s teardown tests/test_pipeline_runtime.py::test_load_job_runs_through_outages_and_verifies[load-cs-random]
+0.01s call     tests/test_search_service.py::test_search_requests_the_shard_request_cache_only_for_filtered_queries
+0.01s call     tests/test_search_service.py::test_recreate_drops_every_index_behind_the_alias
+0.01s call     tests/test_operations.py::test_destructive_commands_need_confirmation[command0]
+0.01s call     tests/test_read_workload.py::test_token_bucket_paces_to_the_target_rate
+0.01s call     tests/test_corpus_runtime.py::test_batch_idempotency_and_new_job_duplicates
+0.01s call     tests/test_search_service.py::test_adapter_maps_transport_failures_to_unavailable
+0.01s call     tests/test_operations.py::test_content_console_parses_load_jobs
+0.01s call     tests/test_high_load.py::test_failed_ack_does_not_stop_the_consumer
+0.01s call     tests/test_search_service.py::test_index_event_rolls_back_with_the_batch
+0.01s call     tests/test_synthetic_corpus.py::test_content_enforces_scope_flag_and_counts_per_scope
+0.01s call     tests/test_load_tools.py::test_slowdown_needs_a_baseline_and_ignores_pauses
+0.01s call     tests/test_high_load.py::test_batch_mixes_new_and_stored_documents
+0.01s setup    tests/test_pipeline_runtime.py::test_deletion_during_writing_keeps_counters_exact
+0.01s call     tests/test_corpus_runtime.py::test_batch_rollback_if_outbox_write_fails
+0.01s call     tests/test_operations.py::test_destructive_commands_need_confirmation[command1]
+0.01s setup    tests/test_pipeline_runtime.py::test_partial_and_full_deletion
+0.01s call     tests/test_corpus_runtime.py::test_mongo_error_becomes_service_unavailable
+0.01s call     tests/test_operations.py::test_verify_and_purge_recompute_ids_from_the_job
+
+(761 durations < 0.005s hidden.  Use -vv to show these durations.)
+================ 289 passed, 33 warnings in 489.80s (0:08:09) =================

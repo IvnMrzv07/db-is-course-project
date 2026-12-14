@@ -1,0 +1,2774 @@
+{
+  "layer": "pipeline",
+  "reader_target_rate": 200,
+  "idle": {
+    "reader": {
+      "samples": 20,
+      "reads_per_sec_avg": 192.9,
+      "p50_ms_median": 3.46,
+      "p95_ms_median": 17.56,
+      "p95_ms_max": 148.9,
+      "errors_max": 0,
+      "repeat_ratio_max": 0.168
+    },
+    "containers_cpu": {
+      "mongos": {
+        "cpu_avg_pct": 54.4,
+        "cpu_p95_pct": 110.99
+      },
+      "content_reader": {
+        "cpu_avg_pct": 31.7,
+        "cpu_p95_pct": 50.49
+      },
+      "shard1b": {
+        "cpu_avg_pct": 28.3,
+        "cpu_p95_pct": 83.37
+      },
+      "shard3c": {
+        "cpu_avg_pct": 28.2,
+        "cpu_p95_pct": 86.83
+      },
+      "shard1c": {
+        "cpu_avg_pct": 27.5,
+        "cpu_p95_pct": 77.81
+      },
+      "shard2b": {
+        "cpu_avg_pct": 25.8,
+        "cpu_p95_pct": 85.03
+      },
+      "shard2c": {
+        "cpu_avg_pct": 25.1,
+        "cpu_p95_pct": 80.79
+      },
+      "shard3b": {
+        "cpu_avg_pct": 24.3,
+        "cpu_p95_pct": 78.85
+      },
+      "cfg3": {
+        "cpu_avg_pct": 19.6,
+        "cpu_p95_pct": 65.97
+      },
+      "shard2a": {
+        "cpu_avg_pct": 17.5,
+        "cpu_p95_pct": 83.25
+      },
+      "rabbitmq": {
+        "cpu_avg_pct": 15.9,
+        "cpu_p95_pct": 81.03
+      },
+      "shard1a": {
+        "cpu_avg_pct": 14.7,
+        "cpu_p95_pct": 51.71
+      },
+      "cfg1": {
+        "cpu_avg_pct": 14.3,
+        "cpu_p95_pct": 50.7
+      },
+      "shard3a": {
+        "cpu_avg_pct": 14.2,
+        "cpu_p95_pct": 92.06
+      },
+      "cfg2": {
+        "cpu_avg_pct": 7.9,
+        "cpu_p95_pct": 49.76
+      },
+      "ingestion_worker": {
+        "cpu_avg_pct": 3.3,
+        "cpu_p95_pct": 5.5
+      },
+      "content_api": {
+        "cpu_avg_pct": 2.8,
+        "cpu_p95_pct": 12.42
+      },
+      "redis": {
+        "cpu_avg_pct": 2.4,
+        "cpu_p95_pct": 6.52
+      },
+      "ingestion_api": {
+        "cpu_avg_pct": 1.7,
+        "cpu_p95_pct": 11.78
+      },
+      "search_api": {
+        "cpu_avg_pct": 1.6,
+        "cpu_p95_pct": 11.72
+      },
+      "elasticsearch": {
+        "cpu_avg_pct": 1.6,
+        "cpu_p95_pct": 5.88
+      },
+      "content_dispatcher": {
+        "cpu_avg_pct": 1.4,
+        "cpu_p95_pct": 1.74
+      },
+      "content_worker": {
+        "cpu_avg_pct": 0.1,
+        "cpu_p95_pct": 0.15
+      },
+      "web": {
+        "cpu_avg_pct": 0.0,
+        "cpu_p95_pct": 0.07
+      },
+      "search_worker": {
+        "cpu_avg_pct": 0.0,
+        "cpu_p95_pct": 0.03
+      }
+    }
+  },
+  "job_id": "f16645e6-de9d-4feb-ad4e-a28e289d41cc",
+  "max": {
+    "reader": {
+      "samples": 48,
+      "reads_per_sec_avg": 199.5,
+      "p50_ms_median": 12.63,
+      "p95_ms_median": 94.51,
+      "p95_ms_max": 935.37,
+      "errors_max": 4,
+      "repeat_ratio_max": 0.185
+    },
+    "containers_cpu": {
+      "mongos": {
+        "cpu_avg_pct": 96.0,
+        "cpu_p95_pct": 141.71
+      },
+      "shard2b": {
+        "cpu_avg_pct": 77.5,
+        "cpu_p95_pct": 120.36
+      },
+      "shard3b": {
+        "cpu_avg_pct": 75.4,
+        "cpu_p95_pct": 106.96
+      },
+      "shard1b": {
+        "cpu_avg_pct": 74.3,
+        "cpu_p95_pct": 135.58
+      },
+      "shard3c": {
+        "cpu_avg_pct": 73.3,
+        "cpu_p95_pct": 123.9
+      },
+      "shard1c": {
+        "cpu_avg_pct": 69.4,
+        "cpu_p95_pct": 114.23
+      },
+      "shard2c": {
+        "cpu_avg_pct": 67.8,
+        "cpu_p95_pct": 124.23
+      },
+      "shard2a": {
+        "cpu_avg_pct": 58.9,
+        "cpu_p95_pct": 112.7
+      },
+      "shard3a": {
+        "cpu_avg_pct": 53.3,
+        "cpu_p95_pct": 101.78
+      },
+      "content_reader": {
+        "cpu_avg_pct": 46.3,
+        "cpu_p95_pct": 55.67
+      },
+      "ingestion_worker": {
+        "cpu_avg_pct": 45.0,
+        "cpu_p95_pct": 83.21
+      },
+      "shard1a": {
+        "cpu_avg_pct": 42.4,
+        "cpu_p95_pct": 108.18
+      },
+      "rabbitmq": {
+        "cpu_avg_pct": 24.0,
+        "cpu_p95_pct": 80.44
+      },
+      "cfg3": {
+        "cpu_avg_pct": 21.4,
+        "cpu_p95_pct": 75.22
+      },
+      "cfg1": {
+        "cpu_avg_pct": 21.0,
+        "cpu_p95_pct": 78.27
+      },
+      "cfg2": {
+        "cpu_avg_pct": 20.9,
+        "cpu_p95_pct": 72.75
+      },
+      "content_worker": {
+        "cpu_avg_pct": 12.7,
+        "cpu_p95_pct": 22.99
+      },
+      "content_api": {
+        "cpu_avg_pct": 10.8,
+        "cpu_p95_pct": 32.89
+      },
+      "redis": {
+        "cpu_avg_pct": 2.8,
+        "cpu_p95_pct": 9.17
+      },
+      "content_dispatcher": {
+        "cpu_avg_pct": 2.4,
+        "cpu_p95_pct": 3.57
+      },
+      "ingestion_api": {
+        "cpu_avg_pct": 2.3,
+        "cpu_p95_pct": 17.86
+      },
+      "search_api": {
+        "cpu_avg_pct": 2.3,
+        "cpu_p95_pct": 25.93
+      },
+      "elasticsearch": {
+        "cpu_avg_pct": 1.5,
+        "cpu_p95_pct": 8.0
+      },
+      "web": {
+        "cpu_avg_pct": 0.1,
+        "cpu_p95_pct": 0.23
+      },
+      "search_worker": {
+        "cpu_avg_pct": 0.0,
+        "cpu_p95_pct": 0.07
+      }
+    },
+    "generator_docs_per_sec": 691.4,
+    "committed_docs_per_sec": 687.2,
+    "committed_docs_per_sec_last_minute": 616.6,
+    "backlog_avg": 19698,
+    "rabbit_corpus_store_publish_msgs_per_sec_avg": 1.55,
+    "rabbit_corpus_store_ack_msgs_per_sec_avg": 1.56,
+    "rabbit_corpus_store_depth_avg": 1.3,
+    "search_index_depth_avg": 0
+  },
+  "samples": {
+    "idle": [
+      {
+        "at": 1797273338.2585015,
+        "reader": {
+          "reads_per_sec": 193.1,
+          "repeat_ratio": 0.1259,
+          "errors": 0,
+          "p50_ms": 21.55,
+          "p95_ms": 69.94,
+          "by_kind": {
+            "document": 106,
+            "list": 59,
+            "team": 16,
+            "player": 18
+          }
+        }
+      },
+      {
+        "at": 1797273341.2587774,
+        "reader": {
+          "reads_per_sec": 199.4,
+          "repeat_ratio": 0.127,
+          "errors": 0,
+          "p50_ms": 2.95,
+          "p95_ms": 9.63,
+          "by_kind": {
+            "team": 18,
+            "document": 117,
+            "player": 19,
+            "list": 48
+          }
+        }
+      },
+      {
+        "at": 1797273344.259003,
+        "reader": {
+          "reads_per_sec": 184.4,
+          "repeat_ratio": 0.148,
+          "errors": 0,
+          "p50_ms": 3.73,
+          "p95_ms": 35.4,
+          "by_kind": {
+            "document": 105,
+            "player": 20,
+            "list": 61,
+            "team": 20
+          }
+        }
+      },
+      {
+        "at": 1797273347.2591896,
+        "reader": {
+          "reads_per_sec": 201.5,
+          "repeat_ratio": 0.154,
+          "errors": 0,
+          "p50_ms": 3.37,
+          "p95_ms": 13.45,
+          "by_kind": {
+            "player": 23,
+            "list": 68,
+            "document": 102,
+            "team": 17
+          }
+        }
+      },
+      {
+        "at": 1797273350.2596295,
+        "reader": {
+          "reads_per_sec": 199.5,
+          "repeat_ratio": 0.154,
+          "errors": 0,
+          "p50_ms": 2.76,
+          "p95_ms": 7.87,
+          "by_kind": {
+            "list": 55,
+            "document": 110,
+            "player": 21,
+            "team": 16
+          }
+        }
+      },
+      {
+        "at": 1797273353.2597332,
+        "reader": {
+          "reads_per_sec": 202.9,
+          "repeat_ratio": 0.15,
+          "errors": 0,
+          "p50_ms": 3.59,
+          "p95_ms": 17.0,
+          "by_kind": {
+            "list": 68,
+            "document": 102,
+            "player": 15,
+            "team": 23
+          }
+        }
+      },
+      {
+        "at": 1797273356.2599893,
+        "reader": {
+          "reads_per_sec": 200.5,
+          "repeat_ratio": 0.159,
+          "errors": 0,
+          "p50_ms": 2.64,
+          "p95_ms": 6.4,
+          "by_kind": {
+            "document": 111,
+            "list": 60,
+            "player": 9,
+            "team": 23
+          }
+        }
+      },
+      {
+        "at": 1797273359.260441,
+        "reader": {
+          "reads_per_sec": 213.3,
+          "repeat_ratio": 0.145,
+          "errors": 0,
+          "p50_ms": 12.83,
+          "p95_ms": 131.99,
+          "by_kind": {
+            "list": 71,
+            "document": 108,
+            "team": 20,
+            "player": 26
+          }
+        }
+      },
+      {
+        "at": 1797273362.2608802,
+        "reader": {
+          "reads_per_sec": 199.4,
+          "repeat_ratio": 0.132,
+          "errors": 0,
+          "p50_ms": 2.8,
+          "p95_ms": 5.86,
+          "by_kind": {
+            "list": 60,
+            "document": 100,
+            "team": 24,
+            "player": 19
+          }
+        }
+      },
+      {
+        "at": 1797273365.2612448,
+        "reader": {
+          "reads_per_sec": 205.5,
+          "repeat_ratio": 0.145,
+          "errors": 0,
+          "p50_ms": 15.14,
+          "p95_ms": 87.56,
+          "by_kind": {
+            "list": 81,
+            "document": 88,
+            "player": 23,
+            "team": 21
+          }
+        }
+      },
+      {
+        "at": 1797273368.2614653,
+        "reader": {
+          "reads_per_sec": 198.2,
+          "repeat_ratio": 0.152,
+          "errors": 0,
+          "p50_ms": 3.13,
+          "p95_ms": 17.56,
+          "by_kind": {
+            "player": 17,
+            "list": 64,
+            "document": 100,
+            "team": 21
+          }
+        }
+      },
+      {
+        "at": 1797273371.2616897,
+        "reader": {
+          "reads_per_sec": 86.9,
+          "repeat_ratio": 0.151,
+          "errors": 0,
+          "p50_ms": 88.21,
+          "p95_ms": 148.9,
+          "by_kind": {
+            "list": 35,
+            "player": 10,
+            "document": 47,
+            "team": 8
+          }
+        }
+      },
+      {
+        "at": 1797273374.2618973,
+        "reader": {
+          "reads_per_sec": 200.0,
+          "repeat_ratio": 0.143,
+          "errors": 0,
+          "p50_ms": 4.17,
+          "p95_ms": 19.14,
+          "by_kind": {
+            "list": 58,
+            "document": 110,
+            "player": 19,
+            "team": 16
+          }
+        }
+      },
+      {
+        "at": 1797273377.2624211,
+        "reader": {
+          "reads_per_sec": 200.1,
+          "repeat_ratio": 0.143,
+          "errors": 0,
+          "p50_ms": 3.28,
+          "p95_ms": 8.66,
+          "by_kind": {
+            "document": 108,
+            "list": 57,
+            "player": 17,
+            "team": 23
+          }
+        }
+      },
+      {
+        "at": 1797273380.2629669,
+        "reader": {
+          "reads_per_sec": 206.5,
+          "repeat_ratio": 0.146,
+          "errors": 0,
+          "p50_ms": 3.81,
+          "p95_ms": 34.26,
+          "by_kind": {
+            "document": 102,
+            "team": 22,
+            "list": 70,
+            "player": 26
+          }
+        }
+      },
+      {
+        "at": 1797273383.263492,
+        "reader": {
+          "reads_per_sec": 199.8,
+          "repeat_ratio": 0.168,
+          "errors": 0,
+          "p50_ms": 2.83,
+          "p95_ms": 9.02,
+          "by_kind": {
+            "document": 102,
+            "list": 54,
+            "player": 27,
+            "team": 21
+          }
+        }
+      },
+      {
+        "at": 1797273386.264083,
+        "reader": {
+          "reads_per_sec": 170.0,
+          "repeat_ratio": 0.156,
+          "errors": 0,
+          "p50_ms": 40.78,
+          "p95_ms": 138.57,
+          "by_kind": {
+            "document": 97,
+            "list": 62,
+            "player": 17,
+            "team": 20
+          }
+        }
+      },
+      {
+        "at": 1797273389.2642622,
+        "reader": {
+          "reads_per_sec": 199.9,
+          "repeat_ratio": 0.146,
+          "errors": 0,
+          "p50_ms": 3.46,
+          "p95_ms": 12.27,
+          "by_kind": {
+            "document": 84,
+            "list": 75,
+            "player": 28,
+            "team": 17
+          }
+        }
+      },
+      {
+        "at": 1797273392.2645488,
+        "reader": {
+          "reads_per_sec": 195.5,
+          "repeat_ratio": 0.15,
+          "errors": 0,
+          "p50_ms": 3.0,
+          "p95_ms": 20.05,
+          "by_kind": {
+            "document": 112,
+            "list": 46,
+            "team": 22,
+            "player": 21
+          }
+        }
+      },
+      {
+        "at": 1797273395.2650506,
+        "reader": {
+          "reads_per_sec": 201.3,
+          "repeat_ratio": 0.165,
+          "errors": 0,
+          "p50_ms": 4.14,
+          "p95_ms": 34.41,
+          "by_kind": {
+            "team": 26,
+            "list": 72,
+            "player": 18,
+            "document": 99
+          }
+        }
+      }
+    ],
+    "max": [
+      {
+        "at": 1797273418.707413,
+        "reader": {
+          "reads_per_sec": 199.8,
+          "repeat_ratio": 0.162,
+          "errors": 0,
+          "p50_ms": 6.61,
+          "p95_ms": 48.04,
+          "by_kind": {
+            "team": 21,
+            "list": 65,
+            "document": 107,
+            "player": 23
+          }
+        },
+        "job": {
+          "produced": 29500,
+          "checkpoint": 10500,
+          "inserted": 10500,
+          "backlog": 19000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 1,
+            "publish": 5293,
+            "ack": 5288,
+            "publish_rate": 1.4,
+            "ack_rate": 1.8
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5294,
+            "ack": 5288,
+            "publish_rate": 1.6,
+            "ack_rate": 1.4
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273423.707569,
+        "reader": {
+          "reads_per_sec": 207.9,
+          "repeat_ratio": 0.174,
+          "errors": 0,
+          "p50_ms": 32.87,
+          "p95_ms": 151.89,
+          "by_kind": {
+            "document": 104,
+            "team": 25,
+            "player": 23,
+            "list": 69
+          }
+        },
+        "job": {
+          "produced": 32500,
+          "checkpoint": 13000,
+          "inserted": 13000,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 1,
+            "publish": 5303,
+            "ack": 5297,
+            "publish_rate": 2.0,
+            "ack_rate": 1.8
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5304,
+            "ack": 5300,
+            "publish_rate": 2.0,
+            "ack_rate": 2.4
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273428.7080476,
+        "reader": {
+          "reads_per_sec": 187.1,
+          "repeat_ratio": 0.153,
+          "errors": 0,
+          "p50_ms": 11.22,
+          "p95_ms": 111.42,
+          "by_kind": {
+            "document": 92,
+            "player": 23,
+            "list": 62,
+            "team": 26
+          }
+        },
+        "job": {
+          "produced": 36000,
+          "checkpoint": 16500,
+          "inserted": 16500,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 7,
+            "publish": 5314,
+            "ack": 5303,
+            "publish_rate": 2.2,
+            "ack_rate": 1.2
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5314,
+            "ack": 5309,
+            "publish_rate": 2.0,
+            "ack_rate": 1.8
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273433.7083492,
+        "reader": {
+          "reads_per_sec": 199.0,
+          "repeat_ratio": 0.144,
+          "errors": 0,
+          "p50_ms": 8.72,
+          "p95_ms": 43.46,
+          "by_kind": {
+            "team": 23,
+            "document": 96,
+            "list": 65,
+            "player": 20
+          }
+        },
+        "job": {
+          "produced": 38500,
+          "checkpoint": 19000,
+          "inserted": 19000,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 7,
+            "publish": 5321,
+            "ack": 5307,
+            "publish_rate": 1.4,
+            "ack_rate": 0.8
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5322,
+            "ack": 5316,
+            "publish_rate": 1.6,
+            "ack_rate": 1.4
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273438.7086668,
+        "reader": {
+          "reads_per_sec": 251.3,
+          "repeat_ratio": 0.142,
+          "errors": 0,
+          "p50_ms": 55.8,
+          "p95_ms": 328.06,
+          "by_kind": {
+            "document": 142,
+            "list": 107,
+            "player": 28,
+            "team": 30
+          }
+        },
+        "job": {
+          "produced": 42000,
+          "checkpoint": 22000,
+          "inserted": 22000,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 10,
+            "publish": 5329,
+            "ack": 5316,
+            "publish_rate": 1.6,
+            "ack_rate": 1.8
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5331,
+            "ack": 5327,
+            "publish_rate": 1.8,
+            "ack_rate": 2.2
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273443.7090483,
+        "reader": {
+          "reads_per_sec": 195.5,
+          "repeat_ratio": 0.136,
+          "errors": 0,
+          "p50_ms": 12.31,
+          "p95_ms": 75.06,
+          "by_kind": {
+            "document": 113,
+            "team": 19,
+            "player": 17,
+            "list": 55
+          }
+        },
+        "job": {
+          "produced": 46000,
+          "checkpoint": 26000,
+          "inserted": 26000,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 12,
+            "publish": 5340,
+            "ack": 5321,
+            "publish_rate": 2.2,
+            "ack_rate": 1.0
+          },
+          "corpus.store": {
+            "messages": 0,
+            "publish": 5341,
+            "ack": 5335,
+            "publish_rate": 2.0,
+            "ack_rate": 1.6
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273448.7094197,
+        "reader": {
+          "reads_per_sec": 201.0,
+          "repeat_ratio": 0.134,
+          "errors": 0,
+          "p50_ms": 5.14,
+          "p95_ms": 63.88,
+          "by_kind": {
+            "document": 156,
+            "list": 100,
+            "player": 21,
+            "team": 28
+          }
+        },
+        "job": {
+          "produced": 48500,
+          "checkpoint": 29000,
+          "inserted": 29000,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 15,
+            "publish": 5346,
+            "ack": 5327,
+            "publish_rate": 1.2,
+            "ack_rate": 1.2
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5348,
+            "ack": 5344,
+            "publish_rate": 1.4,
+            "ack_rate": 1.8
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273453.7098086,
+        "reader": {
+          "reads_per_sec": 187.2,
+          "repeat_ratio": 0.135,
+          "errors": 0,
+          "p50_ms": 10.42,
+          "p95_ms": 66.28,
+          "by_kind": {
+            "list": 60,
+            "player": 20,
+            "team": 11,
+            "document": 106
+          }
+        },
+        "job": {
+          "produced": 52000,
+          "checkpoint": 32000,
+          "inserted": 32000,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 19,
+            "publish": 5356,
+            "ack": 5335,
+            "publish_rate": 2.0,
+            "ack_rate": 1.6
+          },
+          "corpus.store": {
+            "messages": 4,
+            "publish": 5359,
+            "ack": 5354,
+            "publish_rate": 2.2,
+            "ack_rate": 2.0
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273458.710245,
+        "reader": {
+          "reads_per_sec": 206.2,
+          "repeat_ratio": 0.138,
+          "errors": 0,
+          "p50_ms": 17.11,
+          "p95_ms": 151.69,
+          "by_kind": {
+            "document": 105,
+            "list": 60,
+            "player": 23,
+            "team": 24
+          }
+        },
+        "job": {
+          "produced": 54000,
+          "checkpoint": 34500,
+          "inserted": 34500,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 19,
+            "publish": 5364,
+            "ack": 5339,
+            "publish_rate": 1.6,
+            "ack_rate": 0.8
+          },
+          "corpus.store": {
+            "messages": 4,
+            "publish": 5365,
+            "ack": 5359,
+            "publish_rate": 1.2,
+            "ack_rate": 1.0
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273463.710443,
+        "reader": {
+          "reads_per_sec": 197.5,
+          "repeat_ratio": 0.166,
+          "errors": 0,
+          "p50_ms": 10.36,
+          "p95_ms": 52.94,
+          "by_kind": {
+            "list": 69,
+            "document": 91,
+            "player": 31,
+            "team": 18
+          }
+        },
+        "job": {
+          "produced": 58000,
+          "checkpoint": 38000,
+          "inserted": 38000,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 23,
+            "publish": 5374,
+            "ack": 5345,
+            "publish_rate": 2.0,
+            "ack_rate": 1.2
+          },
+          "corpus.store": {
+            "messages": 4,
+            "publish": 5374,
+            "ack": 5370,
+            "publish_rate": 1.8,
+            "ack_rate": 2.2
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273468.7105923,
+        "reader": {
+          "reads_per_sec": 185.8,
+          "repeat_ratio": 0.14,
+          "errors": 0,
+          "p50_ms": 13.29,
+          "p95_ms": 102.89,
+          "by_kind": {
+            "document": 110,
+            "list": 60,
+            "player": 22,
+            "team": 15
+          }
+        },
+        "job": {
+          "produced": 60500,
+          "checkpoint": 40500,
+          "inserted": 40500,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 25,
+            "publish": 5383,
+            "ack": 5351,
+            "publish_rate": 1.8,
+            "ack_rate": 1.2
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5383,
+            "ack": 5378,
+            "publish_rate": 1.8,
+            "ack_rate": 1.6
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273473.710901,
+        "reader": {
+          "reads_per_sec": 212.9,
+          "repeat_ratio": 0.153,
+          "errors": 0,
+          "p50_ms": 45.75,
+          "p95_ms": 201.27,
+          "by_kind": {
+            "document": 114,
+            "list": 79,
+            "player": 23,
+            "team": 19
+          }
+        },
+        "job": {
+          "produced": 62500,
+          "checkpoint": 43000,
+          "inserted": 43000,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 30,
+            "publish": 5391,
+            "ack": 5357,
+            "publish_rate": 1.6,
+            "ack_rate": 1.2
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5392,
+            "ack": 5387,
+            "publish_rate": 1.8,
+            "ack_rate": 1.8
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273478.7114224,
+        "reader": {
+          "reads_per_sec": 197.6,
+          "repeat_ratio": 0.141,
+          "errors": 0,
+          "p50_ms": 12.63,
+          "p95_ms": 52.22,
+          "by_kind": {
+            "document": 116,
+            "player": 24,
+            "list": 53,
+            "team": 18
+          }
+        },
+        "job": {
+          "produced": 66000,
+          "checkpoint": 46000,
+          "inserted": 46000,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 33,
+            "publish": 5399,
+            "ack": 5361,
+            "publish_rate": 1.6,
+            "ack_rate": 0.8
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5400,
+            "ack": 5395,
+            "publish_rate": 1.6,
+            "ack_rate": 1.6
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273483.7117686,
+        "reader": {
+          "reads_per_sec": 201.6,
+          "repeat_ratio": 0.145,
+          "errors": 0,
+          "p50_ms": 9.04,
+          "p95_ms": 82.94,
+          "by_kind": {
+            "document": 115,
+            "list": 55,
+            "team": 24,
+            "player": 21
+          }
+        },
+        "job": {
+          "produced": 69000,
+          "checkpoint": 49500,
+          "inserted": 49500,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 33,
+            "publish": 5409,
+            "ack": 5369,
+            "publish_rate": 2.0,
+            "ack_rate": 1.6
+          },
+          "corpus.store": {
+            "messages": 2,
+            "publish": 5410,
+            "ack": 5404,
+            "publish_rate": 2.0,
+            "ack_rate": 1.8
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273488.7119284,
+        "reader": {
+          "reads_per_sec": 198.7,
+          "repeat_ratio": 0.145,
+          "errors": 0,
+          "p50_ms": 11.08,
+          "p95_ms": 40.64,
+          "by_kind": {
+            "list": 58,
+            "document": 105,
+            "team": 23,
+            "player": 19
+          }
+        },
+        "job": {
+          "produced": 72500,
+          "checkpoint": 53000,
+          "inserted": 53000,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 35,
+            "publish": 5416,
+            "ack": 5375,
+            "publish_rate": 1.4,
+            "ack_rate": 1.2
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5417,
+            "ack": 5413,
+            "publish_rate": 1.4,
+            "ack_rate": 1.8
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273493.7120464,
+        "reader": {
+          "reads_per_sec": 174.2,
+          "repeat_ratio": 0.131,
+          "errors": 0,
+          "p50_ms": 22.95,
+          "p95_ms": 130.23,
+          "by_kind": {
+            "list": 59,
+            "document": 101,
+            "team": 26,
+            "player": 19
+          }
+        },
+        "job": {
+          "produced": 76500,
+          "checkpoint": 56500,
+          "inserted": 56500,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 38,
+            "publish": 5424,
+            "ack": 5382,
+            "publish_rate": 1.6,
+            "ack_rate": 1.4
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5425,
+            "ack": 5420,
+            "publish_rate": 1.6,
+            "ack_rate": 1.4
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273498.7123492,
+        "reader": {
+          "reads_per_sec": 209.5,
+          "repeat_ratio": 0.148,
+          "errors": 0,
+          "p50_ms": 8.29,
+          "p95_ms": 81.35,
+          "by_kind": {
+            "document": 118,
+            "player": 20,
+            "team": 23,
+            "list": 71
+          }
+        },
+        "job": {
+          "produced": 80500,
+          "checkpoint": 60500,
+          "inserted": 60500,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 38,
+            "publish": 5431,
+            "ack": 5389,
+            "publish_rate": 1.4,
+            "ack_rate": 1.4
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5432,
+            "ack": 5427,
+            "publish_rate": 1.4,
+            "ack_rate": 1.4
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273503.7126029,
+        "reader": {
+          "reads_per_sec": 200.6,
+          "repeat_ratio": 0.168,
+          "errors": 0,
+          "p50_ms": 14.94,
+          "p95_ms": 62.97,
+          "by_kind": {
+            "list": 64,
+            "document": 123,
+            "team": 29,
+            "player": 20
+          }
+        },
+        "job": {
+          "produced": 84500,
+          "checkpoint": 64500,
+          "inserted": 64500,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 38,
+            "publish": 5440,
+            "ack": 5400,
+            "publish_rate": 1.8,
+            "ack_rate": 2.2
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5442,
+            "ack": 5436,
+            "publish_rate": 2.0,
+            "ack_rate": 1.8
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273508.7127173,
+        "reader": {
+          "reads_per_sec": 207.0,
+          "repeat_ratio": 0.14,
+          "errors": 0,
+          "p50_ms": 21.97,
+          "p95_ms": 102.68,
+          "by_kind": {
+            "document": 103,
+            "list": 78,
+            "player": 18,
+            "team": 16
+          }
+        },
+        "job": {
+          "produced": 88500,
+          "checkpoint": 69000,
+          "inserted": 69000,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 37,
+            "publish": 5448,
+            "ack": 5407,
+            "publish_rate": 1.6,
+            "ack_rate": 1.4
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5448,
+            "ack": 5444,
+            "publish_rate": 1.2,
+            "ack_rate": 1.6
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273513.713126,
+        "reader": {
+          "reads_per_sec": 195.9,
+          "repeat_ratio": 0.142,
+          "errors": 0,
+          "p50_ms": 7.35,
+          "p95_ms": 38.93,
+          "by_kind": {
+            "player": 22,
+            "team": 19,
+            "document": 99,
+            "list": 70
+          }
+        },
+        "job": {
+          "produced": 92500,
+          "checkpoint": 73000,
+          "inserted": 73000,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 38,
+            "publish": 5455,
+            "ack": 5414,
+            "publish_rate": 1.4,
+            "ack_rate": 1.4
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5456,
+            "ack": 5451,
+            "publish_rate": 1.6,
+            "ack_rate": 1.4
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273518.7133338,
+        "reader": {
+          "reads_per_sec": 202.9,
+          "repeat_ratio": 0.169,
+          "errors": 0,
+          "p50_ms": 20.48,
+          "p95_ms": 136.89,
+          "by_kind": {
+            "team": 54,
+            "document": 217,
+            "list": 130,
+            "player": 45
+          }
+        },
+        "job": {
+          "produced": 95500,
+          "checkpoint": 75500,
+          "inserted": 75500,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 37,
+            "publish": 5461,
+            "ack": 5421,
+            "publish_rate": 1.2,
+            "ack_rate": 1.4
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5462,
+            "ack": 5459,
+            "publish_rate": 1.2,
+            "ack_rate": 1.6
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273523.7138393,
+        "reader": {
+          "reads_per_sec": 196.2,
+          "repeat_ratio": 0.132,
+          "errors": 0,
+          "p50_ms": 26.62,
+          "p95_ms": 158.82,
+          "by_kind": {
+            "team": 31,
+            "player": 23,
+            "document": 92,
+            "list": 70
+          }
+        },
+        "job": {
+          "produced": 99000,
+          "checkpoint": 79000,
+          "inserted": 79000,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 38,
+            "publish": 5470,
+            "ack": 5429,
+            "publish_rate": 1.8,
+            "ack_rate": 1.6
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5470,
+            "ack": 5466,
+            "publish_rate": 1.6,
+            "ack_rate": 1.4
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273528.7140017,
+        "reader": {
+          "reads_per_sec": 199.8,
+          "repeat_ratio": 0.153,
+          "errors": 0,
+          "p50_ms": 6.78,
+          "p95_ms": 28.79,
+          "by_kind": {
+            "list": 63,
+            "document": 90,
+            "team": 35,
+            "player": 26
+          }
+        },
+        "job": {
+          "produced": 103500,
+          "checkpoint": 83500,
+          "inserted": 83500,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 38,
+            "publish": 5476,
+            "ack": 5433,
+            "publish_rate": 1.2,
+            "ack_rate": 0.8
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5476,
+            "ack": 5471,
+            "publish_rate": 1.2,
+            "ack_rate": 1.0
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273533.7143323,
+        "reader": {
+          "reads_per_sec": 190.7,
+          "repeat_ratio": 0.132,
+          "errors": 0,
+          "p50_ms": 48.11,
+          "p95_ms": 207.34,
+          "by_kind": {
+            "team": 20,
+            "document": 114,
+            "list": 62,
+            "player": 20
+          }
+        },
+        "job": {
+          "produced": 106500,
+          "checkpoint": 86500,
+          "inserted": 86500,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 38,
+            "publish": 5484,
+            "ack": 5443,
+            "publish_rate": 1.6,
+            "ack_rate": 2.0
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5485,
+            "ack": 5481,
+            "publish_rate": 1.8,
+            "ack_rate": 2.0
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273538.714794,
+        "reader": {
+          "reads_per_sec": 200.1,
+          "repeat_ratio": 0.148,
+          "errors": 0,
+          "p50_ms": 22.14,
+          "p95_ms": 126.93,
+          "by_kind": {
+            "list": 62,
+            "document": 100,
+            "team": 23,
+            "player": 20
+          }
+        },
+        "job": {
+          "produced": 111000,
+          "checkpoint": 91500,
+          "inserted": 91500,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 37,
+            "publish": 5493,
+            "ack": 5450,
+            "publish_rate": 1.8,
+            "ack_rate": 1.4
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5494,
+            "ack": 5488,
+            "publish_rate": 1.8,
+            "ack_rate": 1.4
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273543.7151644,
+        "reader": {
+          "reads_per_sec": 202.6,
+          "repeat_ratio": 0.15,
+          "errors": 0,
+          "p50_ms": 5.65,
+          "p95_ms": 23.29,
+          "by_kind": {
+            "list": 60,
+            "document": 118,
+            "team": 17,
+            "player": 19
+          }
+        },
+        "job": {
+          "produced": 117000,
+          "checkpoint": 98000,
+          "inserted": 98000,
+          "backlog": 19000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 37,
+            "publish": 5502,
+            "ack": 5460,
+            "publish_rate": 1.8,
+            "ack_rate": 2.0
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5503,
+            "ack": 5497,
+            "publish_rate": 1.8,
+            "ack_rate": 1.8
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273548.7153797,
+        "reader": {
+          "reads_per_sec": 198.6,
+          "repeat_ratio": 0.156,
+          "errors": 0,
+          "p50_ms": 22.85,
+          "p95_ms": 94.51,
+          "by_kind": {
+            "player": 12,
+            "list": 68,
+            "document": 106,
+            "team": 21
+          }
+        },
+        "job": {
+          "produced": 119500,
+          "checkpoint": 100500,
+          "inserted": 100500,
+          "backlog": 19000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 37,
+            "publish": 5508,
+            "ack": 5470,
+            "publish_rate": 1.2,
+            "ack_rate": 2.0
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5509,
+            "ack": 5506,
+            "publish_rate": 1.2,
+            "ack_rate": 1.8
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273553.7155058,
+        "reader": {
+          "reads_per_sec": 195.5,
+          "repeat_ratio": 0.148,
+          "errors": 0,
+          "p50_ms": 28.05,
+          "p95_ms": 99.99,
+          "by_kind": {
+            "document": 90,
+            "list": 69,
+            "team": 31,
+            "player": 23
+          }
+        },
+        "job": {
+          "produced": 123500,
+          "checkpoint": 104000,
+          "inserted": 104000,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 36,
+            "publish": 5518,
+            "ack": 5478,
+            "publish_rate": 2.0,
+            "ack_rate": 1.6
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5519,
+            "ack": 5514,
+            "publish_rate": 2.0,
+            "ack_rate": 1.6
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273558.715861,
+        "reader": {
+          "reads_per_sec": 205.7,
+          "repeat_ratio": 0.152,
+          "errors": 0,
+          "p50_ms": 8.17,
+          "p95_ms": 43.78,
+          "by_kind": {
+            "team": 35,
+            "list": 64,
+            "document": 105,
+            "player": 26
+          }
+        },
+        "job": {
+          "produced": 128500,
+          "checkpoint": 108500,
+          "inserted": 108500,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 38,
+            "publish": 5525,
+            "ack": 5484,
+            "publish_rate": 1.4,
+            "ack_rate": 1.2
+          },
+          "corpus.store": {
+            "messages": 2,
+            "publish": 5526,
+            "ack": 5521,
+            "publish_rate": 1.4,
+            "ack_rate": 1.4
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273563.7164207,
+        "reader": {
+          "reads_per_sec": 206.5,
+          "repeat_ratio": 0.141,
+          "errors": 0,
+          "p50_ms": 19.96,
+          "p95_ms": 161.42,
+          "by_kind": {
+            "list": 87,
+            "document": 148,
+            "team": 33,
+            "player": 26
+          }
+        },
+        "job": {
+          "produced": 131000,
+          "checkpoint": 111500,
+          "inserted": 111500,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 36,
+            "publish": 5531,
+            "ack": 5494,
+            "publish_rate": 1.2,
+            "ack_rate": 2.0
+          },
+          "corpus.store": {
+            "messages": 0,
+            "publish": 5532,
+            "ack": 5530,
+            "publish_rate": 1.2,
+            "ack_rate": 1.8
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273568.7167578,
+        "reader": {
+          "reads_per_sec": 198.2,
+          "repeat_ratio": 0.159,
+          "errors": 0,
+          "p50_ms": 27.15,
+          "p95_ms": 111.18,
+          "by_kind": {
+            "document": 115,
+            "list": 52,
+            "team": 29,
+            "player": 26
+          }
+        },
+        "job": {
+          "produced": 136500,
+          "checkpoint": 117000,
+          "inserted": 117000,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 35,
+            "publish": 5541,
+            "ack": 5499,
+            "publish_rate": 2.0,
+            "ack_rate": 1.0
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5541,
+            "ack": 5537,
+            "publish_rate": 1.8,
+            "ack_rate": 1.4
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273573.7168884,
+        "reader": {
+          "reads_per_sec": 202.0,
+          "repeat_ratio": 0.128,
+          "errors": 0,
+          "p50_ms": 5.57,
+          "p95_ms": 36.63,
+          "by_kind": {
+            "player": 27,
+            "list": 66,
+            "document": 100,
+            "team": 18
+          }
+        },
+        "job": {
+          "produced": 140000,
+          "checkpoint": 120500,
+          "inserted": 120500,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 33,
+            "publish": 5548,
+            "ack": 5509,
+            "publish_rate": 1.4,
+            "ack_rate": 2.0
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5549,
+            "ack": 5543,
+            "publish_rate": 1.6,
+            "ack_rate": 1.2
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273578.7171059,
+        "reader": {
+          "reads_per_sec": 232.7,
+          "repeat_ratio": 0.165,
+          "errors": 0,
+          "p50_ms": 34.92,
+          "p95_ms": 318.64,
+          "by_kind": {
+            "document": 165,
+            "list": 86,
+            "player": 31,
+            "team": 31
+          }
+        },
+        "job": {
+          "produced": 142500,
+          "checkpoint": 122500,
+          "inserted": 122500,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 35,
+            "publish": 5554,
+            "ack": 5517,
+            "publish_rate": 1.2,
+            "ack_rate": 1.6
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5555,
+            "ack": 5553,
+            "publish_rate": 1.2,
+            "ack_rate": 2.0
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273583.717247,
+        "reader": {
+          "reads_per_sec": 200.2,
+          "repeat_ratio": 0.133,
+          "errors": 0,
+          "p50_ms": 7.58,
+          "p95_ms": 41.07,
+          "by_kind": {
+            "document": 111,
+            "list": 69,
+            "player": 12,
+            "team": 19
+          }
+        },
+        "job": {
+          "produced": 147500,
+          "checkpoint": 127500,
+          "inserted": 127500,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 36,
+            "publish": 5566,
+            "ack": 5524,
+            "publish_rate": 2.4,
+            "ack_rate": 1.4
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5567,
+            "ack": 5561,
+            "publish_rate": 2.4,
+            "ack_rate": 1.6
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273588.7176194,
+        "reader": {
+          "reads_per_sec": 196.0,
+          "repeat_ratio": 0.146,
+          "errors": 0,
+          "p50_ms": 4.87,
+          "p95_ms": 16.6,
+          "by_kind": {
+            "list": 65,
+            "team": 23,
+            "document": 107,
+            "player": 15
+          }
+        },
+        "job": {
+          "produced": 152500,
+          "checkpoint": 133000,
+          "inserted": 133000,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 37,
+            "publish": 5574,
+            "ack": 5532,
+            "publish_rate": 1.6,
+            "ack_rate": 1.6
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5575,
+            "ack": 5569,
+            "publish_rate": 1.6,
+            "ack_rate": 1.6
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273593.7179492,
+        "reader": {
+          "reads_per_sec": 221.4,
+          "repeat_ratio": 0.157,
+          "errors": 0,
+          "p50_ms": 96.42,
+          "p95_ms": 438.7,
+          "by_kind": {
+            "document": 118,
+            "list": 98,
+            "player": 41,
+            "team": 28
+          }
+        },
+        "job": {
+          "produced": 154500,
+          "checkpoint": 135000,
+          "inserted": 135000,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 36,
+            "publish": 5581,
+            "ack": 5542,
+            "publish_rate": 1.4,
+            "ack_rate": 2.0
+          },
+          "corpus.store": {
+            "messages": 2,
+            "publish": 5582,
+            "ack": 5579,
+            "publish_rate": 1.4,
+            "ack_rate": 2.0
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273598.7182064,
+        "reader": {
+          "reads_per_sec": 198.1,
+          "repeat_ratio": 0.158,
+          "errors": 0,
+          "p50_ms": 6.79,
+          "p95_ms": 36.98,
+          "by_kind": {
+            "document": 104,
+            "team": 19,
+            "player": 29,
+            "list": 62
+          }
+        },
+        "job": {
+          "produced": 159500,
+          "checkpoint": 139500,
+          "inserted": 139500,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 39,
+            "publish": 5589,
+            "ack": 5548,
+            "publish_rate": 1.6,
+            "ack_rate": 1.2
+          },
+          "corpus.store": {
+            "messages": 2,
+            "publish": 5590,
+            "ack": 5585,
+            "publish_rate": 1.6,
+            "ack_rate": 1.2
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273603.7185447,
+        "reader": {
+          "reads_per_sec": 200.7,
+          "repeat_ratio": 0.146,
+          "errors": 0,
+          "p50_ms": 8.46,
+          "p95_ms": 36.13,
+          "by_kind": {
+            "document": 102,
+            "list": 61,
+            "team": 23,
+            "player": 21
+          }
+        },
+        "job": {
+          "produced": 162500,
+          "checkpoint": 142500,
+          "inserted": 142500,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 37,
+            "publish": 5596,
+            "ack": 5553,
+            "publish_rate": 1.4,
+            "ack_rate": 1.0
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5597,
+            "ack": 5590,
+            "publish_rate": 1.4,
+            "ack_rate": 1.0
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273608.7187827,
+        "reader": {
+          "reads_per_sec": 197.2,
+          "repeat_ratio": 0.14,
+          "errors": 0,
+          "p50_ms": 53.32,
+          "p95_ms": 277.17,
+          "by_kind": {
+            "team": 18,
+            "document": 111,
+            "list": 69,
+            "player": 16
+          }
+        },
+        "job": {
+          "produced": 165500,
+          "checkpoint": 146000,
+          "inserted": 146000,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 37,
+            "publish": 5603,
+            "ack": 5564,
+            "publish_rate": 1.4,
+            "ack_rate": 2.2
+          },
+          "corpus.store": {
+            "messages": 2,
+            "publish": 5604,
+            "ack": 5601,
+            "publish_rate": 1.4,
+            "ack_rate": 2.2
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273613.719224,
+        "reader": {
+          "reads_per_sec": 202.3,
+          "repeat_ratio": 0.147,
+          "errors": 0,
+          "p50_ms": 4.86,
+          "p95_ms": 27.96,
+          "by_kind": {
+            "document": 102,
+            "list": 75,
+            "team": 16,
+            "player": 14
+          }
+        },
+        "job": {
+          "produced": 170500,
+          "checkpoint": 151000,
+          "inserted": 151000,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 37,
+            "publish": 5611,
+            "ack": 5568,
+            "publish_rate": 1.6,
+            "ack_rate": 0.8
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5612,
+            "ack": 5606,
+            "publish_rate": 1.6,
+            "ack_rate": 1.0
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273618.7195916,
+        "reader": {
+          "reads_per_sec": 201.1,
+          "repeat_ratio": 0.185,
+          "errors": 0,
+          "p50_ms": 8.53,
+          "p95_ms": 91.19,
+          "by_kind": {
+            "document": 187,
+            "list": 117,
+            "team": 30,
+            "player": 28
+          }
+        },
+        "job": {
+          "produced": 173500,
+          "checkpoint": 153500,
+          "inserted": 153500,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 38,
+            "publish": 5616,
+            "ack": 5577,
+            "publish_rate": 1.0,
+            "ack_rate": 1.8
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5617,
+            "ack": 5614,
+            "publish_rate": 1.0,
+            "ack_rate": 1.6
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273623.7202144,
+        "reader": {
+          "reads_per_sec": 189.5,
+          "repeat_ratio": 0.151,
+          "errors": 0,
+          "p50_ms": 19.38,
+          "p95_ms": 105.63,
+          "by_kind": {
+            "list": 57,
+            "document": 109,
+            "team": 19,
+            "player": 16
+          }
+        },
+        "job": {
+          "produced": 177500,
+          "checkpoint": 157500,
+          "inserted": 157500,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 36,
+            "publish": 5625,
+            "ack": 5586,
+            "publish_rate": 1.8,
+            "ack_rate": 1.8
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5627,
+            "ack": 5622,
+            "publish_rate": 2.0,
+            "ack_rate": 1.6
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273628.7205043,
+        "reader": {
+          "reads_per_sec": 198.5,
+          "repeat_ratio": 0.161,
+          "errors": 0,
+          "p50_ms": 6.7,
+          "p95_ms": 35.39,
+          "by_kind": {
+            "team": 25,
+            "list": 53,
+            "document": 109,
+            "player": 20
+          }
+        },
+        "job": {
+          "produced": 181000,
+          "checkpoint": 162000,
+          "inserted": 162000,
+          "backlog": 19000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 36,
+            "publish": 5632,
+            "ack": 5590,
+            "publish_rate": 1.4,
+            "ack_rate": 0.8
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5633,
+            "ack": 5627,
+            "publish_rate": 1.2,
+            "ack_rate": 1.0
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273633.7209268,
+        "reader": {
+          "reads_per_sec": 145.9,
+          "repeat_ratio": 0.153,
+          "errors": 1,
+          "p50_ms": 70.19,
+          "p95_ms": 545.18,
+          "by_kind": {
+            "list": 88,
+            "document": 152,
+            "team": 27,
+            "player": 12
+          }
+        },
+        "job": {
+          "produced": 183000,
+          "checkpoint": 163000,
+          "inserted": 163000,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 36,
+            "publish": 5636,
+            "ack": 5598,
+            "publish_rate": 0.8,
+            "ack_rate": 1.6
+          },
+          "corpus.store": {
+            "messages": 2,
+            "publish": 5638,
+            "ack": 5636,
+            "publish_rate": 1.0,
+            "ack_rate": 1.8
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273638.7222276,
+        "reader": {
+          "reads_per_sec": 182.5,
+          "repeat_ratio": 0.1451,
+          "errors": 0,
+          "p50_ms": 7.78,
+          "p95_ms": 96.77,
+          "by_kind": {
+            "list": 66,
+            "document": 114,
+            "team": 11,
+            "player": 19
+          }
+        },
+        "job": {
+          "produced": 187500,
+          "checkpoint": 168000,
+          "inserted": 168000,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 37,
+            "publish": 5646,
+            "ack": 5604,
+            "publish_rate": 2.0,
+            "ack_rate": 1.2
+          },
+          "corpus.store": {
+            "messages": 1,
+            "publish": 5647,
+            "ack": 5642,
+            "publish_rate": 1.8,
+            "ack_rate": 1.2
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273643.7240288,
+        "reader": {
+          "reads_per_sec": 179.3,
+          "repeat_ratio": 0.143,
+          "errors": 4,
+          "p50_ms": 293.72,
+          "p95_ms": 913.72,
+          "by_kind": {
+            "document": 97,
+            "list": 61,
+            "player": 31,
+            "team": 18
+          }
+        },
+        "job": {
+          "produced": 189000,
+          "checkpoint": 169000,
+          "inserted": 169000,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 37,
+            "publish": 5649,
+            "ack": 5610,
+            "publish_rate": 0.6,
+            "ack_rate": 1.2
+          },
+          "corpus.store": {
+            "messages": 2,
+            "publish": 5650,
+            "ack": 5647,
+            "publish_rate": 0.6,
+            "ack_rate": 1.0
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273648.7262762,
+        "reader": {
+          "reads_per_sec": 234.0,
+          "repeat_ratio": 0.151,
+          "errors": 0,
+          "p50_ms": 186.5,
+          "p95_ms": 699.81,
+          "by_kind": {
+            "list": 85,
+            "document": 157,
+            "player": 33,
+            "team": 35
+          }
+        },
+        "job": {
+          "produced": 190500,
+          "checkpoint": 171000,
+          "inserted": 171000,
+          "backlog": 19500,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 38,
+            "publish": 5653,
+            "ack": 5614,
+            "publish_rate": 0.8,
+            "ack_rate": 0.8
+          },
+          "corpus.store": {
+            "messages": 0,
+            "publish": 5654,
+            "ack": 5651,
+            "publish_rate": 0.8,
+            "ack_rate": 0.8
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      },
+      {
+        "at": 1797273653.726597,
+        "reader": {
+          "reads_per_sec": 181.7,
+          "repeat_ratio": 0.158,
+          "errors": 2,
+          "p50_ms": 256.2,
+          "p95_ms": 935.37,
+          "by_kind": {
+            "document": 137,
+            "team": 32,
+            "player": 37,
+            "list": 69
+          }
+        },
+        "job": {
+          "produced": 192000,
+          "checkpoint": 172000,
+          "inserted": 172000,
+          "backlog": 20000,
+          "status": "running"
+        },
+        "rabbit": {
+          "corpus.completed": {
+            "messages": 37,
+            "publish": 5655,
+            "ack": 5619,
+            "publish_rate": 0.4,
+            "ack_rate": 0.4
+          },
+          "corpus.store": {
+            "messages": 2,
+            "publish": 5657,
+            "ack": 5657,
+            "publish_rate": 0.6,
+            "ack_rate": 0.8
+          },
+          "search.index": {
+            "messages": 0,
+            "publish": 6282,
+            "ack": 6282,
+            "publish_rate": 0.0,
+            "ack_rate": 0.0
+          }
+        }
+      }
+    ]
+  },
+  "reader_rate_restored": 0
+}

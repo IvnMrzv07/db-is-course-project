@@ -86,15 +86,15 @@ competition_service/
             models/
                 player_model.py
             repositories/
-                postgres_external_identity_repository.py
-                postgres_map_result_repository.py
-                postgres_match_lineup_repository.py
-                postgres_match_repository.py
-                postgres_player_map_stats_repository.py
-                postgres_player_repository.py
-                postgres_team_membership_repository.py
-                postgres_team_repository.py
-                postgres_tournament_repository.py
+                external_identity_repository_adapter.py
+                map_result_repository_adapter.py
+                match_lineup_repository_adapter.py
+                match_repository_adapter.py
+                player_map_stats_repository_adapter.py
+                player_repository_adapter.py
+                team_membership_repository_adapter.py
+                team_repository_adapter.py
+                tournament_repository_adapter.py
             unit_of_work_adapter.py
     presentation/
         api/
@@ -139,6 +139,7 @@ content_service/
             highlight_dto_mapper.py
             interview_dto_mapper.py
         ports/
+            cluster_status.py
             corpus_statistics.py
             corpus_store.py
             distributed_aggregation.py
@@ -161,12 +162,14 @@ content_service/
                 source_document_command_service.py
             queries/
                 article_query_service.py
+                cluster_status_query_service.py
                 corpus_query_service.py
                 corpus_statistics_query_service.py
                 distributed_aggregation_query_service.py
                 extended_profile_query_service.py
                 highlight_query_service.py
                 interview_query_service.py
+                player_profile_query_service.py
                 source_document_query_service.py
     domain/
         entities/
@@ -183,6 +186,7 @@ content_service/
             mappers/
                 source_document_persistence_mapper.py
             models/
+                corpus_document.py
                 source_document_model.py
             repositories/
                 mongo_article_repository.py
@@ -190,9 +194,14 @@ content_service/
                 mongo_highlight_repository.py
                 mongo_interview_repository.py
                 mongo_source_document_repository.py
+            availability.py
+            cluster_status.py
+            corpus_maintenance.py
             corpus_repository.py
             corpus_statistics_adapter.py
             distributed_aggregation.py
+            player_profiles.py
+            schema_migrations.py
             unit_of_work_adapter.py
         messaging/
             runtime_broker.py
@@ -200,6 +209,7 @@ content_service/
         api/
             controllers/
                 article_controller.py
+                cluster_status_controller.py
                 corpus_controller.py
                 corpus_statistics_query_service_controller.py
                 distributed_aggregation_controller.py
@@ -213,6 +223,7 @@ content_service/
                 source_document_batch_consumer.py
     bootstrap.py
     logging.yaml
+    manage.py
     reindex.py
     runtime.py
     settings.py
@@ -290,6 +301,7 @@ search_service/
             search_history.py
             search_index.py
             search_reader.py
+            search_state.py
             unit_of_work.py
         repositories/
             crud_repository.py
@@ -306,10 +318,12 @@ search_service/
             searchable_document.py
         services/
             index_projection.py
+            light_stemmer.py
             query_normalization_policy.py
         exceptions.py
     infrastructure/
         cache/
+            redis_search_state.py
             search_cache_adapter.py
         database/
             unit_of_work_adapter.py
@@ -379,8 +393,8 @@ identity_service/
             models/
                 user_model.py
             repositories/
-                postgres_bookmark_repository.py
-                postgres_user_repository.py
+                bookmark_repository_adapter.py
+                user_repository_adapter.py
             unit_of_work_adapter.py
         security/
             credential_issuer_adapter.py
@@ -449,17 +463,18 @@ ingestion_service/
                 import_job_persistence_mapper.py
             models/
                 import_job_model.py
+                replay_job_document.py
             repositories/
-                postgres_enrichment_job_repository.py
-                postgres_identity_candidate_repository.py
-                postgres_import_job_repository.py
-                postgres_replay_job_repository.py
-                postgres_validation_issue_repository.py
-            partitioning.py
+                enrichment_job_repository_adapter.py
+                identity_candidate_repository_adapter.py
+                import_job_repository_adapter.py
+                replay_job_repository_adapter.py
+                validation_issue_repository_adapter.py
             replay_store.py
             unit_of_work_adapter.py
         datasets/
             dataset_reader_adapter.py
+            load_generator.py
             prepare_corpus.py
             synthesize_corpus.py
             synthetic_rules.py
@@ -488,6 +503,7 @@ ingestion_service/
                 batch_completed_consumer.py
     bootstrap.py
     logging.yaml
+    manage.py
     runtime.py
     settings.py
     worker.py
@@ -497,5 +513,8 @@ ingestion_service/
 
 ```text
 contracts/
+    live_logs.py
+    load_ids.py
     messages.py
+    operator_access.py
 ```

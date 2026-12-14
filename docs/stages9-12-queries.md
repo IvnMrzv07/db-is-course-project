@@ -95,7 +95,7 @@ async def browse(self, query):
         # With a shard absent the others still answer; mongos reports the gap instead of failing the list.
         reply = await self.db.command({'find': 'source_documents', 'filter': where, 'projection': {'text': 0},
             'sort': {'_id': 1}, 'skip': offset, 'limit': query.page_size, 'singleBatch': True,
-            'allowPartialResults': True, 'maxTimeMS': 2000})
+            'allowPartialResults': True, 'maxTimeMS': 2000}, read_preference=self.read_preference)
         items = [public(d) for d in reply['cursor']['firstBatch']]
         degraded = bool(reply['cursor'].get('partialResultsReturned'))
         total = await self._degraded_total(query, offset + len(items)) if degraded else await self._total(query, where)
@@ -106,7 +106,7 @@ async def browse(self, query):
 
 ```python
 async def _counters(self):
-        return counters_by_scope([row async for row in self.db.corpus_counters.find({}, max_time_ms=2000)])
+        return counters_by_scope([row async for row in self.read_counters.find({}, max_time_ms=2000)])
 ```
 
 ### content_service/infrastructure/database/corpus_repository.py — _total
@@ -115,10 +115,10 @@ async def _counters(self):
 async def _total(self, query, where):
         """Counting millions of load documents does not fit the read time limit: use counters or a bounded count."""
         if query.corpus_scope != LOAD_SCOPE:
-            return await self.documents.count_documents(where, maxTimeMS=2000)
+            return await self.read_documents.count_documents(where, maxTimeMS=2000)
         if query.is_whole_scope:
             return (await self._counters()).get(LOAD_SCOPE, 0)
-        return await self.documents.count_documents(where, limit=LOAD_COUNT_LIMIT, maxTimeMS=2000)
+        return await self.read_documents.count_documents(where, limit=LOAD_COUNT_LIMIT, maxTimeMS=2000)
 ```
 
 ### content_service/infrastructure/database/corpus_repository.py — read
@@ -136,7 +136,7 @@ async def read(self, document_id: UUID):
 ```python
 async def statistics(self):
         now = datetime.now(timezone.utc)
-        samples = await self.db.committed_batches.aggregate([
+        samples = await self.read_batches.aggregate([
             {'$match': {'committed_at': {'$gte': now - timedelta(seconds=10)}}},
             {'$group': {'_id': None, 'inserted': {'$sum': '$inserted'}}}], maxTimeMS=2000)
         rows = await samples.to_list()
@@ -166,11 +166,15 @@ async def persist_batch(self, batch):
                 require_same_snapshot(unique.setdefault(document['_id'], document), document)
             # One read and one bulk insert per batch. Two statements per document cost ~200 round trips through
             # mongos per 100 documents and limited a writer to ~1,000 documents/s.
-            stored = set()
-            async for existing in self.documents.find({'_id': {'$in': list(unique)}},
-                                                      {f'metadata.{field}': 1 for field in SNAPSHOT_FIELDS}, session=session):
+            index_ids = {key for key, doc in unique.items() if doc['corpus_scope'] in self.index_scopes} if self.index_events else set()
+            projection = {f'metadata.{field}': 1 for field in SNAPSHOT_FIELDS}
+            if index_ids:
+                # Replays must publish the latest persisted revision, including edits.
+                projection = dict.fromkeys((*DOCUMENT_FIELDS, 'version', 'publication_status'), 1)
+            stored = {}
+            async for existing in self.documents.find({'_id': {'$in': list(unique)}}, projection, session=session):
                 require_same_snapshot(existing, unique[existing['_id']])
-                stored.add(existing['_id'])
+                stored[existing['_id']] = existing
             new = [document for key, document in unique.items() if key not in stored]
             if new:
                 await self.documents.insert_many(new, ordered=False, session=session)
@@ -186,7 +190,7 @@ async def persist_batch(self, batch):
             await self.db.committed_batches.insert_one({'_id': batch['batch_id'], 'committed_at': now,
                 'inserted': inserted, 'result': result}, session=session)
             await self.db.outbox.insert_one({'_id': batch['batch_id'], 'payload': result, 'sent': False}, session=session)
-            indexable = [d for d in batch['documents'] if d['corpus_scope'] in self.index_scopes] if self.index_events else []
+            indexable = [stored.get(key, doc) for key, doc in unique.items() if key in index_ids]
             if indexable:
                 # All batch documents (new and duplicate): indexing is idempotent by id + external version,
                 # so a replay of an already stored snapshot also repairs a lagging or rebuilt index.
@@ -194,19 +198,43 @@ async def persist_batch(self, batch):
                                                  'payload': index_event(batch['batch_id'], indexable, now=now),
                                                  'sent': False}, session=session)
             return result
-        from pymongo.write_concern import WriteConcern
-        from pymongo.read_concern import ReadConcern
-        try:
-            async with asyncio.timeout(self.commit_timeout):
-                async with self.db.client.start_session() as session:
-                    return await session.with_transaction(transaction, read_concern=ReadConcern('snapshot'), write_concern=WriteConcern('majority'))
-        except TimeoutError as exc:
-            # The commit may still have succeeded: the retry then finds the receipt and repeats its result.
-            raise StoreUnavailable(f'No commit within {self.commit_timeout} s') from exc
-        except PyMongoError as exc:
-            if is_unavailable(exc):
-                raise StoreUnavailable(f'{type(exc).__name__}: {str(exc)[:200]}') from exc
-            raise
+        return await self._write_transaction(transaction)
+```
+
+### content_service/infrastructure/database/corpus_repository.py — edit
+
+```python
+async def edit(self, document_id: UUID, version: int, title: str, text: str) -> dict:
+        """Optimistic edit through Beanie: the `version` field is the revision checked in the update filter."""
+        key = str(document_id)
+        model = self.document_model
+
+        async def transaction(session):
+            now = datetime.now(timezone.utc)
+            updated = await model.find_one({
+                '_id': key, 'version': version, 'corpus_scope': 'synthetic-cs',
+                'is_synthetic': True, 'publication_status': 'published',
+            }, session=session).update(
+                {'$set': {'title': title, 'text': text, 'edited_at': now}, '$inc': {'version': 1}},
+                session=session, response_type=UpdateResponse.NEW_DOCUMENT)
+            if updated is None:
+                current = await model.find_one({'_id': key, 'publication_status': 'published'}, session=session)
+                if current is None:
+                    raise LookupError('Document not found')
+                if current.corpus_scope != 'synthetic-cs' or getattr(current, 'is_synthetic', None) is not True:
+                    raise DocumentNotEditable('Only published synthetic-cs documents can be edited')
+                raise EditConflict('Document version changed. Reopen the document before saving.')
+
+            document = updated.model_dump(exclude_unset=True, by_alias=False)
+            index_queued = self.index_events and updated.corpus_scope in self.index_scopes
+            if index_queued:
+                event_id = f"index:edit:{key}:{updated.version}"
+                payload = index_event(key, [document], origin='edit', event_id=event_id, now=now)
+                await self.db.outbox.insert_one({'_id': event_id, 'queue': SEARCH_INDEX_QUEUE,
+                                                 'payload': payload, 'sent': False}, session=session)
+            return {'document': document, 'index_queued': index_queued}
+
+        return await self._write_transaction(transaction)
 ```
 
 ### content_service/infrastructure/database/corpus_repository.py — unsent
@@ -230,16 +258,71 @@ async def mark_sent(self, rows):
                                              {'$set': {'sent': True, 'sent_at': datetime.now(timezone.utc)}})
 ```
 
+### content_service/infrastructure/database/cluster_status.py — replica_set_view
+
+```python
+def replica_set_view(status: dict) -> dict:
+    members = status.get('members', [])
+    primary = next((m for m in members if m.get('stateStr') == 'PRIMARY' and m.get('health', 1) == 1), None)
+    reference = primary.get('optimeDate') if primary else None
+    views = []
+    for member in sorted(members, key=lambda m: m.get('_id', 0)):
+        healthy = member.get('health', 1) == 1
+        state = member.get('stateStr', 'UNKNOWN')
+        role = 'DOWN' if not healthy or state in ('(not reachable/healthy)', 'DOWN') else state
+        optime = member.get('optimeDate')
+        lag = None
+        if healthy and role == 'SECONDARY' and isinstance(reference, datetime) and isinstance(optime, datetime):
+            lag = max(0.0, (reference - optime).total_seconds())
+        elif role == 'PRIMARY':
+            lag = 0.0
+        views.append({'address': member.get('name'), 'role': role, 'state': state, 'healthy': role != 'DOWN',
+                      'reachable': role != 'DOWN', 'primary': role == 'PRIMARY', 'lag_seconds': lag,
+                      'ping_ms': member.get('pingMs'), 'self': bool(member.get('self'))})
+    available = primary is not None
+    healthy = available and all(view['healthy'] and view['role'] in ROLES for view in views)
+    return {'replica_set': status.get('set'), 'members': views, 'available': available,
+            'status': 'ok' if healthy else 'degraded'}
+```
+
+### content_service/infrastructure/database/cluster_status.py — read
+
+```python
+async def read(self, address: str) -> dict | None:
+        try:
+            reply = await asyncio.wait_for(self._client(address).admin.command(
+                {'serverStatus': 1, **SERVER_STATUS_EXCLUDE}), self.timeout)
+        except (PyMongoError, TimeoutError, OSError):
+            return None
+        return opcounters(reply)
+```
+
 ### content_service/infrastructure/database/cluster_status.py — status
 
 ```python
 async def status(self) -> dict:
         now = datetime.now(timezone.utc).isoformat()
-        hello = await self.client.admin.command('hello')
-        if hello.get('msg') != 'isdbgrid':
-            return {'topology': 'single', 'shards': [], 'available': bool(hello.get('isWritablePrimary')), 'sampled_at': now}
-        shards = (await self.client.admin.command('listShards'))['shards']
-        pools = (await self.client.admin.command('connPoolStats')).get('replicaSets', {})
+        hello = await self._command('hello')
+        if hello.get('msg') == 'isdbgrid':
+            view = await self._sharded()
+            await self._with_counters([member for group in (*view['shards'], *view['config_servers'])
+                                       for member in group['members']])
+            return {**view, 'sampled_at': now}
+        if hello.get('setName'):
+            view = replica_set_view(await self._command('replSetGetStatus'))
+            await self._with_counters(view['members'])
+            return {'topology': 'replica_set', 'shards': [], **view, 'sampled_at': now}
+        available = bool(hello.get('isWritablePrimary'))
+        return {'topology': 'single', 'shards': [], 'members': [], 'available': available,
+                'status': 'ok' if available else 'degraded', 'sampled_at': now}
+```
+
+### content_service/infrastructure/database/cluster_status.py — _sharded
+
+```python
+async def _sharded(self) -> dict:
+        shards = (await self._command('listShards'))['shards']
+        pools = (await self._command('connPoolStats')).get('replicaSets', {})
         views = [shard_view(shard, pools) for shard in sorted(shards, key=lambda shard: shard['_id'])]
         primary = await self.client.config.databases.find_one({'_id': self.database}, {'primary': 1})
         available = all(view['available'] for view in views)
@@ -247,8 +330,9 @@ async def status(self) -> dict:
         if available:  # $collStats needs every shard; during an outage only availability is reported
             try:
                 cursor = await self.client[self.database].source_documents.aggregate(
-                    [{'$collStats': {'count': {}}}], maxTimeMS=COUNT_TIMEOUT_MS)
-                counts = {row['shard']: row['count'] async for row in cursor}
+                    [{'$collStats': {'storageStats': {}}}], maxTimeMS=COUNT_TIMEOUT_MS)
+                # Owned documents only: orphans left by a chunk migration are not counted (see owned_documents).
+                counts = {row['shard']: owned_documents(row) async for row in cursor}
             except PyMongoError:
                 pass
         for view in views:
@@ -257,7 +341,13 @@ async def status(self) -> dict:
             view['documents_estimate'] = counts.get(view['id'])
             # Receipts, counters and the outbox are unsharded: without this shard nothing can commit.
             view['database_primary'] = bool(primary) and primary['primary'] == view['id']
-        return {'topology': 'sharded', 'shards': views, 'available': available, 'sampled_at': now}
+        shard_ids = {view['id'] for view in views}
+        # The router also monitors the config server replica set; it is the only other set in its pool.
+        config = [{'id': name, 'hosts': [host['addr'] for host in pool.get('hosts', [])], **monitored_view(name, pools)}
+                  for name, pool in sorted(pools.items()) if name not in shard_ids]
+        healthy = all(view['status'] == 'ok' for view in (*views, *config))
+        return {'topology': 'sharded', 'shards': views, 'config_servers': config, 'available': available,
+                'status': 'ok' if healthy else 'degraded'}
 ```
 
 ### content_service/infrastructure/database/corpus_maintenance.py — verify
@@ -365,6 +455,58 @@ async def reset(self, *, lean_indexes: bool = False) -> dict:
         return {'dropped_documents': before['documents_exact'], 'shards': shards, 'after': await self.stats()}
 ```
 
+### content_service/infrastructure/database/schema_migrations.py — status
+
+```python
+async def status(self) -> dict:
+        rows = await (await self.documents.aggregate([
+            {'$match': {'corpus_scope': {'$in': list(SNAPSHOTS)}}},
+            {'$group': {'_id': {'scope': '$corpus_scope', 'template_version': '$metadata.template_version'},
+                        'documents': {'$sum': 1}}},
+            {'$sort': {'_id.scope': 1, '_id.template_version': 1}}])).to_list()
+        applied = await self.migrations.find({}, sort=[('started_at', 1)]).to_list()
+        return {'templates': [{**row['_id'], 'documents': row['documents']} for row in rows],
+                'migrations': [{**{k: v for k, v in row.items() if k != '_id'}, 'id': row['_id']} for row in applied]}
+```
+
+### content_service/infrastructure/database/schema_migrations.py — apply
+
+```python
+async def apply(self, target: PreparedTarget, *, dry_run: bool = False) -> dict:
+        record = await self.migrations.find_one({'_id': target.migration_id})
+        if record and record.get('status') == 'applied':
+            return {'id': target.migration_id, 'status': 'already-applied', 'modified': 0, 'pending': 0}
+        now = datetime.now(timezone.utc)
+        if not dry_run:
+            await self.migrations.update_one({'_id': target.migration_id}, {
+                '$set': {'status': 'running', 'snapshot_id': target.snapshot_id,
+                         'template_version': target.template_version, 'snapshot_sha256': target.snapshot_sha256,
+                         'jsonl_sha256': target.jsonl_sha256},
+                '$setOnInsert': {'started_at': now}}, upsert=True)
+        scanned = pending = modified = 0
+        for chunk in target.chunks():
+            prepared = {row['id']: row for row in chunk}
+            projection = {**{f'metadata.{field}': 1 for field in SNAPSHOT_FIELDS}, 'edited_at': 1}
+            updates = []
+            async for stored in self.documents.find({'_id': {'$in': list(prepared)}}, projection):
+                update = migration_update(stored, prepared[stored['_id']], now)
+                if update is not None:
+                    updates.append(update)
+            scanned += len(chunk)
+            pending += len(updates)
+            if updates and not dry_run:
+                modified += (await self.documents.bulk_write(updates, ordered=False)).modified_count
+        if scanned != target.documents:
+            raise ValueError('Prepared corpus count mismatch')
+        result = {'id': target.migration_id, 'status': 'planned' if dry_run else 'applied',
+                  'scanned': scanned, 'pending': pending, 'modified': modified}
+        if not dry_run:
+            await self.migrations.update_one({'_id': target.migration_id}, {'$set': {
+                'status': 'applied', 'applied_at': datetime.now(timezone.utc),
+                'scanned': scanned, 'modified': modified}})
+        return result
+```
+
 ### content_service/worker.py — dispatch_once
 
 ```python
@@ -448,6 +590,18 @@ def build_map_reduce(query: DistributedAggregationQuery) -> dict:
             "reduce": Code(REDUCE_FUNCTION), "query": build_match(query), "out": {"inline": 1}}
 ```
 
+### content_service/infrastructure/database/distributed_aggregation.py — owned_documents
+
+```python
+def owned_documents(row: dict) -> int:
+    """Documents a shard owns: `$collStats` counts also orphans a chunk migration left on the donor until the range
+    deleter removes them (15 min by default), so `storageStats.numOrphanDocs` is subtracted."""
+    storage = row.get("storageStats")
+    if storage is None:
+        return _number(row.get("count", 0))
+    return _number(storage.get("count", 0)) - _number(storage.get("numOrphanDocs") or 0)
+```
+
 ### content_service/infrastructure/database/distributed_aggregation.py — count
 
 ```python
@@ -470,7 +624,7 @@ async def execute(self, query: DistributedAggregationQuery, engine: str) -> dict
         elif engine == "mapreduce":
             command = build_map_reduce(query)
             started = time.perf_counter()
-            result = await self.db.command({**command, "maxTimeMS": MAX_TIME_MS})
+            result = await self.db.command({**command, "maxTimeMS": MAX_TIME_MS}, read_preference=self.read_preference)
             elapsed = time.perf_counter() - started
             raw = result["results"]
             rows = [normalize(query.metric, doc["_id"], doc["value"]) for doc in raw]
@@ -481,7 +635,8 @@ async def execute(self, query: DistributedAggregationQuery, engine: str) -> dict
             rows = rows[:query.limit]
         plan = None
         if query.explain:
-            explain = await self.db.command({"explain": command, "verbosity": "executionStats", "maxTimeMS": MAX_TIME_MS})
+            explain = await self.db.command({"explain": command, "verbosity": "executionStats", "maxTimeMS": MAX_TIME_MS},
+                                            read_preference=self.read_preference)
             plan = summarize_explain(explain)
         return {"engine": engine, "rows": rows, "elapsed_ms": round(elapsed * 1000, 1),
                 "groups_returned": len(raw), "plan": plan}
@@ -491,16 +646,131 @@ async def execute(self, query: DistributedAggregationQuery, engine: str) -> dict
 
 ```python
 async def topology(self) -> dict:
-        cursor = await self.documents.aggregate([{"$collStats": {"count": {}}}], maxTimeMS=MAX_TIME_MS)
+        cursor = await self.documents.aggregate([{"$collStats": {"storageStats": {}}}], maxTimeMS=MAX_TIME_MS)
         stats = await cursor.to_list()
         return {"sharded": any("shard" in row for row in stats),
-                "shards": sorted(({"shard": row.get("shard", "local"), "documents": _number(row.get("count", 0))}
+                "shards": sorted(({"shard": row.get("shard", "local"), "documents": owned_documents(row)}
                                   for row in stats), key=lambda row: row["shard"])}
+```
+
+### content_service/infrastructure/database/tournament_statistics.py — _rows
+
+```python
+async def _rows(self, query: dict) -> list[dict]:
+        cursor = self.documents.find({**MATCH, **query}, PROJECTION).limit(ROW_LIMIT).max_time_ms(MAX_QUERY_MS)
+        return [flatten(record) async for record in cursor]
+```
+
+### content_service/infrastructure/database/tournament_statistics.py — list_tournaments
+
+```python
+async def list_tournaments(self, name: str) -> dict:
+        match = {**MATCH, 'metadata.tournament': _contains(name) if name else {'$type': 'string', '$ne': ''}}
+        series = {'$eq': ['$metadata.document_type', 'series']}
+        result = await self._aggregate([
+            {'$match': match},
+            {'$group': {'_id': '$metadata.tournament',
+                        'series': {'$sum': {'$cond': [series, 1, 0]}},
+                        'maps': {'$sum': {'$cond': [series, 0, 1]}},
+                        'first_played': {'$min': '$metadata.played_at'}, 'last_played': {'$max': '$metadata.played_at'},
+                        'team1': {'$addToSet': '$metadata.team1'}, 'team2': {'$addToSet': '$metadata.team2'}}},
+            {'$project': {'_id': 0, 'name': '$_id', 'series': 1, 'maps': 1, 'first_played': 1, 'last_played': 1,
+                          'teams': {'$size': {'$setUnion': ['$team1', '$team2']}}}},
+            _page([{'$sort': {'last_played': -1, 'name': 1}}])])
+        return _unpage(result[0])
+```
+
+### content_service/infrastructure/database/tournament_statistics.py — list_teams
+
+```python
+async def list_teams(self, name: str) -> dict:
+        side = lambda field: {'$cond': [{'$eq': [{'$type': field}, 'string']}, {'$trim': {'input': field}}, '']}
+        pipeline = [{'$match': {**MATCH, 'metadata.document_type': 'series'}},
+                    {'$project': {'played_at': '$metadata.played_at',
+                                  'team': [side('$metadata.team1'), side('$metadata.team2')]}},
+                    {'$unwind': '$team'}, {'$match': {'team': _contains(name) if name else {'$ne': ''}}},
+                    {'$group': {'_id': '$team', 'series': {'$sum': 1}, 'last_played': {'$max': '$played_at'}}},
+                    {'$project': {'_id': 0, 'name': '$_id', 'series': 1, 'last_played': 1}},
+                    _page([{'$sort': {'series': -1, 'name': 1}}])]
+        return _unpage((await self._aggregate(pipeline))[0])
+```
+
+### content_service/infrastructure/database/tournament_statistics.py — team_documents
+
+```python
+async def team_documents(self, name: str) -> list[dict]:
+        rows = await self._rows({'$or': [{'metadata.team1': name}, {'metadata.team2': name}]})
+        if rows:
+            return rows
+        # Case-insensitive fallback for typed names ("natus vincere"): anchored, so still one team.
+        exact = {'$regex': f'^\\s*{re.escape(name)}\\s*$', '$options': 'i'}
+        return await self._rows({'$or': [{'metadata.team1': exact}, {'metadata.team2': exact}]})
+```
+
+### content_service/infrastructure/database/tournament_statistics.py — team_map_results
+
+```python
+async def team_map_results(self) -> list[dict]:
+        def side(own: str, team: str) -> dict:
+            return {'team': {'$trim': {'input': {'$ifNull': [f'$metadata.{team}', '']}}},
+                    'win': {'$cond': [{'$eq': ['$metadata.winner', own]}, 1, 0]}}
+        return await self._aggregate([
+            {'$match': {**MATCH, 'metadata.document_type': 'map', 'metadata.map_name': {'$type': 'string'}}},
+            {'$project': {'map_name': '$metadata.map_name', 'side': [side('team1', 'team1'), side('team2', 'team2')]}},
+            {'$unwind': '$side'}, {'$match': {'side.team': {'$ne': ''}}},
+            {'$group': {'_id': {'team': '$side.team', 'map_name': '$map_name'}, 'played': {'$sum': 1},
+                        'wins': {'$sum': '$side.win'}}},
+            {'$project': {'_id': 0, 'team': '$_id.team', 'map_name': '$_id.map_name', 'played': 1, 'wins': 1}}])
+```
+
+### content_service/infrastructure/database/routing_comparison.py — point_filter
+
+```python
+def point_filter(key: dict) -> dict:
+    return {'_id': key['id']}
+```
+
+### content_service/infrastructure/database/routing_comparison.py — scatter_filter
+
+```python
+def scatter_filter(key: dict) -> dict:
+    return {'metadata.played_at': key['played_at'], 'source_id': key['source_id']}
+```
+
+### content_service/infrastructure/database/routing_comparison.py — sample_keys
+
+```python
+async def sample_keys(self, samples: int) -> list[dict]:
+        cursor = await self.documents.aggregate([
+            {'$match': {**MATCH, 'metadata.played_at': {'$type': 'string'}, 'source_id': {'$type': 'string'}}},
+            {'$sample': {'size': samples}},
+            {'$project': {'_id': 1, 'played_at': '$metadata.played_at', 'source_id': 1}}], maxTimeMS=MAX_TIME_MS)
+        return [{'id': row['_id'], 'played_at': row['played_at'], 'source_id': row['source_id']}
+                async for row in cursor]
+```
+
+### content_service/infrastructure/database/routing_comparison.py — _timed
+
+```python
+async def _timed(self, query: dict) -> dict:
+        started = time.perf_counter()
+        record = await self.documents.find_one(query, {'_id': 1}, max_time_ms=MAX_TIME_MS)
+        return {'id': record['_id'] if record else None, 'ms': (time.perf_counter() - started) * 1000}
+```
+
+### content_service/infrastructure/database/routing_comparison.py — _explain
+
+```python
+async def _explain(self, query: dict) -> dict:
+        command = {'find': 'source_documents', 'filter': query, 'projection': {'_id': 1}, 'limit': 1}
+        explain = await self.db.command({'explain': command, 'verbosity': 'executionStats', 'maxTimeMS': MAX_TIME_MS},
+                                        read_preference=self.read_preference)
+        return summarize_find_explain(explain)
 ```
 
 ## Elasticsearch queries (cs-sharded only)
 
-Search owns alias `cs-documents` -> index `cs-documents-v1` (`INDEX_DEFINITION`: 1 shard, 0 replicas, `dynamic: strict`, analyzer `cs_text` = standard + lowercase + asciifolding; `metadata` kept in `_source` with `enabled: false`). Writes: one `POST /_bulk` per `search.index` event, `index` actions with `_id = document_id`, `version = document version`, `version_type = external_gte` (409 = stale, skipped). Reads: `POST /cs-documents/_search` built by `build_search_body` (scoring `multi_match` + non-scoring `filter`, map filter as `post_filter`, highlight with U+E000/U+E001 markers, facets, `timeout: 3s`, `track_total_hits`); `GET /_cluster/health`, `GET /cs-documents/_count` and a `size: 0` terms aggregation for `/search/status`. Modes: `all` = `cross_fields` AND, `any` = `best_fields` OR, `phrase` = `phrase`, `fuzzy` = `best_fields` AND with `fuzziness: AUTO:5,9` on name fields only. Backfill source (Content, MongoDB): `find(backfill_filter(scope)).sort(_id)` in `content_service/reindex.py`.
+Search owns alias `cs-documents` -> index `cs-documents-v2` (`INDEX_DEFINITION`: 1 shard, 0 replicas, `dynamic: strict`, analyzer `cs_text` = standard + lowercase + asciifolding + `light_english` stemmer for title/text, `cs_name` without stemming for teams, players, tournaments and maps; `metadata` kept in `_source` with `enabled: false`). Writes: one `POST /_bulk` per `search.index` event, `index` actions with `_id = document_id`, `version = document version`, `version_type = external_gte` (409 = stale, skipped). Reads: `POST /cs-documents/_search` built by `build_search_body` (scoring `multi_match` + non-scoring `filter`, sorted by `_score desc` without returning scores, map filter as `post_filter`, highlight with U+E000/U+E001 markers (one 160-character fragment of title, tournament, player_names and text; `no_match_size: 240` gives the snippet, so `text` is not in `_source`), facets on the first page only, `timeout: 3s`, `track_total_hits: 1000`; `request_cache=true` when the query has filters); `GET /_cluster/health`, `GET /cs-documents/_count` and a `size: 0` terms aggregation for `/search/status`. Modes: `all` = `cross_fields` AND, `any` = `best_fields` OR, `phrase` = `phrase`, `fuzzy` = `best_fields` AND with `fuzziness: AUTO:5,9` on name fields only. Backfill source (Content, MongoDB): `find(backfill_filter(scope)).sort(_id)` in `content_service/reindex.py`.
 
 ### search_service/infrastructure/search/elasticsearch_documents.py — text_query
 
@@ -534,6 +804,19 @@ def scope_filters(query: FullTextQuery) -> list[dict]:
     return filters
 ```
 
+### search_service/infrastructure/search/elasticsearch_documents.py — facet_aggregations
+
+```python
+def facet_aggregations(map_filter: dict | None) -> dict:
+    within_map = {'filter': map_filter or {'match_all': {}}}
+    return {
+        'map_name': {'terms': {'field': 'map_name', 'size': 30}},
+        'corpus_scope': {**within_map, 'aggs': {'values': {'terms': {'field': 'corpus_scope'}}}},
+        'document_type': {**within_map, 'aggs': {'values': {'terms': {'field': 'document_type'}}}},
+        'is_synthetic': {**within_map, 'aggs': {'values': {'terms': {'field': 'is_synthetic'}}}},
+    }
+```
+
 ### search_service/infrastructure/search/elasticsearch_documents.py — build_search_body
 
 ```python
@@ -541,31 +824,31 @@ def build_search_body(query: FullTextQuery) -> dict:
     """Query DSL: scoring query + non-scoring filters; the map filter is a post_filter so the map facet
     still lists every map for the current text query (other facets apply it explicitly)."""
     map_filter = {'term': {'map_name': query.map_name}} if query.map_name else None
-    within_map = {'filter': map_filter or {'match_all': {}}}
     body = {
         'query': {'bool': {'must': [text_query(query)], 'filter': scope_filters(query)}},
-        'from': query.offset, 'size': query.page_size, 'track_total_hits': True, 'timeout': '3s',
+        'from': query.offset, 'size': query.page_size, 'track_total_hits': TRACK_TOTAL_HITS, 'timeout': '3s',
         'sort': [{'_score': 'desc'}, {'played_at': {'order': 'desc', 'missing': '_last'}}, {'id': 'asc'}],
-        'track_scores': True,
-        '_source': {'excludes': ['metadata.players']},
+        '_source': {'excludes': SOURCE_EXCLUDES},
         'highlight': {
             'pre_tags': [HIGHLIGHT_PRE], 'post_tags': [HIGHLIGHT_POST], 'encoder': 'default',
-            'fields': {'title': {'number_of_fragments': 0}, 'team1': {'number_of_fragments': 0},
-                       'team2': {'number_of_fragments': 0}, 'tournament': {'number_of_fragments': 0},
-                       'map_name.text': {'number_of_fragments': 0},
-                       'player_names': {'number_of_fragments': 5, 'fragment_size': 80},
-                       'text': {'number_of_fragments': 3, 'fragment_size': 160}},
-        },
-        'aggs': {
-            'map_name': {'terms': {'field': 'map_name', 'size': 30}},
-            'corpus_scope': {**within_map, 'aggs': {'values': {'terms': {'field': 'corpus_scope'}}}},
-            'document_type': {**within_map, 'aggs': {'values': {'terms': {'field': 'document_type'}}}},
-            'is_synthetic': {**within_map, 'aggs': {'values': {'terms': {'field': 'is_synthetic'}}}},
+            'number_of_fragments': 1, 'fragment_size': FRAGMENT_SIZE,
+            'fields': {name: ({'no_match_size': SNIPPET_CHARACTERS} if name == 'text' else {}) for name in HIGHLIGHT_FIELDS},
         },
     }
+    if query.page == 1:
+        body['aggs'] = facet_aggregations(map_filter)
     if map_filter:
         body['post_filter'] = map_filter
     return body
+```
+
+### search_service/infrastructure/search/elasticsearch_documents.py — uses_request_cache
+
+```python
+def uses_request_cache(query: FullTextQuery) -> bool:
+    """Shard request cache for filtered queries: the filter bitsets and the page are reused until the next
+    refresh (1 s), which is when indexed edits become visible anyway."""
+    return bool(scope_filters(query) or query.map_name)
 ```
 
 ### search_service/infrastructure/search/elasticsearch_documents.py — bulk_payload
@@ -635,6 +918,7 @@ async def initialize(self, *, load_catalog=True):
                        partialFilterExpression={'status': 'completed', 'outbox_state': 'published'}),
         ])
         await self.control.update_one({'_id': 'jobs'}, {'$setOnInsert': {'revision': 0}}, upsert=True)
+        await init_beanie(database=self.database, document_models=[self.job_model], skip_indexes=True)
         if not load_catalog:
             return
         for name in SNAPSHOTS:
@@ -701,16 +985,18 @@ async def create_job(self, snapshot_id, rate, key):
 
 ```python
 async def get_job(self, job_id):
-        return self.view(await self.jobs.find_one({'_id': str(UUID(str(job_id)))}))
+        job = await self.job_model.find_one({'_id': str(UUID(str(job_id)))})
+        return self.view(job.as_row() if job is not None else None)
 ```
 
 ### ingestion_service/infrastructure/database/replay_store.py — list_jobs
 
 ```python
 async def list_jobs(self, page, page_size):
-        rows = await self.jobs.find(sort=[('created_at', DESCENDING), ('_id', ASCENDING)],
-                                    skip=(page - 1) * page_size, limit=page_size).to_list()
-        return {'items': [self.view(row) for row in rows], 'total': await self.jobs.count_documents({})}
+        # Served by the `job_history` index (created_at desc, _id asc).
+        rows = await self.job_model.find_all(sort=[('created_at', DESCENDING), ('_id', ASCENDING)],
+                                             skip=(page - 1) * page_size, limit=page_size).to_list()
+        return {'items': [self.view(row.as_row()) for row in rows], 'total': await self.job_model.count()}
 ```
 
 ### ingestion_service/infrastructure/database/replay_store.py — change_job
@@ -770,27 +1056,37 @@ async def purge_jobs(self):
         """Delete replay history when no active job can stage a batch."""
         async def purge(session):
             await self._lock_job_creation(session)
-            active = await self.jobs.count_documents({'status': {'$in': list(ACTIVE_JOBS)}}, session=session)
+            active = await self.job_model.find({'status': {'$in': list(ACTIVE_JOBS)}}, session=session).count()
             if active:
                 raise Conflict(f'{active} active job(s): cancel them first')
             await self.batches.delete_many({}, session=session)
-            return (await self.jobs.delete_many({}, session=session)).deleted_count
+            return (await self.job_model.find_all(session=session).delete(session=session)).deleted_count
 
         return await self._transaction(purge)
+```
+
+### ingestion_service/infrastructure/database/replay_store.py — has_due_job
+
+```python
+async def has_due_job(self):
+        """Light read outside a transaction (served by the partial `due_jobs` index)."""
+        return await self.jobs.find_one(self._due_job_filter(datetime.now(timezone.utc)), projection={'_id': 1},
+                                        sort=[('next_at', ASCENDING), ('_id', ASCENDING)]) is not None
 ```
 
 ### ingestion_service/infrastructure/database/replay_store.py — produce
 
 ```python
 async def produce(self):
+        # An idle worker used to open a majority transaction every 10 ms only to find no job. The
+        # transaction (and its snapshot read) now starts only when a due job is visible; it re-checks inside.
+        if not await self.has_due_job():
+            return False
+
         async def stage(session):
             now = datetime.now(timezone.utc)
-            job = await self.jobs.find_one(
-                {'status': 'running', 'next_at': {'$lte': now},
-                 '$expr': {'$and': [{'$lt': ['$produced', '$total']},
-                                    {'$lt': [{'$subtract': ['$produced', {'$add': ['$inserted', '$duplicates', '$rejected']}]},
-                                             self.limits.max_outstanding]}]}},
-                sort=[('next_at', ASCENDING), ('_id', ASCENDING)], session=session)
+            job = await self.jobs.find_one(self._due_job_filter(now),
+                                           sort=[('next_at', ASCENDING), ('_id', ASCENDING)], session=session)
             if job is None:
                 return None
             job_id = job['_id']

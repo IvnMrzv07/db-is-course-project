@@ -2,17 +2,22 @@
   {
     "name": "analytics-classes",
     "width": 5394,
-    "height": 1812
+    "height": 1914
+  },
+  {
+    "name": "cluster-topologies",
+    "width": 3054,
+    "height": 5128
   },
   {
     "name": "competition-classes",
     "width": 3584,
-    "height": 3564
+    "height": 3666
   },
   {
     "name": "content-classes",
     "width": 5660,
-    "height": 2276
+    "height": 2378
   },
   {
     "name": "document-flow",
@@ -22,32 +27,32 @@
   {
     "name": "identity-classes",
     "width": 4382,
-    "height": 2536
+    "height": 2638
   },
   {
     "name": "ingestion-classes",
     "width": 6522,
-    "height": 2596
+    "height": 2698
   },
   {
     "name": "modules",
-    "width": 3018,
-    "height": 2854
+    "width": 4132,
+    "height": 3964
   },
   {
     "name": "search-classes",
     "width": 3838,
-    "height": 1970
+    "height": 2072
   },
   {
     "name": "stage5-class-architecture",
-    "width": 4478,
-    "height": 2228
+    "width": 7430,
+    "height": 3116
   },
   {
     "name": "stage5-system-dataflow",
-    "width": 3018,
-    "height": 2854
+    "width": 4132,
+    "height": 3964
   },
   {
     "name": "target-modules",

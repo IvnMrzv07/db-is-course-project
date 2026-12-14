@@ -1,0 +1,153 @@
+{
+  "url": "http://localhost:8084",
+  "read_rate": 100,
+  "step_seconds": 45,
+  "warmup_seconds": 10,
+  "started_at": "2026-12-14T21:39:35.457336+02:00",
+  "steps": [
+    {
+      "target_rate": 10,
+      "label": "10",
+      "committed_per_sec": 10.0,
+      "batches": 334,
+      "batch_docs_median": 1.0,
+      "commit_p50_ms": 141.5,
+      "commit_p95_ms": 306.2,
+      "backlog_end": 197,
+      "reads": {
+        "samples": 31,
+        "reads_per_sec": 100.2,
+        "p50_ms": 11.3,
+        "p95_ms": 50.7,
+        "p95_worst_ms": 205.58,
+        "errors": 0,
+        "repeat_ratio_max": 0.164
+      }
+    },
+    {
+      "target_rate": 50,
+      "label": "50",
+      "committed_per_sec": 45.5,
+      "batches": 306,
+      "batch_docs_median": 5.0,
+      "commit_p50_ms": 304.9,
+      "commit_p95_ms": 438.8,
+      "backlog_end": 2520,
+      "reads": {
+        "samples": 29,
+        "reads_per_sec": 100.3,
+        "p50_ms": 7.9,
+        "p95_ms": 38.4,
+        "p95_worst_ms": 113.33,
+        "errors": 0,
+        "repeat_ratio_max": 0.159
+      }
+    },
+    {
+      "target_rate": 100,
+      "label": "100",
+      "committed_per_sec": 88.0,
+      "batches": 291,
+      "batch_docs_median": 10,
+      "commit_p50_ms": 295.6,
+      "commit_p95_ms": 484.5,
+      "backlog_end": 6585,
+      "reads": {
+        "samples": 30,
+        "reads_per_sec": 99.8,
+        "p50_ms": 8.0,
+        "p95_ms": 42.8,
+        "p95_worst_ms": 248.66,
+        "errors": 0,
+        "repeat_ratio_max": 0.182
+      }
+    },
+    {
+      "target_rate": 200,
+      "label": "200",
+      "committed_per_sec": 153.7,
+      "batches": 259,
+      "batch_docs_median": 20,
+      "commit_p50_ms": 302.1,
+      "commit_p95_ms": 512.5,
+      "backlog_end": 16245,
+      "reads": {
+        "samples": 30,
+        "reads_per_sec": 99.8,
+        "p50_ms": 7.5,
+        "p95_ms": 45.4,
+        "p95_worst_ms": 168.66,
+        "errors": 0,
+        "repeat_ratio_max": 0.159
+      }
+    },
+    {
+      "target_rate": 400,
+      "label": "400",
+      "committed_per_sec": 237.3,
+      "batches": 254,
+      "batch_docs_median": 20.0,
+      "commit_p50_ms": 300.3,
+      "commit_p95_ms": 439.6,
+      "backlog_end": 20020,
+      "reads": {
+        "samples": 29,
+        "reads_per_sec": 100.0,
+        "p50_ms": 6.1,
+        "p95_ms": 37.8,
+        "p95_worst_ms": 270.56,
+        "errors": 0,
+        "repeat_ratio_max": 0.164
+      }
+    },
+    {
+      "target_rate": 800,
+      "label": "800",
+      "committed_per_sec": 189.9,
+      "batches": 79,
+      "batch_docs_median": 80,
+      "commit_p50_ms": 234.5,
+      "commit_p95_ms": 524.5,
+      "backlog_end": 20000,
+      "reads": {
+        "samples": 29,
+        "reads_per_sec": 100.1,
+        "p50_ms": 6.7,
+        "p95_ms": 46.4,
+        "p95_worst_ms": 314.91,
+        "errors": 0,
+        "repeat_ratio_max": 0.155
+      }
+    },
+    {
+      "target_rate": 0,
+      "label": "MAX",
+      "committed_per_sec": 541.0,
+      "batches": 33,
+      "batch_docs_median": 500,
+      "commit_p50_ms": 414.1,
+      "commit_p95_ms": 560.4,
+      "backlog_end": 20000,
+      "reads": {
+        "samples": 29,
+        "reads_per_sec": 100.0,
+        "p50_ms": 5.6,
+        "p95_ms": 28.7,
+        "p95_worst_ms": 106.26,
+        "errors": 0,
+        "repeat_ratio_max": 0.155
+      }
+    }
+  ],
+  "baseline": {
+    "samples": 40,
+    "reads_per_sec": 99.8,
+    "p50_ms": 3.6,
+    "p95_ms": 12.8,
+    "p95_worst_ms": 144.92,
+    "errors": 0,
+    "repeat_ratio_max": 0.173
+  },
+  "job_id": "39a05492-8192-4681-9949-3c1ecea1cb55",
+  "finished_at": "2026-12-14T21:46:55.300575+02:00"
+}

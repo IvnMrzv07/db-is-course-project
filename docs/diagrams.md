@@ -10,6 +10,14 @@ Nginx routes `/api/v1/replays` and `/api/v1/snapshots` to Ingestion, and `/api/v
 
 ![Running modules on cs-sharded](diagrams/images/modules.png)
 
+## Cluster topologies
+
+The replicated stands run every MongoDB group as a three-member replica set. `cs-replicated` (port 8083) has the voting members of `rs0`. `cs-sharded-replicated` (port 8084) has the config server set `cfg-rs` and the shards `shard1-rs`, `shard2-rs` and `shard3-rs`, each with three data-bearing members behind one `mongos`. The «Журнал» page shows member roles from `/api/v1/cluster/status`. [Verification](coursework/stages/sharded-replicated-summary/results.md)
+
+[Editable Mermaid source](diagrams/cluster-topologies.mmd) · [PNG](diagrams/images/cluster-topologies.png)
+
+![MongoDB replica set and sharded replicated cluster topologies](diagrams/images/cluster-topologies.png)
+
 ## Runtime classes
 
 The classes in this view participate in the running Ingestion, Content and Search slices. Interface realization arrows represent Python protocol implementation. The worker and dispatcher paths are shown in the document flow below. [Code inventory](code-inventory.md)
@@ -27,6 +35,10 @@ The following six diagrams record the original layered and hexagonal service des
 [Editable Mermaid source](diagrams/competition-classes.mmd)
 
 ```mermaid
+---
+title: "Competition service: target domain model (extension design, not the running runtime; see stage5-class-architecture)"
+---
+%% Target domain model for the planned extension. The running slices are drawn in stage5-class-architecture.mmd.
 classDiagram
     class MatchController {
         MatchCommandService commands
@@ -163,6 +175,10 @@ classDiagram
 [Editable Mermaid source](diagrams/content-classes.mmd)
 
 ```mermaid
+---
+title: "Content service: target domain model (extension design, not the running runtime; see stage5-class-architecture)"
+---
+%% Target domain model for the planned extension. The running slices are drawn in stage5-class-architecture.mmd.
 classDiagram
     class ArticleController {
         ArticleCommandService commands
@@ -268,6 +284,10 @@ classDiagram
 [Editable Mermaid source](diagrams/analytics-classes.mmd)
 
 ```mermaid
+---
+title: "Analytics service: target domain model (extension design, not the running runtime; see stage5-class-architecture)"
+---
+%% Target domain model for the planned extension. The running slices are drawn in stage5-class-architecture.mmd.
 classDiagram
     class ComparisonServiceController {
         ComparisonService service
@@ -361,6 +381,10 @@ classDiagram
 [Editable Mermaid source](diagrams/search-classes.mmd)
 
 ```mermaid
+---
+title: "Search service: target domain model (extension design, not the running runtime; see stage5-class-architecture)"
+---
+%% Target domain model for the planned extension. The running slices are drawn in stage5-class-architecture.mmd.
 classDiagram
     class SearchServiceController {
         SearchService service
@@ -455,6 +479,10 @@ classDiagram
 [Editable Mermaid source](diagrams/identity-classes.mmd)
 
 ```mermaid
+---
+title: "Identity service: target domain model (extension design, not the running runtime; see stage5-class-architecture)"
+---
+%% Target domain model for the planned extension. The running slices are drawn in stage5-class-architecture.mmd.
 classDiagram
     class AccountCommandServiceController {
         AccountCommandService service
@@ -552,6 +580,10 @@ classDiagram
 [Editable Mermaid source](diagrams/ingestion-classes.mmd)
 
 ```mermaid
+---
+title: "Ingestion service: target domain model (extension design, not the running runtime; see stage5-class-architecture)"
+---
+%% Target domain model for the planned extension. The running slices are drawn in stage5-class-architecture.mmd.
 classDiagram
     class ReplayCommandServiceController {
         ReplayCommandService service

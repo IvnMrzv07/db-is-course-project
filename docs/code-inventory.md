@@ -53,16 +53,16 @@ Generated from the current Python source. These are typed architecture stubs, no
 | [domain/services/match_result_validator.py](../backend/competition_service/domain/services/match_result_validator.py) | `MatchResultValidator` |
 | [infrastructure/database/mappers/player_persistence_mapper.py](../backend/competition_service/infrastructure/database/mappers/player_persistence_mapper.py) | `PlayerPersistenceMapper` |
 | [infrastructure/database/models/player_model.py](../backend/competition_service/infrastructure/database/models/player_model.py) | `PlayerModel` |
-| [infrastructure/database/repositories/postgres_external_identity_repository.py](../backend/competition_service/infrastructure/database/repositories/postgres_external_identity_repository.py) | `PostgresExternalIdentityRepository` |
-| [infrastructure/database/repositories/postgres_map_result_repository.py](../backend/competition_service/infrastructure/database/repositories/postgres_map_result_repository.py) | `PostgresMapResultRepository` |
-| [infrastructure/database/repositories/postgres_match_lineup_repository.py](../backend/competition_service/infrastructure/database/repositories/postgres_match_lineup_repository.py) | `PostgresMatchLineupRepository` |
-| [infrastructure/database/repositories/postgres_match_repository.py](../backend/competition_service/infrastructure/database/repositories/postgres_match_repository.py) | `PostgresMatchRepository` |
-| [infrastructure/database/repositories/postgres_player_map_stats_repository.py](../backend/competition_service/infrastructure/database/repositories/postgres_player_map_stats_repository.py) | `PostgresPlayerMapStatsRepository` |
-| [infrastructure/database/repositories/postgres_player_repository.py](../backend/competition_service/infrastructure/database/repositories/postgres_player_repository.py) | `PostgresPlayerRepository` |
-| [infrastructure/database/repositories/postgres_team_membership_repository.py](../backend/competition_service/infrastructure/database/repositories/postgres_team_membership_repository.py) | `PostgresTeamMembershipRepository` |
-| [infrastructure/database/repositories/postgres_team_repository.py](../backend/competition_service/infrastructure/database/repositories/postgres_team_repository.py) | `PostgresTeamRepository` |
-| [infrastructure/database/repositories/postgres_tournament_repository.py](../backend/competition_service/infrastructure/database/repositories/postgres_tournament_repository.py) | `PostgresTournamentRepository` |
-| [infrastructure/database/unit_of_work_adapter.py](../backend/competition_service/infrastructure/database/unit_of_work_adapter.py) | `PostgresUnitOfWork` |
+| [infrastructure/database/repositories/external_identity_repository_adapter.py](../backend/competition_service/infrastructure/database/repositories/external_identity_repository_adapter.py) | `ExternalIdentityRepositoryAdapter` |
+| [infrastructure/database/repositories/map_result_repository_adapter.py](../backend/competition_service/infrastructure/database/repositories/map_result_repository_adapter.py) | `MapResultRepositoryAdapter` |
+| [infrastructure/database/repositories/match_lineup_repository_adapter.py](../backend/competition_service/infrastructure/database/repositories/match_lineup_repository_adapter.py) | `MatchLineupRepositoryAdapter` |
+| [infrastructure/database/repositories/match_repository_adapter.py](../backend/competition_service/infrastructure/database/repositories/match_repository_adapter.py) | `MatchRepositoryAdapter` |
+| [infrastructure/database/repositories/player_map_stats_repository_adapter.py](../backend/competition_service/infrastructure/database/repositories/player_map_stats_repository_adapter.py) | `PlayerMapStatsRepositoryAdapter` |
+| [infrastructure/database/repositories/player_repository_adapter.py](../backend/competition_service/infrastructure/database/repositories/player_repository_adapter.py) | `PlayerRepositoryAdapter` |
+| [infrastructure/database/repositories/team_membership_repository_adapter.py](../backend/competition_service/infrastructure/database/repositories/team_membership_repository_adapter.py) | `TeamMembershipRepositoryAdapter` |
+| [infrastructure/database/repositories/team_repository_adapter.py](../backend/competition_service/infrastructure/database/repositories/team_repository_adapter.py) | `TeamRepositoryAdapter` |
+| [infrastructure/database/repositories/tournament_repository_adapter.py](../backend/competition_service/infrastructure/database/repositories/tournament_repository_adapter.py) | `TournamentRepositoryAdapter` |
+| [infrastructure/database/unit_of_work_adapter.py](../backend/competition_service/infrastructure/database/unit_of_work_adapter.py) | `DatabaseUnitOfWork` |
 | [presentation/api/controllers/match_controller.py](../backend/competition_service/presentation/api/controllers/match_controller.py) | `MatchController` |
 | [presentation/api/controllers/player_controller.py](../backend/competition_service/presentation/api/controllers/player_controller.py) | `PlayerController` |
 | [presentation/api/controllers/team_controller.py](../backend/competition_service/presentation/api/controllers/team_controller.py) | `TeamController` |
@@ -92,8 +92,9 @@ Generated from the current Python source. These are typed architecture stubs, no
 | [application/mappers/extended_profile_dto_mapper.py](../backend/content_service/application/mappers/extended_profile_dto_mapper.py) | `ExtendedProfileDTOMapper` |
 | [application/mappers/highlight_dto_mapper.py](../backend/content_service/application/mappers/highlight_dto_mapper.py) | `HighlightDTOMapper` |
 | [application/mappers/interview_dto_mapper.py](../backend/content_service/application/mappers/interview_dto_mapper.py) | `InterviewDTOMapper` |
+| [application/ports/cluster_status.py](../backend/content_service/application/ports/cluster_status.py) | `ClusterStatus` |
 | [application/ports/corpus_statistics.py](../backend/content_service/application/ports/corpus_statistics.py) | `CorpusStatisticsReader` |
-| [application/ports/corpus_store.py](../backend/content_service/application/ports/corpus_store.py) | `CorpusStore` |
+| [application/ports/corpus_store.py](../backend/content_service/application/ports/corpus_store.py) | `StoreUnavailable`, `EditConflict`, `DocumentNotEditable`, `CorpusStore` |
 | [application/ports/distributed_aggregation.py](../backend/content_service/application/ports/distributed_aggregation.py) | `DistributedAggregationReader` |
 | [application/ports/unit_of_work.py](../backend/content_service/application/ports/unit_of_work.py) | `UnitOfWork` |
 | [application/repositories/article_repository.py](../backend/content_service/application/repositories/article_repository.py) | `ArticleRepository` |
@@ -109,12 +110,14 @@ Generated from the current Python source. These are typed architecture stubs, no
 | [application/services/commands/interview_command_service.py](../backend/content_service/application/services/commands/interview_command_service.py) | `InterviewCommandService` |
 | [application/services/commands/source_document_command_service.py](../backend/content_service/application/services/commands/source_document_command_service.py) | `SourceDocumentCommandService` |
 | [application/services/queries/article_query_service.py](../backend/content_service/application/services/queries/article_query_service.py) | `ArticleQueryService` |
+| [application/services/queries/cluster_status_query_service.py](../backend/content_service/application/services/queries/cluster_status_query_service.py) | `ClusterStatusQueryService` |
 | [application/services/queries/corpus_query_service.py](../backend/content_service/application/services/queries/corpus_query_service.py) | `CorpusQueryService` |
 | [application/services/queries/corpus_statistics_query_service.py](../backend/content_service/application/services/queries/corpus_statistics_query_service.py) | `CorpusStatisticsQueryService` |
 | [application/services/queries/distributed_aggregation_query_service.py](../backend/content_service/application/services/queries/distributed_aggregation_query_service.py) | `DistributedAggregationQueryService` |
 | [application/services/queries/extended_profile_query_service.py](../backend/content_service/application/services/queries/extended_profile_query_service.py) | `ExtendedProfileQueryService` |
 | [application/services/queries/highlight_query_service.py](../backend/content_service/application/services/queries/highlight_query_service.py) | `HighlightQueryService` |
 | [application/services/queries/interview_query_service.py](../backend/content_service/application/services/queries/interview_query_service.py) | `InterviewQueryService` |
+| [application/services/queries/player_profile_query_service.py](../backend/content_service/application/services/queries/player_profile_query_service.py) | `PlayerProfileReader`, `PlayerProfileQueryService` |
 | [application/services/queries/source_document_query_service.py](../backend/content_service/application/services/queries/source_document_query_service.py) | `SourceDocumentQueryService` |
 | [bootstrap.py](../backend/content_service/bootstrap.py) | `Container` |
 | [domain/entities/article.py](../backend/content_service/domain/entities/article.py) | `Article` |
@@ -124,19 +127,26 @@ Generated from the current Python source. These are typed architecture stubs, no
 | [domain/entities/source_document.py](../backend/content_service/domain/entities/source_document.py) | `SourceDocument` |
 | [domain/exceptions.py](../backend/content_service/domain/exceptions.py) | `DomainError`, `VersionConflict` |
 | [domain/services/publication_policy.py](../backend/content_service/domain/services/publication_policy.py) | `PublicationPolicy` |
+| [infrastructure/database/cluster_status.py](../backend/content_service/infrastructure/database/cluster_status.py) | `MongoClusterStatus` |
+| [infrastructure/database/corpus_maintenance.py](../backend/content_service/infrastructure/database/corpus_maintenance.py) | `LoadJob`, `CorpusMaintenance` |
 | [infrastructure/database/corpus_repository.py](../backend/content_service/infrastructure/database/corpus_repository.py) | `MongoCorpusRepository` |
 | [infrastructure/database/corpus_statistics_adapter.py](../backend/content_service/infrastructure/database/corpus_statistics_adapter.py) | `MongoCorpusStatisticsReader` |
 | [infrastructure/database/distributed_aggregation.py](../backend/content_service/infrastructure/database/distributed_aggregation.py) | `MongoDistributedAggregation` |
 | [infrastructure/database/mappers/source_document_persistence_mapper.py](../backend/content_service/infrastructure/database/mappers/source_document_persistence_mapper.py) | `SourceDocumentPersistenceMapper` |
+| [infrastructure/database/models/corpus_document.py](../backend/content_service/infrastructure/database/models/corpus_document.py) | `CorpusDocument` |
 | [infrastructure/database/models/source_document_model.py](../backend/content_service/infrastructure/database/models/source_document_model.py) | `SourceDocumentModel` |
+| [infrastructure/database/player_profiles.py](../backend/content_service/infrastructure/database/player_profiles.py) | `MongoPlayerProfiles` |
 | [infrastructure/database/repositories/mongo_article_repository.py](../backend/content_service/infrastructure/database/repositories/mongo_article_repository.py) | `MongoArticleRepository` |
 | [infrastructure/database/repositories/mongo_extended_profile_repository.py](../backend/content_service/infrastructure/database/repositories/mongo_extended_profile_repository.py) | `MongoExtendedProfileRepository` |
 | [infrastructure/database/repositories/mongo_highlight_repository.py](../backend/content_service/infrastructure/database/repositories/mongo_highlight_repository.py) | `MongoHighlightRepository` |
 | [infrastructure/database/repositories/mongo_interview_repository.py](../backend/content_service/infrastructure/database/repositories/mongo_interview_repository.py) | `MongoInterviewRepository` |
 | [infrastructure/database/repositories/mongo_source_document_repository.py](../backend/content_service/infrastructure/database/repositories/mongo_source_document_repository.py) | `MongoSourceDocumentRepository` |
+| [infrastructure/database/schema_migrations.py](../backend/content_service/infrastructure/database/schema_migrations.py) | `PreparedTarget`, `SchemaMigrator` |
 | [infrastructure/database/unit_of_work_adapter.py](../backend/content_service/infrastructure/database/unit_of_work_adapter.py) | `MongoUnitOfWork` |
 | [infrastructure/messaging/runtime_broker.py](../backend/content_service/infrastructure/messaging/runtime_broker.py) | `Broker` |
+| [presentation/api/app.py](../backend/content_service/presentation/api/app.py) | `EditDocumentBody`, `LogLevelBody` |
 | [presentation/api/controllers/article_controller.py](../backend/content_service/presentation/api/controllers/article_controller.py) | `ArticleController` |
+| [presentation/api/controllers/cluster_status_controller.py](../backend/content_service/presentation/api/controllers/cluster_status_controller.py) | `ClusterStatusController` |
 | [presentation/api/controllers/corpus_controller.py](../backend/content_service/presentation/api/controllers/corpus_controller.py) | `CorpusController` |
 | [presentation/api/controllers/corpus_statistics_query_service_controller.py](../backend/content_service/presentation/api/controllers/corpus_statistics_query_service_controller.py) | `CorpusStatisticsQueryServiceController` |
 | [presentation/api/controllers/distributed_aggregation_controller.py](../backend/content_service/presentation/api/controllers/distributed_aggregation_controller.py) | `DistributedAggregationController` |
@@ -171,10 +181,10 @@ Generated from the current Python source. These are typed architecture stubs, no
 | [domain/exceptions.py](../backend/analytics_service/domain/exceptions.py) | `DomainError`, `VersionConflict` |
 | [domain/services/statistics_calculator.py](../backend/analytics_service/domain/services/statistics_calculator.py) | `StatisticsCalculator` |
 | [infrastructure/cache/comparison_cache_adapter.py](../backend/analytics_service/infrastructure/cache/comparison_cache_adapter.py) | `RedisComparisonCache` |
-| [infrastructure/database/relationship_reader_adapter.py](../backend/analytics_service/infrastructure/database/relationship_reader_adapter.py) | `PostgresRelationshipReader` |
-| [infrastructure/database/statistics_projection_adapter.py](../backend/analytics_service/infrastructure/database/statistics_projection_adapter.py) | `PostgresStatisticsProjection` |
-| [infrastructure/database/statistics_reader_adapter.py](../backend/analytics_service/infrastructure/database/statistics_reader_adapter.py) | `PostgresStatisticsReader` |
-| [infrastructure/database/unit_of_work_adapter.py](../backend/analytics_service/infrastructure/database/unit_of_work_adapter.py) | `PostgresUnitOfWork` |
+| [infrastructure/database/relationship_reader_adapter.py](../backend/analytics_service/infrastructure/database/relationship_reader_adapter.py) | `RelationshipReaderAdapter` |
+| [infrastructure/database/statistics_projection_adapter.py](../backend/analytics_service/infrastructure/database/statistics_projection_adapter.py) | `StatisticsProjectionAdapter` |
+| [infrastructure/database/statistics_reader_adapter.py](../backend/analytics_service/infrastructure/database/statistics_reader_adapter.py) | `StatisticsReaderAdapter` |
+| [infrastructure/database/unit_of_work_adapter.py](../backend/analytics_service/infrastructure/database/unit_of_work_adapter.py) | `DatabaseUnitOfWork` |
 | [presentation/api/controllers/comparison_service_controller.py](../backend/analytics_service/presentation/api/controllers/comparison_service_controller.py) | `ComparisonServiceController` |
 | [presentation/api/controllers/recommendation_service_controller.py](../backend/analytics_service/presentation/api/controllers/recommendation_service_controller.py) | `RecommendationServiceController` |
 | [presentation/api/controllers/relationship_service_controller.py](../backend/analytics_service/presentation/api/controllers/relationship_service_controller.py) | `RelationshipServiceController` |
@@ -195,6 +205,7 @@ Generated from the current Python source. These are typed architecture stubs, no
 | [application/ports/search_history.py](../backend/search_service/application/ports/search_history.py) | `SearchHistory` |
 | [application/ports/search_index.py](../backend/search_service/application/ports/search_index.py) | `SearchIndex` |
 | [application/ports/search_reader.py](../backend/search_service/application/ports/search_reader.py) | `SearchReader` |
+| [application/ports/search_state.py](../backend/search_service/application/ports/search_state.py) | `SearchState` |
 | [application/ports/unit_of_work.py](../backend/search_service/application/ports/unit_of_work.py) | `UnitOfWork` |
 | [application/repositories/crud_repository.py](../backend/search_service/application/repositories/crud_repository.py) | `CrudRepository` |
 | [application/services/commands/document_indexing_service.py](../backend/search_service/application/services/commands/document_indexing_service.py) | `DocumentIndexingService` |
@@ -205,9 +216,11 @@ Generated from the current Python source. These are typed architecture stubs, no
 | [bootstrap.py](../backend/search_service/bootstrap.py) | `Container` |
 | [domain/entities/searchable_document.py](../backend/search_service/domain/entities/searchable_document.py) | `SearchableDocument` |
 | [domain/exceptions.py](../backend/search_service/domain/exceptions.py) | `DomainError`, `VersionConflict` |
+| [domain/services/light_stemmer.py](../backend/search_service/domain/services/light_stemmer.py) | `LightEnglishStemmer` |
 | [domain/services/query_normalization_policy.py](../backend/search_service/domain/services/query_normalization_policy.py) | `QueryNormalizationPolicy` |
+| [infrastructure/cache/redis_search_state.py](../backend/search_service/infrastructure/cache/redis_search_state.py) | `RedisSearchState` |
 | [infrastructure/cache/search_cache_adapter.py](../backend/search_service/infrastructure/cache/search_cache_adapter.py) | `RedisSearchCache` |
-| [infrastructure/database/unit_of_work_adapter.py](../backend/search_service/infrastructure/database/unit_of_work_adapter.py) | `PostgresUnitOfWork` |
+| [infrastructure/database/unit_of_work_adapter.py](../backend/search_service/infrastructure/database/unit_of_work_adapter.py) | `DatabaseUnitOfWork` |
 | [infrastructure/messaging/index_broker.py](../backend/search_service/infrastructure/messaging/index_broker.py) | `IndexBroker` |
 | [infrastructure/search/elasticsearch_documents.py](../backend/search_service/infrastructure/search/elasticsearch_documents.py) | `ElasticsearchDocumentIndex` |
 | [infrastructure/search/search_history_adapter.py](../backend/search_service/infrastructure/search/search_history_adapter.py) | `ElasticsearchHistory` |
@@ -246,9 +259,9 @@ Generated from the current Python source. These are typed architecture stubs, no
 | [domain/services/bookmark_policy.py](../backend/identity_service/domain/services/bookmark_policy.py) | `BookmarkPolicy` |
 | [infrastructure/database/mappers/user_persistence_mapper.py](../backend/identity_service/infrastructure/database/mappers/user_persistence_mapper.py) | `UserPersistenceMapper` |
 | [infrastructure/database/models/user_model.py](../backend/identity_service/infrastructure/database/models/user_model.py) | `UserModel` |
-| [infrastructure/database/repositories/postgres_bookmark_repository.py](../backend/identity_service/infrastructure/database/repositories/postgres_bookmark_repository.py) | `PostgresBookmarkRepository` |
-| [infrastructure/database/repositories/postgres_user_repository.py](../backend/identity_service/infrastructure/database/repositories/postgres_user_repository.py) | `PostgresUserRepository` |
-| [infrastructure/database/unit_of_work_adapter.py](../backend/identity_service/infrastructure/database/unit_of_work_adapter.py) | `PostgresUnitOfWork` |
+| [infrastructure/database/repositories/bookmark_repository_adapter.py](../backend/identity_service/infrastructure/database/repositories/bookmark_repository_adapter.py) | `BookmarkRepositoryAdapter` |
+| [infrastructure/database/repositories/user_repository_adapter.py](../backend/identity_service/infrastructure/database/repositories/user_repository_adapter.py) | `UserRepositoryAdapter` |
+| [infrastructure/database/unit_of_work_adapter.py](../backend/identity_service/infrastructure/database/unit_of_work_adapter.py) | `DatabaseUnitOfWork` |
 | [infrastructure/security/credential_issuer_adapter.py](../backend/identity_service/infrastructure/security/credential_issuer_adapter.py) | `CredentialIssuerAdapter` |
 | [infrastructure/security/password_hasher_adapter.py](../backend/identity_service/infrastructure/security/password_hasher_adapter.py) | `PasswordHashingAdapter` |
 | [presentation/api/controllers/account_command_service_controller.py](../backend/identity_service/presentation/api/controllers/account_command_service_controller.py) | `AccountCommandServiceController` |
@@ -269,7 +282,7 @@ Generated from the current Python source. These are typed architecture stubs, no
 | [application/ports/dataset_reader.py](../backend/ingestion_service/application/ports/dataset_reader.py) | `DatasetReader` |
 | [application/ports/metadata_provider.py](../backend/ingestion_service/application/ports/metadata_provider.py) | `MetadataProvider` |
 | [application/ports/rate_controller.py](../backend/ingestion_service/application/ports/rate_controller.py) | `RateController` |
-| [application/ports/replay_store.py](../backend/ingestion_service/application/ports/replay_store.py) | `ReplayStore` |
+| [application/ports/replay_store.py](../backend/ingestion_service/application/ports/replay_store.py) | `ReplayStoreUnavailable`, `ReplayStore` |
 | [application/ports/unit_of_work.py](../backend/ingestion_service/application/ports/unit_of_work.py) | `UnitOfWork` |
 | [application/repositories/crud_repository.py](../backend/ingestion_service/application/repositories/crud_repository.py) | `CrudRepository` |
 | [application/repositories/enrichment_job_repository.py](../backend/ingestion_service/application/repositories/enrichment_job_repository.py) | `EnrichmentJobRepository` |
@@ -296,15 +309,16 @@ Generated from the current Python source. These are typed architecture stubs, no
 | [domain/services/entity_resolver.py](../backend/ingestion_service/domain/services/entity_resolver.py) | `EntityResolver` |
 | [infrastructure/database/mappers/import_job_persistence_mapper.py](../backend/ingestion_service/infrastructure/database/mappers/import_job_persistence_mapper.py) | `ImportJobPersistenceMapper` |
 | [infrastructure/database/models/import_job_model.py](../backend/ingestion_service/infrastructure/database/models/import_job_model.py) | `ImportJobModel` |
-| [infrastructure/database/partitioning.py](../backend/ingestion_service/infrastructure/database/partitioning.py) | `PartitionPolicy` |
-| [infrastructure/database/replay_store.py](../backend/ingestion_service/infrastructure/database/replay_store.py) | `Conflict`, `PreparedSnapshot`, `PostgresReplayStore` |
-| [infrastructure/database/repositories/postgres_enrichment_job_repository.py](../backend/ingestion_service/infrastructure/database/repositories/postgres_enrichment_job_repository.py) | `PostgresEnrichmentJobRepository` |
-| [infrastructure/database/repositories/postgres_identity_candidate_repository.py](../backend/ingestion_service/infrastructure/database/repositories/postgres_identity_candidate_repository.py) | `PostgresIdentityCandidateRepository` |
-| [infrastructure/database/repositories/postgres_import_job_repository.py](../backend/ingestion_service/infrastructure/database/repositories/postgres_import_job_repository.py) | `PostgresImportJobRepository` |
-| [infrastructure/database/repositories/postgres_replay_job_repository.py](../backend/ingestion_service/infrastructure/database/repositories/postgres_replay_job_repository.py) | `PostgresReplayJobRepository` |
-| [infrastructure/database/repositories/postgres_validation_issue_repository.py](../backend/ingestion_service/infrastructure/database/repositories/postgres_validation_issue_repository.py) | `PostgresValidationIssueRepository` |
-| [infrastructure/database/unit_of_work_adapter.py](../backend/ingestion_service/infrastructure/database/unit_of_work_adapter.py) | `PostgresUnitOfWork` |
+| [infrastructure/database/models/replay_job_document.py](../backend/ingestion_service/infrastructure/database/models/replay_job_document.py) | `ReplayJobDocument` |
+| [infrastructure/database/replay_store.py](../backend/ingestion_service/infrastructure/database/replay_store.py) | `Conflict`, `SnapshotChanged`, `ProductionLimits`, `PreparedSnapshot`, `MongoReplayStore` |
+| [infrastructure/database/repositories/enrichment_job_repository_adapter.py](../backend/ingestion_service/infrastructure/database/repositories/enrichment_job_repository_adapter.py) | `EnrichmentJobRepositoryAdapter` |
+| [infrastructure/database/repositories/identity_candidate_repository_adapter.py](../backend/ingestion_service/infrastructure/database/repositories/identity_candidate_repository_adapter.py) | `IdentityCandidateRepositoryAdapter` |
+| [infrastructure/database/repositories/import_job_repository_adapter.py](../backend/ingestion_service/infrastructure/database/repositories/import_job_repository_adapter.py) | `ImportJobRepositoryAdapter` |
+| [infrastructure/database/repositories/replay_job_repository_adapter.py](../backend/ingestion_service/infrastructure/database/repositories/replay_job_repository_adapter.py) | `ReplayJobRepositoryAdapter` |
+| [infrastructure/database/repositories/validation_issue_repository_adapter.py](../backend/ingestion_service/infrastructure/database/repositories/validation_issue_repository_adapter.py) | `ValidationIssueRepositoryAdapter` |
+| [infrastructure/database/unit_of_work_adapter.py](../backend/ingestion_service/infrastructure/database/unit_of_work_adapter.py) | `DatabaseUnitOfWork` |
 | [infrastructure/datasets/dataset_reader_adapter.py](../backend/ingestion_service/infrastructure/datasets/dataset_reader_adapter.py) | `KaggleAndTextFileReader` |
+| [infrastructure/datasets/load_generator.py](../backend/ingestion_service/infrastructure/datasets/load_generator.py) | `LoadSnapshot` |
 | [infrastructure/datasets/prepare_corpus.py](../backend/ingestion_service/infrastructure/datasets/prepare_corpus.py) | `CorpusSource` |
 | [infrastructure/datasets/synthetic_rules.py](../backend/ingestion_service/infrastructure/datasets/synthetic_rules.py) | `Pseudonyms` |
 | [infrastructure/messaging/command_publisher_adapter.py](../backend/ingestion_service/infrastructure/messaging/command_publisher_adapter.py) | `RabbitMQCommandPublisher` |
@@ -312,7 +326,7 @@ Generated from the current Python source. These are typed architecture stubs, no
 | [infrastructure/pacing/rate_controller_adapter.py](../backend/ingestion_service/infrastructure/pacing/rate_controller_adapter.py) | `AsyncioRateController` |
 | [infrastructure/providers/liquipedia_adapter.py](../backend/ingestion_service/infrastructure/providers/liquipedia_adapter.py) | `LiquipediaAdapter` |
 | [infrastructure/providers/pandascore_adapter.py](../backend/ingestion_service/infrastructure/providers/pandascore_adapter.py) | `PandaScoreAdapter` |
-| [presentation/api/app.py](../backend/ingestion_service/presentation/api/app.py) | `StartBody`, `RateBody` |
+| [presentation/api/app.py](../backend/ingestion_service/presentation/api/app.py) | `RateBody`, `StartBody` |
 | [presentation/api/controllers/enrichment_service_controller.py](../backend/ingestion_service/presentation/api/controllers/enrichment_service_controller.py) | `EnrichmentServiceController` |
 | [presentation/api/controllers/import_query_service_controller.py](../backend/ingestion_service/presentation/api/controllers/import_query_service_controller.py) | `ImportQueryServiceController` |
 | [presentation/api/controllers/import_review_service_controller.py](../backend/ingestion_service/presentation/api/controllers/import_review_service_controller.py) | `ImportReviewServiceController` |
@@ -327,4 +341,5 @@ Generated from the current Python source. These are typed architecture stubs, no
 
 | Module | Declared classes |
 | --- | --- |
+| [live_logs.py](../backend/contracts/live_logs.py) | `LiveLogFormatter` |
 | [messages.py](../backend/contracts/messages.py) | `MessageHeaders`, `ChangeNotification`, `BatchCompleted`, `SourceDocumentRecord`, `StoreSourceDocumentBatch`, `PlayerStatRecord`, `MatchRecord`, `ImportMatchBatch`, `ScheduleJob`, `IndexableSourceDocument`, `IndexSourceDocuments` |

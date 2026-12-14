@@ -9,6 +9,7 @@ classDiagram
         class CorpusQueryService
         class CorpusCommandService {
             +store(batch)
+            +edit(document_id, version, title, text)
         }
         class CorpusStore {
             <<interface>>
@@ -17,6 +18,7 @@ classDiagram
             +browse(query)
             +read(document_id)
             +persist_batch(batch)
+            +edit(document_id, version, title, text)
             +unsent(limit)
             +mark_sent(rows)
         }
@@ -24,6 +26,37 @@ classDiagram
             <<Beanie model>>
             +id: str
             +publication_status: str
+            +corpus_scope: str
+            +version: int
+        }
+        class ContentBroker {
+            <<Broker>>
+            +connect()
+            +publish(queue, payload, attempt)
+            +consume(queue_name, handler, on_failure)
+        }
+        class CorpusMaintenance {
+            +verify(job, confirmed, produced)
+            +stats(exact)
+            +purge(percent, limit, job)
+            +reset(lean_indexes)
+        }
+        class SchemaMigrator {
+            <<schema_migrations>>
+            +status()
+            +apply(target, dry_run)
+        }
+        class PlayerProfileQueryService {
+            +list_players(name, country)
+            +get(player_id)
+        }
+        class PlayerProfileReader {
+            <<interface>>
+        }
+        class MongoPlayerProfiles {
+            +list_players(name, country)
+            +appearances(player_id)
+            +map_totals()
         }
         class DistributedAggregationController
         class DistributedAggregationQueryService {
@@ -56,32 +89,73 @@ classDiagram
         }
         class MongoReplayStore {
             +create_job(snapshot_id, rate, key)
+            +get_job(job_id)
+            +list_jobs(page, page_size)
+            +cancel_job(job_id)
+            +purge_jobs()
             +produce()
             +dispatch(publish, limit)
             +complete(result)
+        }
+        class ReplayJobDocument {
+            <<Beanie model>>
+            +id: str
+            +idempotency_key: str
+            +status: str
+            +produced: int
+            +checkpoint: int
+        }
+        class IngestionBroker {
+            <<Broker>>
+            +connect()
+            +publish(queue, payload, attempt)
+            +consume(queue_name, handler, on_failure)
         }
     }
 
     namespace Search {
         class FullTextSearchController
-        class FullTextSearchService
+        class FullTextSearchService {
+            +search(query, cache)
+            +status()
+        }
         class DocumentIndexConsumer
-        class DocumentIndexingService
+        class DocumentIndexingService {
+            +handle(event)
+        }
         class DocumentIndex {
             <<interface>>
         }
         class ElasticsearchDocumentIndex {
-            +upsert(documents)
+            +upsert(documents, visible)
             +search(query)
             +status()
+        }
+        class SearchState {
+            <<interface>>
+        }
+        class RedisSearchState {
+            +key(query)
+            +read(key)
+            +write(key, result)
+            +record(entry)
+            +recent()
+            +invalidate()
         }
     }
 
     CorpusController --> CorpusQueryService
+    CorpusController --> CorpusCommandService : PATCH edit
+    CorpusController --> PlayerProfileQueryService
     CorpusQueryService --> CorpusStore
     CorpusCommandService --> CorpusStore
     CorpusStore <|.. MongoCorpusRepository
-    MongoCorpusRepository ..> CorpusDocument : reads published detail
+    MongoCorpusRepository ..> CorpusDocument : read and versioned edit
+    ContentBroker ..> CorpusCommandService : corpus.store
+    PlayerProfileQueryService --> PlayerProfileReader
+    PlayerProfileReader <|.. MongoPlayerProfiles
+    CorpusMaintenance ..> CorpusDocument : load-cs verify, purge, reset
+    SchemaMigrator ..> CorpusDocument : template_version rebase
     DistributedAggregationController --> DistributedAggregationQueryService
     DistributedAggregationQueryService --> DistributedAggregationReader
     DistributedAggregationReader <|.. MongoDistributedAggregation
@@ -94,9 +168,14 @@ classDiagram
     ReplayOperations --> ReplayStore
     ReplayMonitor --> ReplayStore
     ReplayStore <|.. MongoReplayStore
+    MongoReplayStore ..> ReplayJobDocument : job history
+    IngestionBroker ..> MongoReplayStore : dispatch and complete
 
     FullTextSearchController --> FullTextSearchService
     FullTextSearchService --> DocumentIndex
+    FullTextSearchService --> SearchState : cache and history
     DocumentIndexConsumer --> DocumentIndexingService
     DocumentIndexingService --> DocumentIndex
+    DocumentIndexingService --> SearchState : invalidate
     DocumentIndex <|.. ElasticsearchDocumentIndex
+    SearchState <|.. RedisSearchState

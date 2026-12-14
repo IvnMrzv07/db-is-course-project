@@ -1,0 +1,31 @@
+{
+  "layer": "rabbitmq",
+  "runs": [
+    {
+      "message_bytes": 1616608,
+      "documents_per_message": 500,
+      "messages": 240,
+      "publishers": 1,
+      "publish_msgs_per_sec": 118.6,
+      "publish_mb_per_sec": 191.7,
+      "publish_docs_per_sec": 59288,
+      "consume_msgs_per_sec": 21.8,
+      "consume_mb_per_sec": 35.2,
+      "consume_docs_per_sec": 10883,
+      "prefetch": 4
+    },
+    {
+      "message_bytes": 1616667,
+      "documents_per_message": 500,
+      "messages": 240,
+      "publishers": 4,
+      "publish_msgs_per_sec": 273.0,
+      "publish_mb_per_sec": 441.4,
+      "publish_docs_per_sec": 136513,
+      "consume_msgs_per_sec": 24.2,
+      "consume_mb_per_sec": 39.1,
+      "consume_docs_per_sec": 12086,
+      "prefetch": 4
+    }
+  ]
+}

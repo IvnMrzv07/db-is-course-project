@@ -1,0 +1,23 @@
+{
+  "layer": "mongodb-write",
+  "shards": 3,
+  "cache_mb_per_member": 256,
+  "concurrency": 8,
+  "batch": 500,
+  "outcome": "stall",
+  "observed": {
+    "client_timeout_seconds": 1260,
+    "stuck_operation_seconds": 1212,
+    "stuck_on": "shard1a:27018 (PRIMARY shard1-rs)",
+    "stuck_ops": ["insert bench_write_3s.source_documents (startTransaction, coordinator: true)",
+                  "update config.transaction_coordinators", "update config.system.sessions",
+                  "insert content.read_workload_stats", "update content.read_workload_control"],
+    "replication_lag_seconds": 0,
+    "shard1a_cache_used_mb": 196, "shard1a_dirty_mb": 52,
+    "shard2a_cache_used_mb": 201, "shard2a_dirty_mb": 53,
+    "killOp": "killPending: true, ops not released",
+    "nginx": "HTTP 504 on PATCH /api/v1/read-load (content.read_workload_control on shard1-rs blocked)"
+  },
+  "recovery": "SIGKILL of the benchmark client, docker restart shard1a (volume kept), new PRIMARY elected; after restart cluster status ok, content.source_documents = 100000, bench_write_3s dropped",
+  "conclusion": "8 concurrent cross-shard (two-phase commit) transactions of 500 documents with 0.25 GB WiredTiger cache per member blocked the transaction coordinator on shard1-rs; the rerun uses concurrency 4 (CONTENT_CONCURRENCY) and a 60 s guard per transaction"
+}
