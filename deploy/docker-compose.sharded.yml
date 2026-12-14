@@ -20,6 +20,14 @@ x-mongod: &mongod
     timeout: 5s
     retries: 30
 
+# APIs answer GET /health only after a database ping; python is in the image, curl is not.
+x-api-healthcheck: &api-healthcheck
+  test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 20s
+
 x-app: &app
   build: ..
   restart: unless-stopped
@@ -36,6 +44,8 @@ x-app: &app
     REPLAY_BATCH_SIZE: ${REPLAY_BATCH_SIZE:-500}
     REPLAY_MAX_OUTSTANDING: ${REPLAY_MAX_OUTSTANDING:-20000}
     REPLAY_RETENTION_DAYS: ${REPLAY_RETENTION_DAYS:-7}
+    READ_PREFERENCE: ${READ_PREFERENCE:-secondaryPreferred}
+    READ_MAX_STALENESS_SECONDS: ${READ_MAX_STALENESS_SECONDS:-90}
     LOAD_DOCUMENTS: ${LOAD_DOCUMENTS:-20000000}
   volumes:
     - corpus_data:/data:ro
@@ -109,6 +119,7 @@ services:
   content_api:
     <<: *app
     environment: {<<: *environment, LOG_SERVICE: content_api}
+    healthcheck: *api-healthcheck
   content_worker:
     <<: *app
     environment: {<<: *environment, CONTENT_ROLES: consume, LOG_SERVICE: content_worker}
@@ -118,10 +129,16 @@ services:
     <<: *app
     environment: {<<: *environment, CONTENT_ROLES: dispatch, LOG_SERVICE: content_dispatcher}
     command: [python, -m, content_service.worker]
+  # Shadow read workload (0–2000 reads/s, set from the UI); secondaryPreferred reads reach shard SECONDARY members.
+  content_reader:
+    <<: *app
+    environment: {<<: *environment, LOG_SERVICE: content_reader}
+    command: [python, -m, content_service.read_load]
   ingestion_api:
     <<: *app
     environment: {<<: *environment, INGESTION_MONGO_DATABASE: ingestion, LOG_SERVICE: ingestion_api}
     command: [uvicorn, ingestion_service.presentation.api.app:app, --host, 0.0.0.0, --port, '8000', --log-config, deploy/config/runtime-logging.yaml]
+    healthcheck: *api-healthcheck
   ingestion_worker:
     <<: *app
     environment: {<<: *environment, INGESTION_MONGO_DATABASE: ingestion, LOG_SERVICE: ingestion_worker}
@@ -172,6 +189,7 @@ services:
       RUNTIME_LOG_DIR: /runtime-logs
       LOG_SERVICE: search_api
     volumes: [runtime_logs:/runtime-logs]
+    healthcheck: *api-healthcheck
     depends_on:
       elasticsearch: {condition: service_healthy}
       redis: {condition: service_started}
@@ -204,9 +222,9 @@ services:
     ports:
       - '127.0.0.1:${SHARDED_HTTP_PORT:-8082}:80'
     depends_on:
-      - content_api
-      - ingestion_api
-      - search_api
+      content_api: {condition: service_healthy}
+      ingestion_api: {condition: service_healthy}
+      search_api: {condition: service_healthy}
 
 # Project-scoped volumes (cs-sharded_*); none of them is shared with cs-coursework.
 volumes:

@@ -16,7 +16,7 @@ from content_service.application.dtos.distributed_query import DistributedAggreg
 from content_service.application.dtos.document_query import DocumentQuery
 from content_service.application.services.commands.corpus_command_service import CorpusCommandService, MAX_BATCH_DOCUMENTS
 from content_service.infrastructure.database.availability import is_unavailable
-from content_service.infrastructure.database.cluster_status import MongoClusterStatus, shard_view
+from content_service.infrastructure.database.cluster_status import MongoClusterStatus, replica_set_view, shard_view
 from content_service.infrastructure.database.corpus_repository import (
     COUNTER_SLOTS, MongoCorpusRepository, counter_id, counters_by_scope)
 from content_service.infrastructure.messaging.runtime_broker import Broker
@@ -445,7 +445,7 @@ def test_shard_view_needs_a_reachable_primary():
 def test_cluster_status_for_a_router_and_a_single_node():
     class Admin:
         def __init__(self, replies): self.replies = replies
-        async def command(self, name): return self.replies[name]
+        async def command(self, name, **options): return self.replies[name]
 
     async def run(replies):
         async def find_one(*args): return {'_id': 'content', 'primary': 'shard2RS'}
@@ -456,4 +456,47 @@ def test_cluster_status_for_a_router_and_a_single_node():
                              'connPoolStats': {'replicaSets': {'shard1RS': {'hosts': [up]}, 'shard2RS': {'hosts': [down]}}}}))
     assert state['topology'] == 'sharded' and state['available'] is False
     assert [(s['id'], s['available'], s['database_primary']) for s in state['shards']] == [('shard1RS', True, False), ('shard2RS', False, True)]
+    assert [s['status'] for s in state['shards']] == ['ok', 'degraded'] and state['status'] == 'degraded'
     assert asyncio.run(run({'hello': {'isWritablePrimary': True}}))['topology'] == 'single'
+    replicated = asyncio.run(run({'hello': {'setName': 'rs0'}, 'replSetGetStatus': {'set': 'rs0', 'members': [
+        {'_id': 0, 'name': 'mongo:27017', 'health': 1, 'stateStr': 'PRIMARY'}]}}))
+    assert (replicated['topology'], replicated['replica_set'], replicated['status']) == ('replica_set', 'rs0', 'ok')
+
+
+def test_sharded_status_reports_replica_members_and_config_servers():
+    class Admin:
+        async def command(self, name, **options): return replies[name]
+
+    async def find_one(*args): return {'_id': 'content', 'primary': 'shard1-rs'}
+    member = lambda addr, ok=True, primary=False: {'addr': addr, 'ok': ok, 'ismaster': primary, 'secondary': ok and not primary}
+    replies = {'hello': {'msg': 'isdbgrid'},
+               'listShards': {'shards': [{'_id': 'shard1-rs', 'host': 'shard1-rs/a:1,b:1,c:1'}]},
+               'connPoolStats': {'replicaSets': {
+                   'shard1-rs': {'hosts': [member('a:1', primary=True), member('b:1'), member('c:1', ok=False)]},
+                   'cfg-rs': {'hosts': [member('x:1', primary=True), member('y:1'), member('z:1')]}}}}
+    async def aggregate(*args, **options): raise OperationFailure('no counts')
+
+    class Client(SimpleNamespace):
+        def __getitem__(self, name): return SimpleNamespace(source_documents=SimpleNamespace(aggregate=aggregate))
+
+    client = Client(admin=Admin(), config=SimpleNamespace(databases=SimpleNamespace(find_one=find_one)))
+    state = asyncio.run(MongoClusterStatus(client).status())
+    [shard], [config] = state['shards'], state['config_servers']
+    assert shard['hosts'] == ['a:1', 'b:1', 'c:1'] and shard['replica_set'] and shard['available']
+    assert [m['role'] for m in shard['members']] == ['PRIMARY', 'SECONDARY', 'DOWN'] and shard['status'] == 'degraded'
+    assert shard['database_primary'] and shard['documents_estimate'] is None
+    assert config['id'] == 'cfg-rs' and config['status'] == 'ok' and state['available'] and state['status'] == 'degraded'
+
+
+def test_replica_set_view_reports_roles_health_and_lag():
+    now = datetime(2026, 12, 14, 12, tzinfo=timezone.utc)
+    view = replica_set_view({'set': 'rs0', 'members': [
+        {'_id': 0, 'name': 'mongo:27017', 'health': 1, 'stateStr': 'PRIMARY', 'optimeDate': now},
+        {'_id': 1, 'name': 'mongo2:27017', 'health': 1, 'stateStr': 'SECONDARY', 'optimeDate': now - timedelta(seconds=3)},
+        {'_id': 2, 'name': 'mongo3:27017', 'health': 0, 'stateStr': '(not reachable/healthy)', 'optimeDate': now},
+        {'_id': 3, 'name': 'arb:27017', 'health': 1, 'stateStr': 'ARBITER'}]})
+    assert [(m['role'], m['lag_seconds']) for m in view['members']] == [
+        ('PRIMARY', 0.0), ('SECONDARY', 3.0), ('DOWN', None), ('ARBITER', None)]
+    assert view['available'] and view['status'] == 'degraded'
+    leaderless = replica_set_view({'set': 'rs0', 'members': [{'_id': 0, 'name': 'a', 'health': 1, 'stateStr': 'SECONDARY'}]})
+    assert not leaderless['available'] and leaderless['status'] == 'degraded' and leaderless['members'][0]['lag_seconds'] is None

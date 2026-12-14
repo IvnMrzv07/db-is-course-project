@@ -3,6 +3,8 @@ services:
     image: cs-coursework-content_api
   content_worker:
     image: cs-coursework-content_worker
+  content_reader:
+    image: cs-coursework-content_worker
   ingestion_api:
     image: cs-coursework-ingestion_api
   ingestion_worker:

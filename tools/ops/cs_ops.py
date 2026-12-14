@@ -6,7 +6,7 @@
     python tools/ops/cs_ops.py start [--snapshot load-cs] [--rate 0]      # 0 = MAX
     python tools/ops/cs_ops.py pause|resume|cancel --job UUID
     python tools/ops/cs_ops.py verify --job UUID
-    python tools/ops/cs_ops.py shard stop|kill|start N
+    python tools/ops/cs_ops.py shard stop|kill|start N [--member a|b|c|primary|all]
     python tools/ops/cs_ops.py purge [--percent P | --limit N | --job UUID] [--dry-run | --yes] [--compact]
     python tools/ops/cs_ops.py reset [--lean-indexes] --yes
 
@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 import urllib.error
@@ -94,6 +95,31 @@ def job_arguments(job: dict) -> list[str]:
             'random' if job['snapshot_id'] == 'load-cs-random' else 'ordered', '--produced', str(job['attempted'])]
 
 
+def shard_targets(stand: Stand, action: str, number: int, member: str | None) -> list[str]:
+    """Compose services of shard N: the single-member `shardN`, or members `shardNa..c` of a replicated shard.
+
+    For a replicated shard `stop`/`kill` act on the current PRIMARY unless --member names a letter or `all`;
+    `start` brings every member back, so a killed former PRIMARY rejoins as SECONDARY.
+    """
+    members = sorted(name for name in stand.services() if re.fullmatch(rf'shard{number}[a-z]', name))
+    if not members:
+        if member not in (None, 'all', 'primary'):
+            raise OpsError(f'shard {number} has no replica set members; drop --member')
+        return [f'shard{number}']
+    if member == 'all' or (member is None and action == 'start'):
+        return members
+    if member in (None, 'primary'):
+        shards = stand.api('GET', '/cluster/status').get('shards') or []
+        shard = next((item for item in shards if item.get('id') == f'shard{number}-rs'), {})
+        primary = next((item['address'].split(':')[0] for item in shard.get('members') or [] if item.get('primary')), None)
+        if primary not in members:
+            raise OpsError(f'shard{number}-rs has no reachable PRIMARY; name the member with --member a|b|c')
+        return [primary]
+    if f'shard{number}{member}' not in members:
+        raise OpsError(f'unknown member {member!r}; shard {number} has {", ".join(members)}')
+    return [f'shard{number}{member}']
+
+
 def verify(stand: Stand, job_id: str) -> dict:
     """Every document the pipeline reported as confirmed must be found by its recomputed ID."""
     job = stand.api('GET', f'/replays/{job_id}')
@@ -164,6 +190,8 @@ def build_parser() -> argparse.ArgumentParser:
     shard = commands.add_parser('shard')
     shard.add_argument('action', choices=tuple(SHARD_ACTIONS))
     shard.add_argument('number', type=int, choices=(1, 2, 3))
+    shard.add_argument('--member', help='replicated shard: a|b|c, primary or all '
+                       '(default: PRIMARY for stop/kill, every member for start)')
     delete = commands.add_parser('purge')
     size = delete.add_mutually_exclusive_group()
     size.add_argument('--percent', type=float)
@@ -196,8 +224,9 @@ def execute(stand: Stand, options) -> dict:
     if options.command == 'verify':
         return verify(stand, options.job)
     if options.command == 'shard':
-        stand.compose(*SHARD_ACTIONS[options.action], f'shard{options.number}')
-        return {'shard': options.number, 'action': options.action}
+        targets = shard_targets(stand, options.action, options.number, options.member)
+        stand.compose(*SHARD_ACTIONS[options.action], *targets)
+        return {'shard': options.number, 'action': options.action, 'services': targets}
     if options.command == 'purge':
         return purge(stand, options)
     return reset(stand, options.lean_indexes)

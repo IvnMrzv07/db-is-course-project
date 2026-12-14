@@ -1,4 +1,12 @@
 name: cs-coursework
+# APIs answer GET /health only after a database ping; python is in the image, curl is not.
+x-api-healthcheck: &api-healthcheck
+  test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 20s
+
 x-app: &app
   build: .
   restart: unless-stopped
@@ -9,6 +17,8 @@ x-app: &app
     RUNTIME_LOG_DIR: /runtime-logs
     CORPUS_DIR: /data
     REPLAY_RETENTION_DAYS: ${REPLAY_RETENTION_DAYS:-7}
+    READ_PREFERENCE: ${READ_PREFERENCE:-secondaryPreferred}
+    READ_MAX_STALENESS_SECONDS: ${READ_MAX_STALENESS_SECONDS:-90}
   volumes:
     - corpus_data:/data:ro
     - runtime_logs:/runtime-logs
@@ -62,14 +72,21 @@ services:
   content_api:
     <<: *app
     environment: {<<: *environment, LOG_SERVICE: content_api}
+    healthcheck: *api-healthcheck
   content_worker:
     <<: *app
     environment: {<<: *environment, LOG_SERVICE: content_worker}
     command: [python, -m, content_service.worker]
+  # Shadow read workload (0–2000 reads/s, set from the UI); rate 0 until an operator raises it.
+  content_reader:
+    <<: *app
+    environment: {<<: *environment, LOG_SERVICE: content_reader}
+    command: [python, -m, content_service.read_load]
   ingestion_api:
     <<: *app
     environment: {<<: *environment, INGESTION_MONGO_DATABASE: ingestion, LOG_SERVICE: ingestion_api}
     command: [uvicorn, ingestion_service.presentation.api.app:app, --host, 0.0.0.0, --port, '8000', --log-config, deploy/config/runtime-logging.yaml]
+    healthcheck: *api-healthcheck
   ingestion_worker:
     <<: *app
     environment: {<<: *environment, INGESTION_MONGO_DATABASE: ingestion, LOG_SERVICE: ingestion_worker}
@@ -79,8 +96,8 @@ services:
     ports:
       - '127.0.0.1:${HTTP_PORT:-8080}:80'
     depends_on:
-      - content_api
-      - ingestion_api
+      content_api: {condition: service_healthy}
+      ingestion_api: {condition: service_healthy}
 volumes:
   mongo_data:
   rabbit_data:

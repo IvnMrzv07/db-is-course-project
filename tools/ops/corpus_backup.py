@@ -7,7 +7,7 @@ import subprocess
 
 
 DATABASES = ('content', 'ingestion')
-WRITERS = {'content_api', 'content_worker', 'content_dispatcher', 'ingestion_api', 'ingestion_worker'}
+WRITERS = {'content_api', 'content_worker', 'content_dispatcher', 'content_reader', 'ingestion_api', 'ingestion_worker'}
 INVENTORY = """
 const result = {};
 for (const name of ['content', 'ingestion']) {

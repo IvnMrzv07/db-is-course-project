@@ -4,6 +4,15 @@ x-mongo: &mongo
   image: mongo:7.0
   restart: unless-stopped
 
+x-srs-mongod: &srs-mongod
+  <<: *mongo
+  profiles: [sharded-replicated]
+  healthcheck:
+    test: [CMD-SHELL, 'mongosh --port $${MONGO_PORT} --quiet --eval "quit(db.adminCommand({ping:1}).ok ? 0 : 1)"']
+    interval: 5s
+    timeout: 5s
+    retries: 30
+
 services:
   replica:
     <<: *mongo
@@ -29,6 +38,45 @@ services:
     command: [mongos, --configdb, 'cfgRS/${MONGO_HOST_1:?Set the private DNS name}:27019', --bind_ip_all]
     ports: ['${PRIVATE_IP:?Set the private bind address}:27017:27017']
     depends_on: [config]
+  # Profile sharded-replicated: every host runs one member of cfg-rs and of each shard replica set, plus its own
+  # mongos. Losing any one host leaves 2 of 3 members (a majority) in every replica set and two routers.
+  #   27017 mongos · 27018 shard1-rs · 27019 cfg-rs · 27020 shard2-rs · 27021 shard3-rs
+  srs-config:
+    <<: *srs-mongod
+    environment: {MONGO_PORT: '27019'}
+    command: [mongod, --configsvr, --replSet, cfg-rs, --port, '27019', --bind_ip_all, --wiredTigerCacheSizeGB, '0.25',
+              --oplogSize, '512']
+    ports: ['${PRIVATE_IP:?Set the private bind address}:27019:27019']
+    volumes: [srs_config_data:/data/configdb]
+  srs-shard1:
+    <<: *srs-mongod
+    environment: {MONGO_PORT: '27018'}
+    command: [mongod, --shardsvr, --replSet, shard1-rs, --port, '27018', --bind_ip_all,
+              --wiredTigerCacheSizeGB, '${SHARD_CACHE_GB:-0.5}', --oplogSize, '${OPLOG_MB:-2048}']
+    ports: ['${PRIVATE_IP:?Set the private bind address}:27018:27018']
+    volumes: [srs_shard1_data:/data/db]
+  srs-shard2:
+    <<: *srs-mongod
+    environment: {MONGO_PORT: '27020'}
+    command: [mongod, --shardsvr, --replSet, shard2-rs, --port, '27020', --bind_ip_all,
+              --wiredTigerCacheSizeGB, '${SHARD_CACHE_GB:-0.5}', --oplogSize, '${OPLOG_MB:-2048}']
+    ports: ['${PRIVATE_IP:?Set the private bind address}:27020:27020']
+    volumes: [srs_shard2_data:/data/db]
+  srs-shard3:
+    <<: *srs-mongod
+    environment: {MONGO_PORT: '27021'}
+    command: [mongod, --shardsvr, --replSet, shard3-rs, --port, '27021', --bind_ip_all,
+              --wiredTigerCacheSizeGB, '${SHARD_CACHE_GB:-0.5}', --oplogSize, '${OPLOG_MB:-2048}']
+    ports: ['${PRIVATE_IP:?Set the private bind address}:27021:27021']
+    volumes: [srs_shard3_data:/data/db]
+  srs-router:
+    <<: *mongo
+    profiles: [sharded-replicated]
+    command: [mongos, --configdb,
+              'cfg-rs/${MONGO_HOST_1:?Set the private DNS name}:27019,${MONGO_HOST_2:?Set the private DNS name}:27019,${MONGO_HOST_3:?Set the private DNS name}:27019',
+              --port, '27017', --bind_ip_all]
+    ports: ['${PRIVATE_IP:?Set the private bind address}:27017:27017']
+    depends_on: [srs-config]
   init:
     image: mongo:7.0
     profiles: [bootstrap]
@@ -41,6 +89,10 @@ services:
     entrypoint: [mongosh, --nodb, --quiet, --file, /init.js]
 
 volumes:
+  srs_config_data:
+  srs_shard1_data:
+  srs_shard2_data:
+  srs_shard3_data:
   replica_data:
   shard_data:
   config_data:

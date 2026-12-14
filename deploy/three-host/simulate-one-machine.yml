@@ -1,0 +1,48 @@
+# Rehearsal of the profile sharded-replicated on ONE Docker host (checks init.js and the loss of a host).
+# host-a/b/c are network namespaces with the DNS names mongo-a/b/c.sim.internal; the mongod and mongos services of a
+# host join its namespace, so ports 27017-27021 repeat per "host" exactly as on three VMs. Anonymous volumes only.
+#   docker compose -f simulate-one-machine.yml up -d
+#   docker compose -f simulate-one-machine.yml run --rm --no-deps init
+#   docker stop cs-three-host-sim-c-cfg-1 cs-three-host-sim-c-s1-1 cs-three-host-sim-c-s2-1 cs-three-host-sim-c-s3-1 \
+#               cs-three-host-sim-c-r-1 cs-three-host-sim-host-c-1     # lose host C, then start them again
+#   docker compose -f simulate-one-machine.yml down -v                     # this rehearsal project only
+name: cs-three-host-sim
+x-host: &host
+  image: mongo:7.0
+  entrypoint: [sleep, infinity]
+x-m: &m
+  image: mongo:7.0
+x-cfg: &cfg [mongod, --configsvr, --replSet, cfg-rs, --port, '27019', --bind_ip_all, --wiredTigerCacheSizeGB, '0.25', --oplogSize, '128']
+x-s1: &s1 [mongod, --shardsvr, --replSet, shard1-rs, --port, '27018', --bind_ip_all, --wiredTigerCacheSizeGB, '0.25', --oplogSize, '128']
+x-s2: &s2 [mongod, --shardsvr, --replSet, shard2-rs, --port, '27020', --bind_ip_all, --wiredTigerCacheSizeGB, '0.25', --oplogSize, '128']
+x-s3: &s3 [mongod, --shardsvr, --replSet, shard3-rs, --port, '27021', --bind_ip_all, --wiredTigerCacheSizeGB, '0.25', --oplogSize, '128']
+x-r: &r [mongos, --configdb, 'cfg-rs/mongo-a.sim.internal:27019,mongo-b.sim.internal:27019,mongo-c.sim.internal:27019', --port, '27017', --bind_ip_all]
+services:
+  host-a: {<<: *host, networks: {default: {aliases: [mongo-a.sim.internal]}}}
+  host-b: {<<: *host, networks: {default: {aliases: [mongo-b.sim.internal]}}}
+  host-c: {<<: *host, networks: {default: {aliases: [mongo-c.sim.internal]}}}
+  a-cfg: {<<: *m, network_mode: 'service:host-a', command: *cfg}
+  a-s1: {<<: *m, network_mode: 'service:host-a', command: *s1}
+  a-s2: {<<: *m, network_mode: 'service:host-a', command: *s2}
+  a-s3: {<<: *m, network_mode: 'service:host-a', command: *s3}
+  a-r: {<<: *m, network_mode: 'service:host-a', command: *r}
+  b-cfg: {<<: *m, network_mode: 'service:host-b', command: *cfg}
+  b-s1: {<<: *m, network_mode: 'service:host-b', command: *s1}
+  b-s2: {<<: *m, network_mode: 'service:host-b', command: *s2}
+  b-s3: {<<: *m, network_mode: 'service:host-b', command: *s3}
+  b-r: {<<: *m, network_mode: 'service:host-b', command: *r}
+  c-cfg: {<<: *m, network_mode: 'service:host-c', command: *cfg}
+  c-s1: {<<: *m, network_mode: 'service:host-c', command: *s1}
+  c-s2: {<<: *m, network_mode: 'service:host-c', command: *s2}
+  c-s3: {<<: *m, network_mode: 'service:host-c', command: *s3}
+  c-r: {<<: *m, network_mode: 'service:host-c', command: *r}
+  init:
+    image: mongo:7.0
+    profiles: [bootstrap]
+    environment:
+      DEMO_MODE: sharded-replicated
+      MONGO_HOST_1: mongo-a.sim.internal
+      MONGO_HOST_2: mongo-b.sim.internal
+      MONGO_HOST_3: mongo-c.sim.internal
+    volumes: ['./init.js:/init.js:ro']
+    entrypoint: [mongosh, --nodb, --quiet, --file, /init.js]

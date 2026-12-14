@@ -40,7 +40,10 @@ Load the factual and prepared synthetic corpora on the isolated sharded stand. M
 ```sh
 python tools/load/search_latency.py --rps 12 --seconds 45 --out artifacts/load/search-cache.json
 python tools/load/search_latency.py --rps 12 --seconds 45 --engine-only --out artifacts/load/search-engine.json
+python tools/load/search_latency.py --url http://127.0.0.1:8084 --ramp --rps 10 --step 10 --step-seconds 20 --threshold-ms 100 --engine-only --out artifacts/load/search-ramp.json
 ```
+
+The query stream draws from more than 100 base phrases (teams, players, tournaments, maps) and about 2 000 combinations of them; at most 20 % of requests repeat a phrase already sent in the run (`repeat_share` in the result). Latency is measured from the scheduled send time, so client-side queueing is counted. `--ramp` raises the rate by `--step` every `--step-seconds` and stops at the first step whose p95 exceeds `--threshold-ms` (or that has errors); `max_rps_under_threshold` is the last rate that stayed under it.
 
 For the modification comparison start with an empty `load-cs` corpus on the test stand. Both runs use the regular import path. The edit run calls the same versioned document endpoint as the UI, using prepared synthetic documents.
 
@@ -52,3 +55,18 @@ python tools/load/edit_workload.py --seconds 75 --edits-rps 12 --out artifacts/l
 ```
 
 On the sharded stand, `reset` recreates the Elasticsearch index, invalidates stored search responses, and clears recent queries in Redis. `purge` acts on generated load documents.
+
+## Профіль вузьких місць (`bottlenecks.py`, стенд `cs-sharded-replicated`)
+
+Кожен шар вимірюється всередині мережі Docker (`docker exec -i <контейнер> python -`), тому переадресація портів Windows → WSL не потрапляє в результат. Результати пишуться в `docs/coursework/stages/bottlenecks-summary/`.
+
+```sh
+python tools/load/bottlenecks.py redis        # redis-benchmark (loopback і мережа Docker) + redis-py GET реальних ключів кешу
+python tools/load/bottlenecks.py generator    # генератор load-cs і JSON-серіалізація батчів на одному ядрі
+python tools/load/bottlenecks.py rabbitmq     # persistent publish із confirms (1 і 4 видавці) та consume з ack
+python tools/load/bottlenecks.py shard-write --shards 1 --cache-mb 768 --seconds 360
+python tools/load/bottlenecks.py shard-write --shards 3 --cache-mb 256 --seconds 360
+python tools/load/bottlenecks.py pipeline --idle-seconds 60 --seconds 240 --reader-rate 200
+```
+
+`shard-write` пише в тимчасову базу `bench_write_<n>s` (видаляється наприкінці) транзакціями по 500 документів із `w:majority`, як Content, і копіює індекси `content.source_documents`. Порівняння 1 і 3 шардів іде з однаковим сумарним кешем на шляху запису: 3 члени × 768 МБ проти 9 членів × 256 МБ. Кеш змінюється під час роботи через `wiredTigerEngineRuntimeConfig`, після прогону повертається 256 МБ. `pipeline` вмикає `content_reader`, знімає затримки читання без запису і під MAX-імпортом `load-cs`, а потім скасовує задачу й повертає темп читання на 0. Згенеровані документи після прогону видаляє `cs_ops.py --file deploy/docker-compose.sharded-replicated.yml --url http://127.0.0.1:8084 purge --percent 100 --yes`.

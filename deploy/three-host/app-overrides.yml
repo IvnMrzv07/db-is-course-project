@@ -16,6 +16,7 @@ services:
   content_api: {<<: *remote-app}
   content_worker: {<<: *remote-app}
   content_dispatcher: {<<: *remote-app}
+  content_reader: {<<: *remote-app}
   ingestion_api: {<<: *remote-app}
   ingestion_worker: {<<: *remote-app}
   loadtest: {<<: *remote-app}

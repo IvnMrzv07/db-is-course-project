@@ -1,0 +1,36 @@
+# Merge after deploy/docker-compose.sharded-replicated.yml: the application stack (APIs, workers, RabbitMQ,
+# Elasticsearch, Redis, web on 8084) uses the three-host MongoDB of the nodes.yml profile sharded-replicated.
+#   EXTERNAL_MONGO_URL=mongodb://mongo-a.internal:27017,mongo-b.internal:27017,mongo-c.internal:27017/
+# Three mongos addresses: the driver keeps working through the remaining routers when one host is down.
+x-remote-app: &remote-app
+  environment:
+    MONGO_URL: ${EXTERNAL_MONGO_URL:?Set the three-host MongoDB URL (three mongos addresses)}
+  depends_on: !override
+    rabbitmq: {condition: service_healthy}
+    prepare_corpus: {condition: service_completed_successfully}
+
+services:
+  cfg1: {profiles: [embedded-mongo]}
+  cfg2: {profiles: [embedded-mongo]}
+  cfg3: {profiles: [embedded-mongo]}
+  shard1a: {profiles: [embedded-mongo]}
+  shard1b: {profiles: [embedded-mongo]}
+  shard1c: {profiles: [embedded-mongo]}
+  shard2a: {profiles: [embedded-mongo]}
+  shard2b: {profiles: [embedded-mongo]}
+  shard2c: {profiles: [embedded-mongo]}
+  shard3a: {profiles: [embedded-mongo]}
+  shard3b: {profiles: [embedded-mongo]}
+  shard3c: {profiles: [embedded-mongo]}
+  mongos: {profiles: [embedded-mongo]}
+  mongo_cluster_init: {profiles: [embedded-mongo]}
+  content_api: {<<: *remote-app}
+  content_worker: {<<: *remote-app}
+  content_dispatcher: {<<: *remote-app}
+  content_reader: {<<: *remote-app}
+  ingestion_api: {<<: *remote-app}
+  ingestion_worker: {<<: *remote-app}
+  # The UI port is published on WEB_BIND_IP (loopback by default; 0.0.0.0 only behind the NSG rule for 8084).
+  web:
+    ports: !override
+      - '${WEB_BIND_IP:-127.0.0.1}:${SHARDED_REPLICATED_HTTP_PORT:-8084}:80'

@@ -36,6 +36,8 @@ services:
     environment: *replica-environment
   content_worker:
     environment: *replica-environment
+  content_reader:
+    environment: *replica-environment
   ingestion_api:
     environment: *replica-environment
   ingestion_worker:
