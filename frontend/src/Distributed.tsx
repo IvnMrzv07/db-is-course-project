@@ -111,7 +111,7 @@ export function Distributed(){
         <label>Показник<select value={form.metric} onChange={e=>{const metric=e.target.value as Metric; setForm(f=>({...f,metric,document_type:metric==='top_players'?(f.document_type||'map'):fixedType[metric]?'':f.document_type}));}}>
           {(Object.keys(METRICS) as Metric[]).map(key=><option key={key} value={key}>{METRICS[key].title}</option>)}</select></label>
         <label>Корпус<select value={form.corpus_scope} onChange={e=>set('corpus_scope',e.target.value)}>
-          <option value="all">Усі (kaggle-cs + synthetic-cs)</option><option value="kaggle-cs">kaggle-cs · реальні матчі</option><option value="synthetic-cs">synthetic-cs · синтетичні</option></select></label>
+          <option value="all">Усі (kaggle-cs + synthetic-cs)</option><option value="kaggle-cs">kaggle-cs · Реальні матчі</option><option value="synthetic-cs">synthetic-cs · Синтетичні</option></select></label>
         <label>Тип документа{fixedType[form.metric]
           ? <select disabled value={fixedType[form.metric]}><option value={fixedType[form.metric]}>{typeName[fixedType[form.metric]!]} (фіксовано)</option></select>
           : <select value={form.document_type} onChange={e=>set('document_type',e.target.value)} aria-invalid={playersNeedType}>
@@ -121,7 +121,7 @@ export function Distributed(){
           <option value="both">Обидва + порівняння</option><option value="aggregate">Aggregation pipeline</option><option value="mapreduce">mapReduce (JavaScript)</option></select></label>
         {form.metric==='top_players'
           ? <label>Топ N<input type="number" min={1} max={100} value={form.limit} onChange={e=>set('limit',Number(e.target.value))}/></label>
-          : <label className="check"><span>План виконання</span><span className="check-row"><input type="checkbox" checked={form.explain} onChange={e=>set('explain',e.target.checked)}/> explain по шардах</span></label>}
+          : <label className="check"><span>План виконання</span><span className="check-row"><input type="checkbox" checked={form.explain} onChange={e=>set('explain',e.target.checked)}/> Показати explain по шардах</span></label>}
       </div>
       <div className="filter-help"><p>{METRICS[form.metric].help}</p>
         <button className="primary" type="submit" disabled={loading||playersNeedType||(form.metric==='top_players'&&(!Number.isInteger(form.limit)||form.limit<1||form.limit>100))}>Виконати ↗</button></div>
@@ -140,7 +140,7 @@ export function Distributed(){
       <Checks result={result}/>
       {result.rows.length===0
         ? <div className="empty"><span>∅</span><h3>Немає документів для агрегації</h3><p>Для обраного корпусу й типу немає документів <code>template_version = "2"</code>. Оберіть інший корпус або імпортуйте набір на сторінці імпорту.</p></div>
-        : <><h3 className="dist-h">{meta!.title} · {result.document_type?typeName[result.document_type]:'усі типи'} · {result.corpus_scope==='all'?'обидва корпуси':result.corpus_scope}</h3>
+        : <><h3 className="dist-h">{meta!.title} · {result.document_type?typeName[result.document_type]:'Усі типи'} · {result.corpus_scope==='all'?'Обидва корпуси':result.corpus_scope}</h3>
           <div className="table-wrap"><table className="data-table"><thead><tr>{meta!.columns.map(c=><th key={c.key} className={c.numeric?'num':''}>{c.label}</th>)}</tr></thead>
             <tbody>{rows.map((row,i)=><tr key={i}>{meta!.columns.map(c=><td key={c.key} className={c.numeric?'num':''}>{c.format?c.format(row):String(row[c.key]??'—')}</td>)}</tr>)}</tbody></table></div></>}
       {result.executions.map(execution=><ExecutionView key={execution.engine} execution={execution}/>)}
@@ -163,14 +163,14 @@ function Checks({result}:{result:Result}){
   return <div className="checks">
     {result.executions.map(e=><div key={e.engine} className="check-card"><span>{engineName[e.engine]}</span><strong>{fmt(e.elapsed_ms,0)} мс</strong><small>{fmt(e.groups_returned)} груп повернуто застосунку</small></div>)}
     {cov&&<div className={'check-card '+(cov.consistent?'ok':'bad')}><span>ПОВНОТА</span><strong>{cov.consistent?'✓ Сходиться':'✗ Розбіжність'}</strong><small>Σ груп = {fmt(cov.grouped_documents)} із {fmt(cov.matched_documents)} документів</small></div>}
-    {c&&<div className={'check-card '+(c.equal?'ok':'bad')}><span>AGGREGATE ⇄ MAPREDUCE</span><strong>{c.equal?'✓ Збігаються':'✗ Відрізняються'}</strong><small>{c.equal?`${fmt(c.rows_compared)} рядків, усі поля`:c.differences.slice(0,2).map(d=>`рядок ${d.row??'—'}, ${d.field}`).join('; ')}</small></div>}
+    {c&&<div className={'check-card '+(c.equal?'ok':'bad')}><span>AGGREGATE ⇄ MAPREDUCE</span><strong>{c.equal?'✓ Збігаються':'✗ Відрізняються'}</strong><small>{c.equal?`${fmt(c.rows_compared)} рядків, усі поля`:c.differences.slice(0,2).map(d=>`Рядок ${d.row??'—'}, ${d.field}`).join('; ')}</small></div>}
   </div>;
 }
 
 function ExecutionView({execution}:{execution:Execution}){
   const plan = execution.plan;
   return <details className="execution" open={execution.engine==='aggregate'}>
-    <summary>{engineName[execution.engine]} · {fmt(execution.elapsed_ms,0)} мс{plan?` · злиття: ${plan.merge_type==='mongos'?'на mongos':plan.merge_type==='anyShard'?'на одному з шардів':plan.merge_type==='primaryShard'?'на первинному шарді':plan.merge_type??'локально'}`:''}</summary>
+    <summary>{engineName[execution.engine]} · {fmt(execution.elapsed_ms,0)} мс{plan?` · Злиття: ${plan.merge_type==='mongos'?'на mongos':plan.merge_type==='anyShard'?'на одному з шардів':plan.merge_type==='primaryShard'?'на первинному шарді':plan.merge_type??'локально'}`:''}</summary>
     {!plan?<p className="hint">План виконання вимкнено. Увімкніть «explain по шардах», щоб побачити розбиття на map- і reduce-частини.</p>:<>
       <div className="phases">
         <div><span className="eyebrow">MAP + COMBINE · НА КОЖНОМУ ШАРДІ</span><div className="chips">{(plan.shards_part.length?plan.shards_part:plan.shards[0]?.pipeline??[]).map((s,i)=><code key={i}>{s}</code>)}</div></div>

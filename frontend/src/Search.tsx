@@ -1,10 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { DocumentView, type Doc } from './DocumentView';
+import { teamLink, tournamentLink } from './Competitions';
+import { playerLink } from './PlayerProfiles';
 
 type Bucket = {value:string; count:number};
 type Hit = {id:string; title:string; snippet:string; highlights:Record<string,string[]>;
   corpus_scope:string; is_synthetic:boolean; document_type:'series'|'map'; map_name:string|null;
-  team1:string|null; team2:string|null; tournament:string|null; played_at:string|null};
+  team1:string|null; team2:string|null; tournament:string|null; played_at:string|null;
+  players?:{player_id:string; name:string|null; team:number|null}[]};
 type Result = {status:'found'|'empty'; degraded:boolean; total:number; total_relation:string;
   hits:Hit[]; took_ms:number|null; elapsed_ms:number; cache_hit?:boolean; facets:Record<string,Bucket[]>; page:number; page_size:number};
 type IndexStatus = {status:string; documents:number; by_corpus_scope:Record<string,number>; cluster:{health:string}};
@@ -137,7 +140,10 @@ export function Search() {
   const submit = (next:Filters) => {const normalized={...next,include_synthetic:next.include_synthetic||next.corpus_scope==='synthetic-cs'};
     setApplied(normalized);toLocation(normalized);setPage(1);setRefresh(v=>v+1);};
   const total = state.kind==='result'?state.result.total:state.kind==='degraded'&&state.fallback?state.fallback.total:0;
-  const lastPage = Math.max(1,Math.min(Math.ceil(total/PAGE_SIZE),Math.floor(10000/PAGE_SIZE)));
+  // Totals are exact up to 1 000 hits (`gte` above): then paging continues while pages come back full.
+  const bounded = state.kind==='result'&&state.result.total_relation==='gte';
+  const lastPage = bounded&&state.kind==='result'&&state.result.hits.length===PAGE_SIZE?Math.floor(10000/PAGE_SIZE)
+    :Math.max(page,Math.max(1,Math.min(Math.ceil(total/PAGE_SIZE),Math.floor(10000/PAGE_SIZE))));
   const synthetics = draft.corpus_scope==='synthetic-cs';
 
   return <section className="panel search-panel">
@@ -161,8 +167,8 @@ export function Search() {
     </form>
 
     <div className="results-heading" aria-live="polite">
-      <span>{state.kind==='loading'?'Пошук…':state.kind==='result'?`${state.result.total_relation==='gte'?'понад ':''}${fmt(state.result.total)} документів`:state.kind==='degraded'?'Резервний режим':'Помилка'}</span>
-      {state.kind==='result'&&<small className="timing">{state.result.cache_hit?'Кеш Redis':`Elasticsearch · ${state.result.took_ms??'—'} мс`} · сервіс {fmt(state.result.elapsed_ms,1)} мс</small>}
+      <span>{state.kind==='loading'?'Пошук…':state.kind==='result'?`${state.result.total_relation==='gte'?'Понад ':''}${fmt(state.result.total)} документів`:state.kind==='degraded'?'Резервний режим':'Помилка'}</span>
+      {state.kind==='result'&&<small className="timing">{state.result.cache_hit?'Кеш Redis':`Elasticsearch · ${state.result.took_ms??'—'} мс`} · Сервіс {fmt(state.result.elapsed_ms,1)} мс</small>}
     </div>
 
     {state.kind==='result'&&state.result.degraded&&<div className="notice warn" role="status">Відповідь неповна: пошуковий рушій перевищив ліміт часу. Уточніть запит або повторіть пізніше.</div>}
@@ -182,7 +188,7 @@ export function Search() {
         <div><div className="doc-meta">{doc.metadata.document_type==='series'?'ПІДСУМОК МАТЧУ':'РЕЗУЛЬТАТ КАРТИ'} · {doc.metadata.played_at?.slice(0,10)}</div><h3>{doc.title}</h3></div><span className="arrow" aria-hidden="true">↗</span></button>)}
     </div>
     {(state.kind==='result'||state.kind==='degraded')&&total>0&&<nav className="pagination" aria-label="Сторінки результатів пошуку">
-      <span>Сторінка {page} із {lastPage}{total>10000?' (перші 10 000 результатів)':''}</span>
+      <span>Сторінка {page}{bounded?'':` із ${lastPage}`}{total>10000?' (перші 10 000 результатів)':''}</span>
       <div><button disabled={page===1} onClick={()=>setPage(p=>p-1)}>← Назад</button><button disabled={page>=lastPage} onClick={()=>setPage(p=>p+1)}>Далі →</button></div></nav>}
     <dialog ref={dialog} aria-labelledby="document-title" onCancel={e=>{e.preventDefault();close();}} onClose={()=>{setSelected(null);opener.current?.focus();}}>{selected&&<DocumentView doc={selected} close={close}/>}</dialog>
   </section>;
@@ -190,10 +196,14 @@ export function Search() {
 
 function SearchHit({hit,open}:{hit:Hit;open:(id:string)=>void}) {
   const fragments = Object.entries(hit.highlights).filter(([field])=>!['title','team1','team2','map_name'].includes(field));
-  return <button className={'document search-hit'+(hit.is_synthetic?' synthetic':'')} onClick={()=>open(hit.id)}>
+  // Profiles exist only for the factual corpus: synthetic hits keep plain names.
+  const linked = !hit.is_synthetic;
+  const players = linked?Array.from(new Map((hit.players??[]).map(p=>[p.player_id,p])).values()).slice(0,10):[];
+  return <article className={'search-hit-card'+(hit.is_synthetic?' synthetic':'')}>
+  <button className={'document search-hit'+(hit.is_synthetic?' synthetic':'')} onClick={()=>open(hit.id)}>
     <span className={'doc-icon '+hit.document_type}>{hit.document_type==='series'?'M':'К'}</span>
     <div className="hit-body">
-      <div className="doc-meta">{hit.document_type==='series'?'ПІДСУМОК МАТЧУ':'РЕЗУЛЬТАТ КАРТИ'} <span>·</span> {hit.played_at?.slice(0,10)??'дата невідома'}
+      <div className="doc-meta">{hit.document_type==='series'?'ПІДСУМОК МАТЧУ':'РЕЗУЛЬТАТ КАРТИ'} <span>·</span> {hit.played_at?.slice(0,10)??'Дата невідома'}
         {hit.map_name&&<><span>·</span>{hit.map_name}</>}
         {hit.is_synthetic?<em className="badge synthetic" title="Згенеровано SDV для навантажувального тестування; не описує реальний матч">СИНТЕТИЧНИЙ ЗАПИС</em>:<em className="badge real">KAGGLE</em>}</div>
       <h3>{hit.highlights.title?<Highlighted text={hit.highlights.title[0]}/>:hit.title}</h3>
@@ -202,5 +212,11 @@ function SearchHit({hit,open}:{hit:Hit;open:(id:string)=>void}) {
         :<p className="snippet">{hit.snippet}</p>}
     </div>
     <span className="arrow" aria-hidden="true">↗</span>
-  </button>;
+  </button>
+  {linked&&(hit.team1||hit.team2||hit.tournament||players.length>0)&&<nav className="hit-links" aria-label={'Профілі для: '+hit.title}>
+    {[hit.team1,hit.team2].filter((t):t is string=>Boolean(t)).map(team=><a key={team} className="chip team" href={teamLink(team)}>⚑ {team}</a>)}
+    {hit.tournament&&<a className="chip tournament" href={tournamentLink(hit.tournament)}>🏆 {hit.tournament}</a>}
+    {players.map(p=><a key={p.player_id} className="chip player" href={playerLink(p.player_id)}>{(p.name??p.player_id).split(' (')[0]}</a>)}
+  </nav>}
+  </article>;
 }

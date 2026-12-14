@@ -64,7 +64,7 @@ export function DocumentView({doc: original,close}:{doc:Doc;close:()=>void}) {
       <section className="match-summary" aria-label="Підсумок"><h3>Про матч</h3><p lang="en">{summary}</p></section>
       {players.length>0&&<section aria-labelledby="player-title"><h3 id="player-title">Статистика зі джерела</h3><div className="player-records" lang="en">{players.map((player,index)=><p key={index}>{player}</p>)}</div></section>}
       <details className="document-details"><summary>Оригінальний текст документа</summary><p className="full-text" lang="en">{doc.text}</p></details>
-      <section className="document-source"><h3>Походження</h3><p>{doc.is_synthetic ? 'Синтетичний запис для демонстрації та навантаження.' : 'Локальний набір Counter-Strike Pro Matches · фактологічний опис англійською.'}</p>{doc.source_url && <a href={doc.source_url} target="_blank" rel="noreferrer">Переглянути датасет на Kaggle ↗<span className="sr-only"> (у новій вкладці)</span></a>}</section>
+      <section className="document-source"><h3>Походження</h3><p>{doc.is_synthetic ? 'Синтетичний запис для демонстрації та навантаження.' : 'Локальний набір Counter-Strike Pro Matches · Фактологічний опис англійською.'}</p>{doc.source_url && <a href={doc.source_url} target="_blank" rel="noreferrer">Переглянути датасет на Kaggle ↗<span className="sr-only"> (у новій вкладці)</span></a>}</section>
       <details className="document-details"><summary>Технічні дані</summary><dl><dt>ID документа</dt><dd>{doc.id}</dd><dt>Ключ джерела</dt><dd>{doc.source_id}</dd>{Object.entries(labels).filter(([key])=>key in m).map(([key,label])=><React.Fragment key={key}><dt>{label}</dt><dd>{shown(m[key])}</dd></React.Fragment>)}</dl></details>
     </div>
   </article>;

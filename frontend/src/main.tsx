@@ -8,6 +8,11 @@ import {Statistics} from './Statistics';
 import {PlayerProfiles} from './PlayerProfiles';
 import {Operations} from './Operations';
 import {OperatorSession, useOperator} from './OperatorAccess';
+import {ShadowRead} from './ShadowRead';
+import {StatisticsNav, Teams, Tournaments} from './Competitions';
+import {LiveTrends} from './Sparkline';
+import {RoutingComparison} from './RoutingComparison';
+import {HeroArt, type HeroKind} from './HeroArt';
 
 type Job = {id:string;status:string;total:number;attempted:number;inserted:number;duplicates:number;rejected:number;validation_rejected:number;backlog:number;target_rate:number;error?:string;updated_at:string};
 type Stats = {stored_documents:number;durable_documents_per_second:number;sampled_at:string};
@@ -15,8 +20,13 @@ const number = (value:number) => new Intl.NumberFormat('uk-UA',{maximumFractionD
 const statusName:Record<string,string> = {running:'Виконується',paused:'Призупинено',completed:'Завершено',failed:'Помилка',cancelled:'Скасовано'};
 const RATE_MIN=10, RATE_MAX=100000; // 0 means MAX: no pacing
 const rateValid = (value:number) => value===0||(Number.isInteger(value)&&value>=RATE_MIN&&value<=RATE_MAX);
+// The write-rate slider is logarithmic: 10, 100, 1 000, 10 000 and 100 000 док/с sit at equal distances.
+const SLIDER_STEPS=1000;
+const sliderToRate=(position:number)=>{const raw=10**(1+4*position/SLIDER_STEPS);const unit=raw>=1000?100:raw>=100?10:1;return Math.min(RATE_MAX,Math.max(RATE_MIN,Math.round(raw/unit)*unit));};
+const rateToSlider=(rate:number)=>Math.round((Math.log10(Math.min(RATE_MAX,Math.max(RATE_MIN,rate)))-1)/4*SLIDER_STEPS);
 function RateField({label,value,onChange}:{label:string;value:number;onChange:(value:number)=>void}) {
-  return <><label>{label}<input type="number" min={RATE_MIN} max={RATE_MAX} disabled={value===0} value={value===0||Number.isNaN(value)?'':value} placeholder={value===0?'MAX':''} onChange={e=>onChange(Number(e.target.value)||NaN)}/></label>
+  return <><label className="rate-range">{label} (повзунок)<input type="range" min={0} max={SLIDER_STEPS} step={1} disabled={value===0} value={Number.isNaN(value)?0:rateToSlider(value||RATE_MIN)} aria-valuetext={value===0?'MAX':`${value} док/с`} onChange={e=>onChange(sliderToRate(Number(e.target.value)))}/></label>
+    <label>{label}<input type="number" min={RATE_MIN} max={RATE_MAX} disabled={value===0} value={value===0||Number.isNaN(value)?'':value} placeholder={value===0?'MAX':''} onChange={e=>onChange(Number(e.target.value)||NaN)}/></label>
     <label className="rate-max"><input type="checkbox" checked={value===0} onChange={e=>onChange(e.target.checked?0:100)}/>MAX</label></>;
 }
 async function api(path:string, options:RequestInit = {}) {
@@ -24,26 +34,27 @@ async function api(path:string, options:RequestInit = {}) {
   try { response = await fetch('/api/v1'+path, options); } catch(e) { if((e as Error).name==='AbortError')throw e; throw new Error('Немає зв’язку із сервером. Перевірте підключення та спробуйте ще раз.'); }
   const data = await response.json().catch(() => ({detail:'Сервер повернув некоректну відповідь'}));
   if (!response.ok) {
-    const messages:Record<number,string>={401:'Невірний токен. Натисніть «Вийти» та введіть токен з локального налаштування.',404:'Запис не знайдено. Оновіть список і спробуйте ще раз.',409:'Стан завдання вже змінився. Оновіть дані та повторіть дію.',422:'Перевірте значення полів, діапазон дат і темп від 10 до 5000 цілих документів/с.'};
+    const messages:Record<number,string>={401:'Невірний токен. Натисніть «Вийти» та введіть токен з локального налаштування.',404:'Запис не знайдено. Оновіть список і спробуйте ще раз.',409:'Стан завдання вже змінився. Оновіть дані та повторіть дію.',422:'Перевірте значення полів, діапазон дат і темп від 10 до 100 000 цілих документів/с (або MAX).'};
     throw new Error(response.status>=500?'Сервіс тимчасово недоступний. Спробуйте ще раз після відновлення зв’язку.':messages[response.status]||'Не вдалося виконати запит. Спробуйте ще раз.');
   }
   return data;
 }
 
 function App() {
-  type View = 'corpus'|'search'|'statistics'|'players'|'imports'|'distributed'|'operations';
-  const fromHash = ():View => (['search','statistics','players','imports','distributed','operations'] as View[]).find(v=>location.hash.split('?')[0]==='#'+v) ?? 'corpus';
+  type View = 'corpus'|'search'|'statistics'|'players'|'tournaments'|'teams'|'imports'|'distributed'|'operations';
+  const fromHash = ():View => (['search','statistics','players','tournaments','teams','imports','distributed','operations'] as View[]).find(v=>location.hash.split('?')[0]==='#'+v) ?? 'corpus';
   const [view,setViewState] = useState<View>(fromHash);
   const setView = (next:View) => { setViewState(next); history.replaceState(null,'',next==='corpus'?location.pathname+location.search:'#'+next); };
   useEffect(() => { const sync=()=>setViewState(fromHash()); addEventListener('hashchange',sync); return ()=>removeEventListener('hashchange',sync); },[]);
   const [stats,setStats] = useState<Stats|null>(null);
   const [statsError,setStatsError] = useState('');
-  const statisticsView = view === 'statistics' || view === 'players';
+  const statisticsView = view === 'statistics' || view === 'players' || view === 'tournaments' || view === 'teams';
   const showOperationalMetrics = !statisticsView && view !== 'operations';
-  const section = {corpus:'КОРПУС',search:'ПОШУК',statistics:'СТАТИСТИКА',players:'СТАТИСТИКА',imports:'ІМПОРТ',
-    distributed:'РОЗПОДІЛЕНІ ЗАПИТИ',operations:'ЖУРНАЛ'}[view];
+  const section = {corpus:'КОРПУС',search:'ПОШУК',statistics:'СТАТИСТИКА',players:'СТАТИСТИКА',tournaments:'СТАТИСТИКА',teams:'СТАТИСТИКА',imports:'ІМПОРТ',
+    distributed:'РОЗПОДІЛЕНІ ЗАПИТИ',operations:'ЖУРНАЛ І КЛАСТЕР'}[view];
   const title = {corpus:'Кожен матч має історію.',search:'Знайти за словом, а не за точною назвою.',statistics:'Статистика матчів',
-    players:'Профілі гравців',imports:'Від джерела до архіву.',distributed:'Один запит — три шарди.',operations:'Журнал оператора'}[view];
+    players:'Профілі гравців',tournaments:'Турніри',teams:'Команди',imports:'Від джерела до архіву.',distributed:'Один запит — усі шарди.',operations:'Журнал і стан кластера'}[view];
+  const art:HeroKind = statisticsView?'bracket':({corpus:'radar',search:'crosshair',imports:'pipeline',distributed:'cluster',operations:'replica'} as Record<string,HeroKind>)[view];
   useEffect(() => {
     if(!showOperationalMetrics)return;
     let stopped=false; let timer:ReturnType<typeof setTimeout>; const abort=new AbortController();
@@ -56,21 +67,23 @@ function App() {
       <div className="nav-label">РОБОЧИЙ ПРОСТІР</div><nav aria-label="Основна навігація">
       <button className={view==='corpus'?'active':''} onClick={()=>setView('corpus')}><span>▦</span> Корпус документів</button>
       <button className={view==='search'?'active':''} onClick={()=>setView('search')}><span>⌕</span> Повнотекстовий пошук</button>
-      <button className={statisticsView?'active':''} aria-current={view==='statistics'?'page':view==='players'?'location':undefined} onClick={()=>setView('statistics')}><span aria-hidden="true">▥</span> Статистика</button>
+      <button className={statisticsView?'active':''} aria-current={view==='statistics'?'page':statisticsView?'location':undefined} onClick={()=>setView('statistics')}><span aria-hidden="true">▥</span> Статистика</button>
       <button className={view==='imports'?'active':''} onClick={()=>setView('imports')}><span>↳</span> Імпорт та моніторинг</button>
       <button className={view==='distributed'?'active':''} onClick={()=>setView('distributed')}><span>⇶</span> Розподілені запити</button>
       <button className={view==='operations'?'active':''} onClick={()=>setView('operations')}><span aria-hidden="true">☷</span> Журнал</button></nav>
-      <div className="side-note"><span className="dot"/> Локальний архів<p>Історія матчів.<br/>Дані з перевіреним походженням.</p><small>КУРСОВИЙ ПРОЄКТ · ЕТАПИ 9–12</small></div>
+      <div className="side-note"><span className="dot"/> Локальний архів<p>Історія матчів.<br/>Дані з перевіреним походженням.</p><small>КУРСОВИЙ ПРОЄКТ</small></div>
     </aside>
-    <main><header><span>РОБОЧИЙ ПРОСТІР / {section}</span><span className="tag">CS / DATA EXPLORER</span></header>
-      <section className="intro"><div className="eyebrow">COUNTER-STRIKE / MATCH RECORDS</div><h1>{title}</h1>
-        {showOperationalMetrics&&<p>{view==='corpus'?'Досліджуйте матчі та карти. Знаходьте факти, команди й результати в одному місці.':view==='search'?'Повнотекстовий пошук Elasticsearch по всіх 100 000 документах: ранжування за релевантністю, підсвічені збіги та фільтри за корпусом, типом і картою.':view==='imports'?'Керуйте завантаженням корпусу та стежте за фактично збереженими даними.':'Map-Reduce агрегація по всьому корпусу: часткові підсумки на кожному шарді, злиття в один результат і план виконання.'}</p>}
+    <main><div className="page"><header><span>РОБОЧИЙ ПРОСТІР / {section}</span><span className="tag">CS / DATA EXPLORER</span></header>
+      <section className="intro"><div className="intro-text"><div className="eyebrow">COUNTER-STRIKE / MATCH RECORDS</div><h1>{title}</h1>
+        {showOperationalMetrics&&<p>{view==='corpus'?'Досліджуйте матчі та карти. Знаходьте факти, команди й результати в одному місці.':view==='search'?'Повнотекстовий пошук Elasticsearch по всіх 100 000 документах: ранжування за релевантністю, підсвічені збіги та фільтри за корпусом, типом і картою.':view==='imports'?'Керуйте завантаженням корпусу та стежте за фактично збереженими даними.':'Map-Reduce агрегація по всьому корпусу: часткові підсумки на кожному шарді, злиття в один результат і план виконання.'}</p>}</div>
+        <HeroArt kind={art}/>
       </section>
-      {showOperationalMetrics&&<section className="metrics" aria-label="Статистика корпусу"><div><span>ДОКУМЕНТІВ У БАЗІ</span><strong>{stats?number(stats.stored_documents):'—'}</strong><small>Підтверджені записи</small></div><div><span>ШВИДКІСТЬ ЗАПИСУ</span><strong>{stats?number(stats.durable_documents_per_second):'—'} <em>док/с</em></strong><small>Середнє за останні 10 секунд</small></div><div><span>ОСТАННЄ ОНОВЛЕННЯ</span><strong className="clock">{stats?new Date(stats.sampled_at).toLocaleTimeString('uk-UA'):'—'}</strong><small>{statsError?'Зв’язок перервано · дані можуть бути застарілими':'Автоматичне оновлення щосекунди'}</small></div></section>}
+      {showOperationalMetrics&&<section className="metrics" aria-label="Статистика корпусу"><div><span>ДОКУМЕНТІВ У БАЗІ</span><strong>{stats?number(stats.stored_documents):'—'}</strong><small>Підтверджені записи</small></div><div><span>ШВИДКІСТЬ ЗАПИСУ</span><strong>{stats?number(stats.durable_documents_per_second):'—'} <em>док/с</em></strong><small>Середнє за останні 10 секунд</small></div><div><span>ОСТАННЄ ОНОВЛЕННЯ</span><strong className="clock">{stats?new Date(stats.sampled_at).toLocaleTimeString('uk-UA'):'—'}</strong><small>{statsError?'Зв’язок перервано · Дані можуть бути застарілими':'Автоматичне оновлення щосекунди'}</small></div></section>}
       {showOperationalMetrics&&statsError&&<div role="alert" className="error">Статистика недоступна: {statsError}</div>}
-      {view==='corpus'?<Corpus/>:view==='search'?<Search/>:view==='imports'?<Imports/>:view==='statistics'?<Statistics/>:view==='players'?<PlayerProfiles/>:view==='operations'?<Operations/>:<Distributed/>}
+      {statisticsView&&<StatisticsNav view={view}/>}
+      {view==='corpus'?<Corpus/>:view==='search'?<Search/>:view==='imports'?<><Imports/><LiveTrends/><ShadowRead/></>:view==='statistics'?<Statistics/>:view==='players'?<PlayerProfiles/>:view==='tournaments'?<Tournaments/>:view==='teams'?<Teams/>:view==='operations'?<Operations/>:<><Distributed/><RoutingComparison/></>}
       <footer><span>CS ARCHIVE</span><span>Фактологічні описи сформовано з локального датасету Kaggle.</span></footer>
-    </main></div>;
+    </div></main></div>;
 }
 function Corpus(){
   const [filters,setFilters]=useState({q:'',document_type:'',team:'',tournament:'',date_from:'',date_to:''});
@@ -93,7 +106,7 @@ function Corpus(){
       <div className="filters"><label>Тип документа<select {...field('document_type')}><option value="">Усі документи</option><option value="series">Підсумки матчів</option><option value="map">Окремі карти</option></select></label><label>Команда<input {...field('team')} placeholder="Точна назва" maxLength={200}/></label><label>Турнір<input {...field('tournament')} placeholder="Точна назва" maxLength={200}/></label><label>Від<input type="date" {...field('date_from')}/></label><label>До<input type="date" {...field('date_to')} min={filters.date_from}/></label></div>
       <div className="filter-help"><p>Команда й турнір — точні назви. Якщо не пам’ятаєте назву, скористайтеся пошуком у тексті.</p><button type="button" onClick={()=>{setFilters({q:'',document_type:'',team:'',tournament:'',date_from:'',date_to:''});setApplied('');setPage(1);setRefresh(v=>v+1);}}>Скинути фільтри</button></div>
     </form>
-    <div className="results-heading" aria-live="polite"><span>{loading?'Завантаження…':`${number(data.total)} документів`}</span><small>Пошук буквального фрагмента · без ранжування</small></div>
+    <div className="results-heading" aria-live="polite"><span>{loading?'Завантаження…':`${number(data.total)} документів`}</span><small>Пошук буквального фрагмента · Без ранжування</small></div>
     {error&&<div className="error" role="alert">{error} <button onClick={()=>setRefresh(v=>v+1)}>Повторити запит</button></div>}
     {!loading&&!error&&data.items.length===0&&<div className="empty"><span>⌕</span><h3>Документів не знайдено</h3><p>Змініть фільтри або завантажте корпус на сторінці імпорту.</p></div>}
     <div className="documents" aria-busy={loading}>{!error&&data.items.map(doc=><button className="document" key={doc.id} onClick={()=>void open(doc.id)} disabled={loading||opening}>
@@ -118,14 +131,14 @@ function Imports(){
   async function start(){setBusy(true);setNotice('');startKey.current??=crypto.randomUUID();try{await api('/replays',{method:'POST',headers:{...headers(),'Idempotency-Key':startKey.current},body:JSON.stringify({snapshot_id:snapshot,target_rate:rate})});startKey.current=null;setPage(1);setNotice('Завдання створено.');}catch(e){setNotice('Помилка запуску: '+(e as Error).message);}finally{setBusy(false);}}
   return <section className="panel"><div className="panel-title"><h2>Керування імпортом</h2><span className="pill">ОПЕРАТОР</span></div>
     {!token?<form className="auth" onSubmit={e=>{e.preventDefault();setToken(draft);setDraft('');}}><h3>Доступ оператора</h3><p>Введіть токен зі свого локального налаштування. Він зберігається лише в пам’яті цієї сторінки.</p><label>Токен<input type="password" required minLength={24} value={draft} onChange={e=>setDraft(e.target.value)} autoComplete="off"/></label><button className="primary">Підключитися →</button></form>:<>
-      <div className="import-form"><label>Підготовлений набір<select value={snapshot} onChange={e=>{setSnapshot(e.target.value);startKey.current=null;}}>{snapshots.map(s=><option key={s.id} value={s.id}>{s.id} · {number(s.documents)} документів{s.is_synthetic?" · синтетичні (навантажувальні)":""}</option>)}</select></label><RateField label="Цільовий темп, док/с" value={rate} onChange={value=>{setRate(value);startKey.current=null;}}/><button className="primary" disabled={busy||!snapshots.length||!rateValid(rate)} onClick={()=>void start()}>Почати імпорт ↗</button><button onClick={()=>{setToken('');setJobs([]);setSnapshots([]);setError('');setNotice('');setPage(1);setTotal(0);}}>Вийти</button></div>
+      <div className="import-form"><label>Підготовлений набір<select value={snapshot} onChange={e=>{setSnapshot(e.target.value);startKey.current=null;}}>{snapshots.map(s=><option key={s.id} value={s.id}>{s.id} · {number(s.documents)} документів{s.is_synthetic?" · Синтетичні (навантажувальні)":""}</option>)}</select></label><RateField label="Цільовий темп, док/с" value={rate} onChange={value=>{setRate(value);startKey.current=null;}}/><button className="primary" disabled={busy||!snapshots.length||!rateValid(rate)} onClick={()=>void start()}>Почати імпорт ↗</button><button onClick={()=>{setToken('');setJobs([]);setSnapshots([]);setError('');setNotice('');setPage(1);setTotal(0);}}>Вийти</button></div>
       <p className="hint">Повторний запуск перевіряє той самий корпус без створення дублікатів. Пауза не скасовує вже відправлені пакети.</p>
       {error&&<div className="error" role="alert">{error}</div>}{notice&&<div className="notice" role="status">{notice}</div>}
       {!jobs.length&&!error&&<div className="empty"><h3>Архів починається з першого імпорту</h3><p>Оберіть набір і запустіть завантаження.</p></div>}
       {jobs.map(job=><article className="job" key={job.id}><div className="job-header"><div><span className="eyebrow">ЗАВДАННЯ {job.id.slice(0,8)}</span><h3>{number(job.inserted+job.duplicates+job.rejected)} / {number(job.total)} документів</h3></div><span className={'status '+job.status}>{statusName[job.status]}</span></div><progress aria-label={'Прогрес завдання '+job.id.slice(0,8)} max={Math.max(1,job.total)} value={job.inserted+job.duplicates+job.rejected}/>
         <div className="job-stats">{[['Спроби',job.attempted],['Нові записи',job.inserted],['Дублікати',job.duplicates],['Відхилено',job.rejected],['Відхилено CSV',job.validation_rejected],['У черзі / обробці',job.backlog]].map(([name,value])=><div key={name}><span>{name}</span><strong>{number(Number(value))}</strong></div>)}</div>
         {job.error&&<p className="error">{job.error} Повторіть імпорт новим завданням після усунення причини.</p>}
-        {(job.status==='running'||job.status==='paused')&&<div className="job-controls"><RateField label="Темп, док/с" value={rates[job.id]??job.target_rate} onChange={value=>setRates({...rates,[job.id]:value})}/><button disabled={busy||!rateValid(rates[job.id]??job.target_rate)} onClick={()=>void action('/replays/'+job.id+'/rate','PATCH',{target_rate:rates[job.id]??job.target_rate})}>Застосувати</button><button disabled={busy} onClick={()=>void action('/replays/'+job.id+'/'+(job.status==='running'?'pause':'resume'))}>{job.status==='running'?'Ⅱ Призупинити':'▶ Продовжити'}</button></div>}
+        {(job.status==='running'||job.status==='paused')&&<div className="job-controls"><RateField label="Темп, док/с" value={rates[job.id]??job.target_rate} onChange={value=>setRates({...rates,[job.id]:value})}/><button disabled={busy||!rateValid(rates[job.id]??job.target_rate)} onClick={()=>void action('/replays/'+job.id+'/rate','PATCH',{target_rate:rates[job.id]??job.target_rate})}>Застосувати</button><button disabled={busy} onClick={()=>void action('/replays/'+job.id+'/'+(job.status==='running'?'pause':'resume'))}>{job.status==='running'?'Ⅱ Призупинити':'▶ Продовжити'}</button><button className="danger" disabled={busy} onClick={()=>{if(confirm('Скасувати імпорт '+job.id.slice(0,8)+'? Уже збережені документи залишаться в архіві, решта пакетів не надсилатиметься.'))void action('/replays/'+job.id+'/cancel');}}>✕ Скасувати імпорт</button></div>}
       </article>)}
       {total>0&&<nav className="pagination" aria-label="Сторінки історії імпорту"><span>Сторінка {page} із {Math.max(1,Math.ceil(total/20))} · {number(total)} завдань</span><div><button disabled={page===1||listLoading} onClick={()=>setPage(p=>p-1)}>← Назад</button><button disabled={page*20>=total||listLoading} onClick={()=>setPage(p=>p+1)}>Далі →</button></div></nav>}
     </>}

@@ -134,7 +134,7 @@ export function Statistics() {
     {current?.data && (current.data.rows.length === 0
       ? <div className="empty"><h3>Немає даних для цього розділу</h3><p>Оберіть інший корпус або завантажте записи на сторінці імпорту.</p></div>
       : <div className="table-wrap"><table className="data-table">
-        <caption className="sr-only">{view.label} · {scope === 'kaggle-cs' ? 'реальні матчі' : 'синтетичні матчі'}</caption>
+        <caption className="sr-only">{view.label} · {scope === 'kaggle-cs' ? 'Реальні матчі' : 'Синтетичні матчі'}</caption>
         <thead><tr><th scope="col">{view.name}</th>{view.columns.map(column => (
           <th key={column.field} className="num" scope="col">{column.label}</th>
         ))}</tr></thead>
