@@ -236,33 +236,138 @@ def test_search_body_modes():
 
 
 def test_search_body_filters_highlight_and_facets():
-    body = build_search_body(FullTextQuery(q='s1mple', corpus_scope='kaggle-cs', include_synthetic=False,
-                                           document_type='map', map_name='Mirage', page=3, page_size=10))
-    assert body['query']['bool']['filter'] == [{'term': {'corpus_scope': 'kaggle-cs'}}, {'term': {'is_synthetic': False}},
-                                               {'term': {'document_type': 'map'}}]
-    assert body['post_filter'] == {'term': {'map_name': 'Mirage'}}  # map facet still lists every map
-    assert body['aggs']['document_type']['filter'] == {'term': {'map_name': 'Mirage'}}
-    assert body['from'] == 20 and body['size'] == 10 and body['track_total_hits'] is True
-    assert body['sort'][0] == {'_score': 'desc'} and body['highlight']['pre_tags'] == ['\ue000']
-    assert {'title', 'text', 'player_names', 'tournament'} <= set(body['highlight']['fields'])
+    first = build_search_body(FullTextQuery(q='s1mple', corpus_scope='kaggle-cs', include_synthetic=False,
+                                            document_type='map', map_name='Mirage', page=1, page_size=10))
+    assert first['query']['bool']['filter'] == [{'term': {'corpus_scope': 'kaggle-cs'}}, {'term': {'is_synthetic': False}},
+                                                {'term': {'document_type': 'map'}}]
+    assert first['post_filter'] == {'term': {'map_name': 'Mirage'}}  # map facet still lists every map
+    assert first['aggs']['document_type']['filter'] == {'term': {'map_name': 'Mirage'}}
+    assert first['sort'][0] == {'_score': 'desc'} and first['highlight']['pre_tags'] == ['\ue000']
+    assert set(first['highlight']['fields']) == {'title', 'text', 'player_names', 'tournament'}
     assert 'post_filter' not in build_search_body(FullTextQuery(q='x'))
     assert build_search_body(FullTextQuery(q='x'))['query']['bool']['filter'] == []
 
 
+def test_search_body_latency_budget():
+    """Step 7: bounded total count, one short fragment per shown field, facets only on the first page."""
+    from search_service.infrastructure.search.elasticsearch_documents import uses_request_cache
+    later = build_search_body(FullTextQuery(q='s1mple', map_name='Mirage', page=3, page_size=10))
+    assert later['from'] == 20 and later['size'] == 10 and later['track_total_hits'] == 1000
+    assert 'aggs' not in later and later['post_filter'] == {'term': {'map_name': 'Mirage'}}
+    highlight = later['highlight']
+    assert highlight['number_of_fragments'] == 1 and highlight['fragment_size'] == 160
+    assert highlight['fields']['text'] == {'no_match_size': 240}
+    assert all(options == {} for name, options in highlight['fields'].items() if name != 'text')
+    assert not {'team1', 'team2', 'map_name.text'} & set(highlight['fields'])  # the UI does not show them
+    excluded = later['_source']['excludes']
+    assert 'metadata.players.kills' in excluded and 'metadata.players' not in excluded
+    assert {'text', 'player_names'} <= set(excluded)  # the snippet comes from the highlighter
+    assert uses_request_cache(FullTextQuery(q='x', corpus_scope='kaggle-cs'))
+    assert uses_request_cache(FullTextQuery(q='x', map_name='Nuke'))
+    assert not uses_request_cache(FullTextQuery(q='x'))
+
+
+def test_search_requests_the_shard_request_cache_only_for_filtered_queries():
+    seen = []
+
+    def handler(request):
+        seen.append(dict(request.url.params))
+        return httpx.Response(200, json={'took': 1, 'hits': {'total': {'value': 0, 'relation': 'eq'}, 'hits': []}})
+    index = ElasticsearchDocumentIndex(url='http://es', client=httpx.AsyncClient(
+        base_url='http://es', transport=httpx.MockTransport(handler)))
+    asyncio.run(index.search(FullTextQuery(q='x', corpus_scope='kaggle-cs')))
+    asyncio.run(index.search(FullTextQuery(q='x')))
+    assert seen == [{'request_cache': 'true'}, {}]
+
+
+def test_snippet_comes_from_the_no_match_fragment_without_the_full_text():
+    source = {k: v for k, v in project(source_document()).items() if k not in ('text', 'player_names')}
+    opening = 'Natus Vincere played Vitality at IEM Katowice 2024. Map: Mirage. ' + 'x' * 160
+    response = {'hits': {'total': {'value': 2, 'relation': 'eq'}, 'hits': [
+        {'_id': 'plain', '_source': source, 'highlight': {'title': ['\ue000Vitality\ue001'], 'text': [opening]}},
+        {'_id': 'match', '_source': source, 'highlight': {'text': ['… \ue000Mirage\ue001 …']}}]}}
+    plain, match = parse_search_response(response)['hits']
+    assert set(plain['highlights']) == {'title'} and plain['snippet'] == opening + '…'
+    assert match['highlights']['text'] == ['… \ue000Mirage\ue001 …']
+
+
+def test_hits_link_players_by_id_without_their_statistics():
+    document = source_document(metadata={'players': [{'team': 1, 'player_id': 3289, 'name': 'd1Ledez'},
+                                                     {'team': 2, 'name': 'no id'}]})
+    response = {'hits': {'total': {'value': 1, 'relation': 'gte'}, 'hits': [{'_id': 'a', '_source': project(document)}]}}
+    parsed = parse_search_response(response)
+    assert parsed['total_relation'] == 'gte' and parsed['facets']['map_name'] == []  # page > 1: no aggregations
+    hit = parsed['hits'][0]
+    assert hit['players'] == [{'player_id': '3289', 'name': 'd1Ledez', 'team': 1}]
+    assert 'players' not in hit['metadata']
+
+
 def test_parse_search_response():
     response = {'took': 7, 'timed_out': False, '_shards': {'failed': 0},
-                'hits': {'total': {'value': 2, 'relation': 'eq'}, 'max_score': 9.5, 'hits': [
-                    {'_id': 'a', '_score': 9.5, '_source': {**project(source_document()), 'text': 'x' * 300},
+                'hits': {'total': {'value': 2, 'relation': 'eq'}, 'max_score': None, 'hits': [
+                    {'_id': 'a', '_score': None, '_source': {**project(source_document()), 'text': 'x' * 300},
                      'highlight': {'map_name.text': ['\ue000Mirage\ue001'], 'text': ['… \ue000Mirage\ue001 …']}}]},
                 'aggregations': {'map_name': {'buckets': [{'key': 'Mirage', 'doc_count': 2}]},
                                  'is_synthetic': {'doc_count': 2, 'values': {'buckets': [{'key': 0, 'key_as_string': 'false', 'doc_count': 2}]}},
                                  'corpus_scope': {'values': {'buckets': []}}, 'document_type': {'values': {'buckets': []}}}}
     parsed = parse_search_response(response)
     hit = parsed['hits'][0]
-    assert parsed['total'] == 2 and parsed['took_ms'] == 7 and parsed['max_score'] == 9.5
-    assert hit['score'] == 9.5 and set(hit['highlights']) == {'map_name', 'text'} and hit['snippet'].endswith('…')
+    assert parsed['total'] == 2 and parsed['took_ms'] == 7 and 'max_score' not in parsed
+    assert 'score' not in hit and set(hit['highlights']) == {'map_name', 'text'} and hit['snippet'].endswith('…')
     assert parsed['facets']['map_name'] == [{'value': 'Mirage', 'count': 2}]
     assert parsed['facets']['is_synthetic'] == [{'value': 'false', 'count': 2}]
+
+
+def test_relevance_is_expressed_by_order_not_by_score():
+    """The engine sorts by `_score desc` (no track_scores): a document whose title holds the query terms
+    (boosted fields) comes first, and the API keeps that order without exposing numbers."""
+    body = build_search_body(FullTextQuery(q='Vitality Mirage'))
+    assert body['sort'][0] == {'_score': 'desc'} and 'track_scores' not in body
+    fields = dict(f.split('^') if '^' in f else (f, '1') for f in body['query']['bool']['must'][0]['multi_match']['fields'])
+    assert float(fields['title']) > float(fields['text'])
+    in_title = source_document()
+    in_text_only = source_document(title='Spirit vs FaZe — PGL Major', text='Earlier that week Vitality played Mirage.')
+    response = {'took': 3, 'timed_out': False, '_shards': {'failed': 0},
+                'hits': {'total': {'value': 2, 'relation': 'eq'}, 'max_score': None, 'hits': [
+                    {'_id': 'title', '_score': None, 'sort': [12.1, 1, 'title'], '_source': project(in_title)},
+                    {'_id': 'text', '_score': None, 'sort': [4.3, 1, 'text'], '_source': project(in_text_only)}]},
+                'aggregations': {}}
+    hits = parse_search_response(response)['hits']
+    assert [h['id'] for h in hits] == ['title', 'text']
+    assert all(term in hits[0]['title'].lower() for term in ('vitality', 'mirage'))
+    assert all('score' not in h for h in hits)
+
+
+def test_index_v2_stems_text_but_not_names():
+    from search_service.infrastructure.search.elasticsearch_documents import INDEX
+    analysis = INDEX_DEFINITION['settings']['analysis']
+    assert INDEX == 'cs-documents-v2'
+    assert analysis['filter']['cs_light_english'] == {'type': 'stemmer', 'language': 'light_english'}
+    assert analysis['analyzer']['cs_text']['filter'][-1] == 'cs_light_english'
+    assert 'cs_light_english' not in analysis['analyzer']['cs_name']['filter']
+    properties = INDEX_DEFINITION['mappings']['properties']
+    assert properties['title']['analyzer'] == properties['text']['analyzer'] == 'cs_text'
+    for name in ('team1', 'team2', 'winner_team', 'tournament', 'player_names'):
+        assert properties[name]['analyzer'] == 'cs_name'
+    assert properties['map_name']['fields']['text']['analyzer'] == 'cs_name'
+
+
+def test_recreate_drops_every_index_behind_the_alias():
+    async def scenario():
+        seen = []
+        def handler(request):
+            seen.append((request.method, request.url.path))
+            if request.method == 'GET':
+                return httpx.Response(200, json={'cs-documents-v1': {'aliases': {'cs-documents': {}}}})
+            if request.method == 'HEAD':
+                return httpx.Response(404)
+            return httpx.Response(200, json={'acknowledged': True})
+        index = ElasticsearchDocumentIndex(url='http://es', client=httpx.AsyncClient(
+            base_url='http://es', transport=httpx.MockTransport(handler)))
+        assert (await index.recreate_index())['index'] == 'cs-documents-v2'
+        assert ('DELETE', '/cs-documents-v1') in seen and ('DELETE', '/cs-documents-v2') in seen
+        assert seen[-1] == ('PUT', '/cs-documents-v2')
+    asyncio.run(scenario())
 
 
 def test_adapter_maps_transport_failures_to_unavailable():
@@ -285,7 +390,7 @@ def test_adapter_maps_transport_failures_to_unavailable():
         fresh = ElasticsearchDocumentIndex(url='http://es', client=httpx.AsyncClient(
             base_url='http://es', transport=httpx.MockTransport(created)))
         assert (await fresh.ensure_index())['created'] is True
-        assert seen == [('HEAD', '/_alias/cs-documents'), ('PUT', '/cs-documents-v1')]
+        assert seen == [('HEAD', '/_alias/cs-documents'), ('PUT', '/cs-documents-v2')]
     asyncio.run(scenario())
 
 
@@ -305,7 +410,7 @@ class FakeIndex:
         return {'status': 'ok', 'documents': 100000}
 
 
-FOUND = {'hits': [{'id': 'a', 'score': 3.2}], 'total': 1, 'timed_out': False, 'failed_shards': 0, 'took_ms': 4}
+FOUND = {'hits': [{'id': 'a', 'title': 'Vitality vs G2 — Mirage'}], 'total': 1, 'timed_out': False, 'failed_shards': 0, 'took_ms': 4}
 EMPTY = {'hits': [], 'total': 0, 'timed_out': False, 'failed_shards': 0, 'took_ms': 1}
 
 
@@ -364,10 +469,69 @@ def test_stand_search_found_filtered_and_empty():
     found = get('/api/v1/search', q='Mirage', document_type='map', include_synthetic='false')
     assert found['status'] == 'found' and found['total'] > 0
     assert all(h['is_synthetic'] is False and h['map_name'] == 'Mirage' for h in found['hits'])
-    assert found['hits'][0]['score'] >= found['hits'][-1]['score'] and found['hits'][0]['highlights']
+    assert 'score' not in found['hits'][0] and 'max_score' not in found and found['hits'][0]['highlights']
+    ranked = get('/api/v1/search', q='Vitality Mirage', include_synthetic='false')
+    assert all(term in ranked['hits'][0]['title'].lower() for term in ('vitality', 'mirage'))
     synthetic = get('/api/v1/search', q='Synthetic Team', corpus_scope='synthetic-cs')
     assert synthetic['total'] > 0 and all(h['is_synthetic'] for h in synthetic['hits'])
     assert get('/api/v1/search', q='qwxzvj nonexistent', mode='all')['status'] == 'empty'
+
+
+def operator_call(method, path, body=None):
+    token = os.environ.get('OPERATOR_TOKEN', '')
+    if len(token) < 24:
+        pytest.skip('set OPERATOR_TOKEN to edit a document on the stand')
+    request = urllib.request.Request(STAND + path, method=method, data=json.dumps(body).encode() if body else None,
+                                     headers={'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'})
+    with urllib.request.urlopen(request, timeout=20) as response:
+        return json.loads(response.read())
+
+
+def wait_for_search(marker, predicate, seconds=30.0):
+    import time
+    deadline, result = time.monotonic() + seconds, None
+    while time.monotonic() < deadline:
+        result = get('/api/v1/search', q=marker, mode='all', corpus_scope='synthetic-cs')
+        if predicate(result):
+            return result
+        time.sleep(0.5)
+    return result
+
+
+@pytest.mark.integration
+@stand
+def test_stand_search_finds_a_freshly_edited_marker_and_highlights_it():
+    """Positive: an edited synthetic-cs document carries `marker-<uuid>`; once indexed (search.index event, refresh=true)
+    search returns exactly that document with the marker highlighted. The original text is restored afterwards."""
+    from search_service.infrastructure.search.elasticsearch_documents import HIGHLIGHT_POST, HIGHLIGHT_PRE
+    listing = get('/api/v1/documents', corpus_scope='synthetic-cs', page_size=1, page=1 + uuid4().int % 50)
+    original = get(f"/api/v1/documents/{listing['items'][0]['id']}")
+    token = uuid4().hex
+    marker = f'marker-{token}'
+    edited = operator_call('PATCH', f"/api/v1/documents/{original['id']}",
+                           {'version': original['version'], 'title': original['title'],
+                            'text': f"{original['text'][:15_000]} {marker}"})
+    try:
+        assert edited['index_queued'] is True
+        found = wait_for_search(marker, lambda result: result['total'] == 1)
+        assert found['status'] == 'found' and found['total'] == 1
+        [hit] = found['hits']
+        assert hit['id'] == original['id']
+        fragments = ' '.join(fragment for values in hit['highlights'].values() for fragment in values)
+        assert HIGHLIGHT_PRE + token + HIGHLIGHT_POST in fragments
+    finally:
+        operator_call('PATCH', f"/api/v1/documents/{original['id']}",
+                      {'version': edited['document']['version'], 'title': original['title'], 'text': original['text']})
+    assert wait_for_search(marker, lambda result: result['status'] == 'empty')['status'] == 'empty'
+
+
+@pytest.mark.integration
+@stand
+def test_stand_search_for_a_missing_marker_is_an_empty_200():
+    url = STAND + '/api/v1/search?' + urllib.parse.urlencode({'q': f'marker-{uuid4().hex}', 'mode': 'all'})
+    with urllib.request.urlopen(url, timeout=20) as response:
+        status, result = response.status, json.loads(response.read())
+    assert status == 200 and result['status'] == 'empty' and result['hits'] == [] and result['total'] == 0
 
 
 def test_highlight_markers_survive_lucene_fragment_trim():

@@ -8,7 +8,7 @@ from .search_hit_dto import SearchHitDTO
 
 @dataclass(frozen=True, kw_only=True)
 class SearchResultDTO:
-    """Typed application boundary data."""
+    """Typed application boundary data. `hits` are already in relevance order (no max_score)."""
 
     hits: tuple[SearchHitDTO, ...]
     total: int

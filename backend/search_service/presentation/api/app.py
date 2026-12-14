@@ -81,4 +81,6 @@ async def search(q: str = Query('', max_length=200), mode: str = Query('all', ma
                               page=page, page_size=page_size)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    return await app.state.controller.search(query, cache=cache)
+    # The result is plain JSON data (from Elasticsearch or the Redis cache): serialised directly, without
+    # FastAPI's jsonable_encoder walk over every hit (~35 KB per page).
+    return JSONResponse(await app.state.controller.search(query, cache=cache))

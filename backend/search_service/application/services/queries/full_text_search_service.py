@@ -53,7 +53,8 @@ class FullTextSearchService:
 
     async def _record(self, query, started, status, total, hit) -> float:
         elapsed = round((time.perf_counter() - started) * 1000, 1)
-        log.info('Search status=%s results=%s cache_hit=%s elapsed_ms=%s', status, total, hit, elapsed)
+        log.info('Search q=%r mode=%s status=%s results=%s cache_hit=%s elapsed_ms=%s',
+                 query.text[:80], query.mode, status, total, hit, elapsed)
         if self.state:
             await self.state.record({'q': query.text, 'mode': query.mode, 'status': status, 'total': total,
                                      'cache_hit': hit, 'elapsed_ms': elapsed,

@@ -2,9 +2,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from search_service.domain.services.query_normalization_policy import QueryNormalizationPolicy
+
 SEARCH_MODES = ('all', 'any', 'phrase', 'fuzzy')
 SCOPES = ('all', 'kaggle-cs', 'synthetic-cs')
 MAX_RESULT_WINDOW = 10_000
+POLICY = QueryNormalizationPolicy()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -50,9 +53,10 @@ class FullTextQuery:
         return (self.page - 1) * self.page_size
 
     def normalized(self) -> FullTextQuery:
-        # The engine's analyzer lowercases terms. Reorder only plain keyword tokens;
-        # punctuation (including nicknames) and ordered/fuzzy modes keep their original sequence.
-        words = self.text.split()
-        if self.mode in ('all', 'any') and all(word.isascii() and word.isalnum() for word in words):
-            return replace(self, q=' '.join(sorted(word.lower() for word in words)))
-        return replace(self, q=self.text)
+        """Canonical query sent to the engine: NFKC + casefold + edge punctuation removed; `all`/`any`
+        words deduplicated and sorted (any script), `phrase`/`fuzzy` keep their order."""
+        return replace(self, q=' '.join(POLICY.normalize(self.q, mode=self.mode)))
+
+    def cache_terms(self) -> tuple[str, ...]:
+        """Cache-key terms: the canonical words, light-stemmed in `all`/`any` modes."""
+        return POLICY.cache_terms(self.q, mode=self.mode)

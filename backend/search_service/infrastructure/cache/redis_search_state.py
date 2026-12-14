@@ -1,4 +1,11 @@
-"""Bounded search cache and recent query telemetry. Redis outages leave search available."""
+"""Bounded search cache and recent query telemetry. Redis outages leave search available.
+
+Cached results live 10 minutes: freshness comes from `cs:search:generation`, which every successful indexing
+bumps, so the TTL only bounds memory and the staleness after a failed bump. Under a stream of edits the bumps
+are coalesced to at most one per second (a Redis `SET NX PX` window shared by every search worker); a bump that
+falls inside the window is not lost: it is flushed once when the window closes (trailing edge).
+"""
+import asyncio
 from dataclasses import asdict
 import hashlib
 import json
@@ -10,23 +17,33 @@ from search_service.application.dtos.full_text_query import FullTextQuery
 
 
 GENERATION = 'cs:search:generation'
+GENERATION_WINDOW = 'cs:search:generation:window'
+GENERATION_PENDING = 'cs:search:generation:pending'
 HISTORY = 'cs:search:recent'
-CACHE_SECONDS = 25
+CACHE_SECONDS = 600
+COALESCE_MS = 1000
 HISTORY_LIMIT = 100
 HISTORY_SECONDS = 24 * 3600
+# v2: keys hash QueryNormalizationPolicy v2 terms (NFKC, casefold, any-script sorting, light stemming).
+KEY_PREFIX = 'cs:search:v2'
+
+
+def cache_digest(query: FullTextQuery) -> str:
+    material = {**asdict(query), 'q': query.cache_terms()}
+    return hashlib.sha256(json.dumps(material, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
 
 
 class RedisSearchState:
     def __init__(self, url: str):
         self.redis = Redis.from_url(url, decode_responses=True, socket_timeout=0.35, socket_connect_timeout=0.35)
+        self._trailing: asyncio.Task | None = None
 
     async def key(self, query: FullTextQuery) -> str | None:
         try:
             generation = await self.redis.get(GENERATION) or '0'
         except RedisError:
             return None
-        encoded = json.dumps(asdict(query), ensure_ascii=False, sort_keys=True).encode()
-        return f'cs:search:v1:{generation}:{hashlib.sha256(encoded).hexdigest()}'
+        return f'{KEY_PREFIX}:{generation}:{cache_digest(query)}'
 
     async def read(self, key: str) -> dict | None:
         try:
@@ -58,10 +75,28 @@ class RedisSearchState:
             return None
 
     async def invalidate(self) -> None:
+        """Leading-edge bump at most once per COALESCE_MS; bumps inside the window collapse into one trailing bump."""
         try:
-            await self.redis.incr(GENERATION)
+            if await self.redis.set(GENERATION_WINDOW, '1', nx=True, px=COALESCE_MS):
+                await self.redis.incr(GENERATION)
+                return
+            await self.redis.set(GENERATION_PENDING, '1', px=10 * COALESCE_MS)
+            remaining = await self.redis.pttl(GENERATION_WINDOW)
         except RedisError:
-            pass
+            return
+        if self._trailing is None or self._trailing.done():
+            # A small margin: the event loop may wake a timer up to one clock tick (~15 ms on Windows) early.
+            self._trailing = asyncio.create_task(self._flush(max(remaining, 1) / 1000 + 0.02))
+
+    async def _flush(self, delay: float) -> None:
+        await asyncio.sleep(delay)
+        try:
+            pending = await self.redis.getdel(GENERATION_PENDING)
+        except RedisError:
+            return
+        self._trailing = None
+        if pending:
+            await self.invalidate()  # opens the next window, or re-arms if another worker just opened it
 
     async def clear(self) -> None:
         async with self.redis.pipeline() as pipeline:
@@ -70,4 +105,6 @@ class RedisSearchState:
             await pipeline.execute()
 
     async def close(self) -> None:
+        while self._trailing and not self._trailing.done():
+            await self._trailing  # a pending bump must not be lost on shutdown (the flush may re-arm once)
         await self.redis.aclose()
