@@ -1,17 +1,26 @@
+import asyncio
 from contextlib import asynccontextmanager
 import logging
+import time
 from typing import Literal
 from uuid import UUID
-from fastapi import Depends, FastAPI, HTTPException, Path, Query
-from fastapi.responses import JSONResponse
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
+from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from pymongo.errors import PyMongoError
-from content_service.runtime import build_runtime, build_cluster_controller, build_distributed_controller, build_player_profiles
+from content_service.runtime import (build_runtime, build_cluster_controller, build_cluster_status,
+                                     build_distributed_controller, build_player_profiles, build_read_workload,
+                                     build_routing_comparison, build_tournaments)
 from content_service.application.dtos.document_query import DocumentQuery
 from content_service.application.dtos.distributed_query import DistributedAggregationQuery
 from content_service.application.ports.corpus_store import DocumentNotEditable, EditConflict, StoreUnavailable
 from contracts.operator_access import operator
-from contracts.live_logs import LEVELS, SERVICES, capture_live_logs, log_directory, read_logs, service_level, set_service_level
+from contracts.live_logs import (LEVELS, SERVICES, LogFollower, capture_live_logs, log_directory, read_logs, service_level,
+                                 set_service_level, sse_event)
+
+STREAM_POLL_SECONDS = 0.25
+STREAM_HEARTBEAT_SECONDS = 15.0
+STREAM_BACKLOG = 50
 
 @asynccontextmanager
 async def lifespan(app):
@@ -20,12 +29,17 @@ async def lifespan(app):
         app.state.controller = controller
         app.state.commands = commands
         app.state.distributed = build_distributed_controller(client)
-        app.state.cluster = build_cluster_controller(client)
+        cluster = build_cluster_status(client)
+        app.state.cluster = build_cluster_controller(cluster)
         app.state.players = build_player_profiles(client)
+        app.state.tournaments = build_tournaments(client)
+        app.state.routing = build_routing_comparison(client)
+        app.state.read_load_commands, app.state.read_load = await build_read_workload(client)
         app.state.client = client
         try:
             yield
         finally:
+            await cluster.close()
             await client.close()
 
 app = FastAPI(title='Content API', lifespan=lifespan)
@@ -88,14 +102,51 @@ class LogLevelBody(BaseModel):
 
 @app.get('/api/v1/logs', dependencies=[Depends(operator)])
 def logs(service: str | None = None, level: str | None = None, q: str = Query('', max_length=120),
-         limit: int = Query(75, ge=1, le=150)):
+         limit: int = Query(75, ge=1, le=150), exact: bool = False):
+    """`level` selects that level and above; `exact=true` restores the exact-match filter."""
+    directory = _log_filters(service, level)
+    return {'items': read_logs(directory, service, level, q, limit, exact),
+            'levels': {name: service_level(directory, name) for name in SERVICES}}
+
+
+def _log_filters(service: str | None, level: str | None):
     directory = log_directory()
     if directory is None:
         raise HTTPException(503, 'Live logs are unavailable')
     if (service and service not in SERVICES) or (level and level not in LEVELS):
         raise HTTPException(422, 'Unknown log service or level')
-    return {'items': read_logs(directory, service, level, q, limit),
-            'levels': {name: service_level(directory, name) for name in SERVICES}}
+    return directory
+
+
+@app.get('/api/v1/logs/stream', dependencies=[Depends(operator)])
+async def stream_logs(request: Request, service: str | None = None, level: str | None = None,
+                      q: str = Query('', max_length=120), exact: bool = False,
+                      backlog: int = Query(STREAM_BACKLOG, ge=0, le=150)):
+    """Server-Sent Events: the last `backlog` matching records, then every new record as soon as a process writes it.
+    Each event is `data: <json record>`; a `: ping` comment every 15 s keeps proxies from closing an idle stream."""
+    directory = _log_filters(service, level)
+    follower = LogFollower(directory, service, level, q, exact)
+    initial = read_logs(directory, service, level, q, backlog, exact) if backlog else []
+
+    async def events():
+        yield 'retry: 2000\n\n'
+        yield sse_event({'levels': {name: service_level(directory, name) for name in SERVICES}}, 'levels')
+        for record in reversed(initial):
+            yield sse_event(record)
+        quiet_since = time.monotonic()
+        while not await request.is_disconnected():
+            records = await asyncio.to_thread(follower.poll)
+            for record in records:
+                yield sse_event(record)
+            if records:
+                quiet_since = time.monotonic()
+            elif time.monotonic() - quiet_since >= STREAM_HEARTBEAT_SECONDS:
+                quiet_since = time.monotonic()
+                yield ': ping\n\n'
+            await asyncio.sleep(STREAM_POLL_SECONDS)
+
+    return StreamingResponse(events(), media_type='text/event-stream',
+                             headers={'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'})
 
 
 @app.patch('/api/v1/logs/{service}/level', dependencies=[Depends(operator)])
@@ -128,10 +179,63 @@ async def player(player_id: str = Path(min_length=1, max_length=64)):
         raise HTTPException(404, 'Player not found in the factual corpus')
     return profile
 
+@app.get('/api/v1/corpus/tournaments')
+async def tournaments(q: str = Query('', max_length=100)):
+    """Tournaments of the factual corpus: series, maps, teams and dates (50 latest matching)."""
+    return await app.state.tournaments.list_tournaments(q)
+
+
+@app.get('/api/v1/corpus/tournaments/{name:path}')
+async def tournament(name: str = Path(min_length=1, max_length=200)):
+    """Participants with their records, champion (winner of the last series), map pool and dates."""
+    summary = await app.state.tournaments.tournament(name)
+    if summary is None:
+        raise HTTPException(404, 'Tournament not found in the factual corpus')
+    return summary
+
+
+@app.get('/api/v1/corpus/teams')
+async def teams(q: str = Query('', max_length=100)):
+    return await app.state.tournaments.list_teams(q)
+
+
+@app.get('/api/v1/corpus/teams/{name:path}')
+async def team(name: str = Path(min_length=1, max_length=200)):
+    """Line-up, win share by map, recent series and similar teams."""
+    profile = await app.state.tournaments.team(name)
+    if profile is None:
+        raise HTTPException(404, 'Team not found in the factual corpus')
+    return profile
+
+
+class ReadLoadBody(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    target_rate: int = Field(ge=0, le=2000, strict=True)
+
+
+@app.get('/api/v1/read-load')
+async def read_load():
+    """Shadow read workload: target rate and the last per-second samples of `content_service.read_load`."""
+    return await app.state.read_load.status()
+
+
+@app.patch('/api/v1/read-load', dependencies=[Depends(operator)])
+async def change_read_load(body: ReadLoadBody):
+    try:
+        return await app.state.read_load_commands.set_rate(body.target_rate)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
 @app.get('/api/v1/cluster/status')
 async def cluster_status():
     """Shard availability seen by mongos (and documents per shard while all shards are up)."""
     return await app.state.cluster.status()
+
+@app.get('/api/v1/distributed/routing-comparison')
+async def routing_comparison(samples: int = Query(50, ge=5, le=200)):
+    """Live p50/p95: point reads by the shard key (one shard) vs scatter-gather reads of the same documents."""
+    return await app.state.routing.compare(samples)
+
 
 @app.get('/api/v1/distributed/map-reduce')
 async def distributed_map_reduce(metric: str = Query('map_pool', max_length=32),

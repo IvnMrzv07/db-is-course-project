@@ -17,6 +17,7 @@ import time
 from string import ascii_lowercase, ascii_uppercase
 from bson.code import Code
 from content_service.application.dtos.distributed_query import TOP_METRICS, DistributedAggregationQuery
+from content_service.infrastructure.database.read_preference import WRITE_PATH
 
 SCOPES = ["kaggle-cs", "synthetic-cs"]
 MAX_TIME_MS = 60_000
@@ -316,10 +317,21 @@ def summarize_explain(explain: dict) -> dict:
             "shards": [_shard_summary(name, body) for name, body in sorted((shards if sharded else {"local": explain}).items())]}
 
 
+def owned_documents(row: dict) -> int:
+    """Documents a shard owns: `$collStats` counts also orphans a chunk migration left on the donor until the range
+    deleter removes them (15 min by default), so `storageStats.numOrphanDocs` is subtracted."""
+    storage = row.get("storageStats")
+    if storage is None:
+        return _number(row.get("count", 0))
+    return _number(storage.get("count", 0)) - _number(storage.get("numOrphanDocs") or 0)
+
+
 class MongoDistributedAggregation:
-    def __init__(self, database):
+    def __init__(self, database, read_preference=WRITE_PATH):
+        # Map-reduce is read-only (inline output): routed by READ_PREFERENCE, a SECONDARY of every shard by default.
         self.db = database
-        self.documents = database.source_documents
+        self.read_preference = read_preference
+        self.documents = database.source_documents.with_options(read_preference=read_preference)
 
     async def count(self, query: DistributedAggregationQuery) -> int:
         return await self.documents.count_documents(build_match(query), maxTimeMS=MAX_TIME_MS)
@@ -336,7 +348,7 @@ class MongoDistributedAggregation:
         elif engine == "mapreduce":
             command = build_map_reduce(query)
             started = time.perf_counter()
-            result = await self.db.command({**command, "maxTimeMS": MAX_TIME_MS})
+            result = await self.db.command({**command, "maxTimeMS": MAX_TIME_MS}, read_preference=self.read_preference)
             elapsed = time.perf_counter() - started
             raw = result["results"]
             rows = [normalize(query.metric, doc["_id"], doc["value"]) for doc in raw]
@@ -347,14 +359,15 @@ class MongoDistributedAggregation:
             rows = rows[:query.limit]
         plan = None
         if query.explain:
-            explain = await self.db.command({"explain": command, "verbosity": "executionStats", "maxTimeMS": MAX_TIME_MS})
+            explain = await self.db.command({"explain": command, "verbosity": "executionStats", "maxTimeMS": MAX_TIME_MS},
+                                            read_preference=self.read_preference)
             plan = summarize_explain(explain)
         return {"engine": engine, "rows": rows, "elapsed_ms": round(elapsed * 1000, 1),
                 "groups_returned": len(raw), "plan": plan}
 
     async def topology(self) -> dict:
-        cursor = await self.documents.aggregate([{"$collStats": {"count": {}}}], maxTimeMS=MAX_TIME_MS)
+        cursor = await self.documents.aggregate([{"$collStats": {"storageStats": {}}}], maxTimeMS=MAX_TIME_MS)
         stats = await cursor.to_list()
         return {"sharded": any("shard" in row for row in stats),
-                "shards": sorted(({"shard": row.get("shard", "local"), "documents": _number(row.get("count", 0))}
+                "shards": sorted(({"shard": row.get("shard", "local"), "documents": owned_documents(row)}
                                   for row in stats), key=lambda row: row["shard"])}

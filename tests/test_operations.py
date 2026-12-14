@@ -90,9 +90,38 @@ def test_shard_commands_and_environment(tmp_path):
     for action, expected in (('kill', ('kill', '-s', 'SIGKILL', 'shard2')), ('start', ('start', 'shard2')), ('stop', ('stop', 'shard2'))):
         cs_ops.execute(stand, cs_ops.build_parser().parse_args(['shard', action, '2']))
         assert stand.calls[-1] == expected
+    with pytest.raises(cs_ops.OpsError):
+        cs_ops.shard_targets(stand, 'kill', 2, 'b')
     (tmp_path / '.env').write_text('# comment\nOPERATOR_TOKEN=secret\nSHARDED_HTTP_PORT=9000\n', encoding='utf-8')
     assert cs_ops.read_env(tmp_path / '.env') == {'OPERATOR_TOKEN': 'secret', 'SHARDED_HTTP_PORT': '9000'}
     assert cs_ops.read_env(tmp_path / 'missing') == {}
+
+
+class ReplicatedStand(FakeStand):
+    """cs-sharded-replicated: services shard1a..shard3c, PRIMARY of shard2-rs is shard2b."""
+
+    def __init__(self, primary='shard2b:27018'):
+        super().__init__(services=[f'shard{n}{m}' for n in (1, 2, 3) for m in 'abc'])
+        self.primary = primary
+
+    def api(self, method, path, body=None, headers=None):
+        self.calls.append((method, path, body))
+        members = [{'address': f'shard2{m}:27018', 'primary': f'shard2{m}:27018' == self.primary} for m in 'abc']
+        return {'shards': [{'id': 'shard2-rs', 'members': members}]}
+
+
+def test_replicated_shard_commands_target_the_primary_a_member_or_the_whole_set():
+    stand = ReplicatedStand()
+    run = lambda *arguments: cs_ops.execute(stand, cs_ops.build_parser().parse_args(['shard', *arguments]))
+    assert run('kill', '2')['services'] == ['shard2b'] and stand.calls[-1] == ('kill', '-s', 'SIGKILL', 'shard2b')
+    assert run('stop', '2', '--member', 'c')['services'] == ['shard2c']
+    assert run('stop', '2', '--member', 'all')['services'] == ['shard2a', 'shard2b', 'shard2c']
+    assert run('start', '2')['services'] == ['shard2a', 'shard2b', 'shard2c']
+    assert stand.calls[-1] == ('start', 'shard2a', 'shard2b', 'shard2c')
+    with pytest.raises(cs_ops.OpsError):
+        run('stop', '2', '--member', 'd')
+    with pytest.raises(cs_ops.OpsError):  # no PRIMARY during an election: the operator must name the member
+        cs_ops.execute(ReplicatedStand(primary=None), cs_ops.build_parser().parse_args(['shard', 'kill', '2']))
 
 
 def test_content_console_parses_load_jobs():
@@ -131,7 +160,7 @@ def test_sharded_stand_limits_memory_and_disk():
     for name in databases:  # unlimited caches would together take more than the Docker VM has
         assert '--wiredTigerCacheSizeGB' in services[name]['command'] and '--oplogSize' in services[name]['command']
     roles = {name: service['environment'].get('CONTENT_ROLES') for name, service in services.items() if name.startswith('content_')}
-    assert roles == {'content_api': None, 'content_worker': 'consume', 'content_dispatcher': 'dispatch'}
+    assert roles == {'content_api': None, 'content_worker': 'consume', 'content_dispatcher': 'dispatch', 'content_reader': None}
     for name, service in services.items():
         assert all(dependency in services for dependency in service.get('depends_on') or {})
         for volume in service.get('volumes', ()):
@@ -139,3 +168,42 @@ def test_sharded_stand_limits_memory_and_disk():
             assert source.startswith(('.', '/')) or source in stand['volumes'], (name, volume)
     # shard2 and shard3 may be scaled to zero: only the initialisation script waits for shards.
     assert not any(set(service.get('depends_on') or {}) & {'shard1', 'shard2', 'shard3'} for service in services.values())
+
+def test_sharded_replicated_stand_has_three_member_replica_sets_and_healthchecks():
+    yaml = pytest.importorskip('yaml')
+    with open('deploy/docker-compose.sharded-replicated.yml', encoding='utf-8') as source:
+        stand = yaml.safe_load(source)
+    services = stand['services']
+    sets = {}
+    for name, service in services.items():
+        command = service.get('command') or ['']
+        if command[0] == 'mongod':
+            assert '--wiredTigerCacheSizeGB' in command and '--oplogSize' in command, name
+            assert service['healthcheck'] and len(service['volumes']) == 1, name
+            sets.setdefault(command[command.index('--replSet') + 1], []).append(name)
+    assert sets == {'cfg-rs': ['cfg1', 'cfg2', 'cfg3'], 'shard1-rs': ['shard1a', 'shard1b', 'shard1c'],
+                    'shard2-rs': ['shard2a', 'shard2b', 'shard2c'], 'shard3-rs': ['shard3a', 'shard3b', 'shard3c']}
+    assert len({service['volumes'][0].split(':')[0] for name in sum(sets.values(), []) for service in [services[name]]}) == 12
+    for name in sets['shard3-rs']:
+        command = services[name]['command']
+        assert command[command.index('--wiredTigerCacheSizeGB') + 1] == '${WT_CACHE_GB:-0.25}', name
+        assert services['mongo_cluster_init']['depends_on'][name] == {'condition': 'service_healthy'}
+    assert {'mongos', 'content_api', 'content_worker', 'ingestion_api', 'ingestion_worker', 'web', 'rabbitmq',
+            'elasticsearch', 'redis'} <= set(services)
+    for api in ('content_api', 'ingestion_api', 'search_api'):
+        assert '/health' in ' '.join(services[api]['healthcheck']['test'])
+        assert services['web']['depends_on'][api] == {'condition': 'service_healthy'}
+    for name, service in services.items():
+        assert all(dependency in services for dependency in service.get('depends_on') or {}), name
+    init = open('deploy/mongo-sharded-replicated-init.js', encoding='utf-8').read()
+    assert all(name in init for name in ('cfg-rs', 'shard1-rs', 'shard2-rs', 'shard3-rs', 'replSetGetConfig', 'addShard'))
+
+
+def test_web_waits_for_healthy_apis_on_the_default_stack():
+    yaml = pytest.importorskip('yaml')
+    with open('docker-compose.yml', encoding='utf-8') as source:
+        services = yaml.safe_load(source)['services']
+    for api in ('content_api', 'ingestion_api'):
+        assert '/health' in ' '.join(services[api]['healthcheck']['test'])
+        assert services['web']['depends_on'][api] == {'condition': 'service_healthy'}
+    assert 'healthcheck' not in services['content_worker']  # workers serve no HTTP

@@ -12,8 +12,9 @@ from analytics_service.application.dtos.relationship_dto import RelationshipDTO
 class RelationshipReaderAdapter:
     """Concrete technology adapter stub; all I/O remains unimplemented.
 
-    Relationships are derived from match lineups with bounded recursive SQL
-    (WITH RECURSIVE); no separate graph database is used.
+    Relationships are derived from match lineups stored in MongoDB with a bounded
+    traversal (`$graphLookup` with `maxDepth`, depth 2-3); no separate graph
+    database and no relational store are used (decision D-mongo-only).
     """
 
     connection_url: str

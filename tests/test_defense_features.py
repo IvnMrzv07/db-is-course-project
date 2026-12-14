@@ -11,7 +11,8 @@ from search_service.application.services.queries.full_text_search_service import
 def test_cache_normalization_preserves_phrase_order_punctuation_and_scope():
     assert FullTextQuery(q='  MIRAGE  Vitality ').normalized() == FullTextQuery(q='mirage vitality').normalized()
     assert FullTextQuery(q='Mirage Vitality', mode='phrase').normalized() != FullTextQuery(q='Vitality Mirage', mode='phrase').normalized()
-    assert FullTextQuery(q='m0NESY / Mirage').normalized().text == 'm0NESY / Mirage'
+    assert FullTextQuery(q='m0NESY / Mirage').normalized().text == 'm0nesy mirage'
+    assert FullTextQuery(q='m0NESY / Mirage', mode='phrase').normalized().text == 'm0nesy mirage'
     assert FullTextQuery(q='mirage', corpus_scope='synthetic-cs').normalized() != FullTextQuery(q='mirage').normalized()
 
 

@@ -270,10 +270,12 @@ def test_live_sharded_stand(params):
     with urllib.request.urlopen(url, timeout=120) as response:
         result = json.load(response)
     assert result['comparison']['equal'], result['comparison']
-    assert result['topology']['sharded'] and len(result['topology']['shards']) == 3
+    # cs-sharded and cs-sharded-replicated (port 8084) both have 3 shards (SHARDED_EXPECTED_SHARDS overrides).
+    expected_shards = int(os.getenv('SHARDED_EXPECTED_SHARDS', '3'))
+    assert result['topology']['sharded'] and len(result['topology']['shards']) == expected_shards
     for execution in result['executions']:
         plan = execution['plan']
-        assert plan['topology'] == 'sharded' and len(plan['shards']) == 3
+        assert plan['topology'] == 'sharded' and len(plan['shards']) == expected_shards
         assert sum(shard['matched'] for shard in plan['shards']) == result['matched_documents']
     if result['coverage']:
         assert result['coverage']['consistent']

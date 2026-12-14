@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 import logging
+import time
 from uuid import UUID
 from content_service.application.ports.corpus_store import CorpusStore
 from contracts.load_ids import LOAD_SCOPE
@@ -33,6 +34,9 @@ class CorpusCommandService:
                 raise ValueError('Synthetic flag does not match corpus scope')
             if not document['title'] or not document['text'] or document['version'] != 1:
                 raise ValueError('Invalid document')
+        started = time.perf_counter()
         result = await self.repository.persist_batch(batch)
-        logging.getLogger(__name__).info('Committed batch=%s inserted=%s duplicates=%s', batch['batch_id'], result['inserted'], result['duplicates'])
+        logging.getLogger(__name__).info('Committed batch=%s job=%s documents=%s inserted=%s duplicates=%s elapsed_ms=%.1f',
+                                         batch['batch_id'], batch['job_id'], len(batch['documents']), result['inserted'],
+                                         result['duplicates'], (time.perf_counter() - started) * 1000)
         return result

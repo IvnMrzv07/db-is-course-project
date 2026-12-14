@@ -9,12 +9,14 @@ from pathlib import Path
 from uuid import uuid4, uuid5, UUID
 from datetime import datetime, timezone, timedelta
 
+from beanie import init_beanie
 from pymongo import ASCENDING, DESCENDING, IndexModel, ReturnDocument
 from pymongo.errors import ConnectionFailure, OperationFailure, PyMongoError
 from pymongo.read_concern import ReadConcern
 from pymongo.write_concern import WriteConcern
 
 from ingestion_service.application.ports.replay_store import ReplayStoreUnavailable
+from ingestion_service.infrastructure.database.models.replay_job_document import ReplayJobDocument
 from ingestion_service.infrastructure.datasets.load_generator import load_snapshots
 
 class Conflict(Exception):
@@ -133,6 +135,12 @@ class MongoReplayStore:
             self.batches = database.get_collection('replay_batches', **options)
             self.control = database.get_collection('replay_control', **options)
 
+        # Beanie binds database settings to the class; each store gets its own binding.
+        class BoundReplayJob(ReplayJobDocument):
+            pass
+
+        self.job_model = BoundReplayJob
+
     async def initialize(self, *, load_catalog=True):
         await self.jobs.create_indexes([
             IndexModel('idempotency_key', unique=True),
@@ -149,6 +157,7 @@ class MongoReplayStore:
                        partialFilterExpression={'status': 'completed', 'outbox_state': 'published'}),
         ])
         await self.control.update_one({'_id': 'jobs'}, {'$setOnInsert': {'revision': 0}}, upsert=True)
+        await init_beanie(database=self.database, document_models=[self.job_model], skip_indexes=True)
         if not load_catalog:
             return
         for name in SNAPSHOTS:
@@ -216,12 +225,14 @@ class MongoReplayStore:
         return self.view(await self._transaction(create))
 
     async def get_job(self, job_id):
-        return self.view(await self.jobs.find_one({'_id': str(UUID(str(job_id)))}))
+        job = await self.job_model.find_one({'_id': str(UUID(str(job_id)))})
+        return self.view(job.as_row() if job is not None else None)
 
     async def list_jobs(self, page, page_size):
-        rows = await self.jobs.find(sort=[('created_at', DESCENDING), ('_id', ASCENDING)],
-                                    skip=(page - 1) * page_size, limit=page_size).to_list()
-        return {'items': [self.view(row) for row in rows], 'total': await self.jobs.count_documents({})}
+        # Served by the `job_history` index (created_at desc, _id asc).
+        rows = await self.job_model.find_all(sort=[('created_at', DESCENDING), ('_id', ASCENDING)],
+                                             skip=(page - 1) * page_size, limit=page_size).to_list()
+        return {'items': [self.view(row.as_row()) for row in rows], 'total': await self.job_model.count()}
 
     async def change_job(self, job_id, action, rate=None):
         job_id = str(UUID(str(job_id)))
@@ -269,23 +280,35 @@ class MongoReplayStore:
         """Delete replay history when no active job can stage a batch."""
         async def purge(session):
             await self._lock_job_creation(session)
-            active = await self.jobs.count_documents({'status': {'$in': list(ACTIVE_JOBS)}}, session=session)
+            active = await self.job_model.find({'status': {'$in': list(ACTIVE_JOBS)}}, session=session).count()
             if active:
                 raise Conflict(f'{active} active job(s): cancel them first')
             await self.batches.delete_many({}, session=session)
-            return (await self.jobs.delete_many({}, session=session)).deleted_count
+            return (await self.job_model.find_all(session=session).delete(session=session)).deleted_count
 
         return await self._transaction(purge)
 
+    def _due_job_filter(self, now):
+        return {'status': 'running', 'next_at': {'$lte': now},
+                '$expr': {'$and': [{'$lt': ['$produced', '$total']},
+                                   {'$lt': [{'$subtract': ['$produced', {'$add': ['$inserted', '$duplicates', '$rejected']}]},
+                                            self.limits.max_outstanding]}]}}
+
+    async def has_due_job(self):
+        """Light read outside a transaction (served by the partial `due_jobs` index)."""
+        return await self.jobs.find_one(self._due_job_filter(datetime.now(timezone.utc)), projection={'_id': 1},
+                                        sort=[('next_at', ASCENDING), ('_id', ASCENDING)]) is not None
+
     async def produce(self):
+        # An idle worker used to open a majority transaction every 10 ms only to find no job. The
+        # transaction (and its snapshot read) now starts only when a due job is visible; it re-checks inside.
+        if not await self.has_due_job():
+            return False
+
         async def stage(session):
             now = datetime.now(timezone.utc)
-            job = await self.jobs.find_one(
-                {'status': 'running', 'next_at': {'$lte': now},
-                 '$expr': {'$and': [{'$lt': ['$produced', '$total']},
-                                    {'$lt': [{'$subtract': ['$produced', {'$add': ['$inserted', '$duplicates', '$rejected']}]},
-                                             self.limits.max_outstanding]}]}},
-                sort=[('next_at', ASCENDING), ('_id', ASCENDING)], session=session)
+            job = await self.jobs.find_one(self._due_job_filter(now),
+                                           sort=[('next_at', ASCENDING), ('_id', ASCENDING)], session=session)
             if job is None:
                 return None
             job_id = job['_id']

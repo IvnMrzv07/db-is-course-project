@@ -3,6 +3,7 @@
 import re
 
 from content_service.application.services.queries.player_profile_query_service import COUNTRY_IN_SOURCE_NAME
+from content_service.infrastructure.database.read_preference import WRITE_PATH
 
 
 MATCH = {"corpus_scope": "kaggle-cs", "publication_status": "published", "metadata.template_version": "2",
@@ -19,8 +20,9 @@ def observations() -> list[dict]:
 
 
 class MongoPlayerProfiles:
-    def __init__(self, database):
-        self.documents = database.source_documents
+    def __init__(self, database, read_preference=WRITE_PATH):
+        # Read-only aggregations: routed by READ_PREFERENCE (a SECONDARY by default).
+        self.documents = database.source_documents.with_options(read_preference=read_preference)
 
     async def list_players(self, name: str, country: str | None) -> dict:
         name_filter = {"$regex": re.escape(name), "$options": "i"}

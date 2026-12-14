@@ -11,8 +11,8 @@ from tempfile import NamedTemporaryFile
 from threading import Event, Thread
 
 
-SERVICES = ('content_api', 'content_worker', 'content_dispatcher', 'ingestion_api', 'ingestion_worker',
-            'search_api', 'search_worker')
+SERVICES = ('content_api', 'content_worker', 'content_dispatcher', 'content_reader', 'ingestion_api',
+            'ingestion_worker', 'search_api', 'search_worker')
 LEVELS = ('DEBUG', 'INFO', 'WARNING', 'ERROR')
 URI_PASSWORD = re.compile(r'(://[^\s:/]+:)[^\s@]+(@)')
 BEARER = re.compile(r'(?i)\bBearer\s+[\w./~+=-]+')
@@ -93,6 +93,8 @@ def capture_live_logs():
             configure()
 
     configure()
+    from contracts.db_tracing import install_mongo_tracing
+    install_mongo_tracing(service)
     thread = Thread(target=watch, name='runtime-log-level', daemon=True)
     thread.start()
     try:
@@ -106,7 +108,21 @@ def capture_live_logs():
         handler.close()
 
 
-def read_logs(directory: Path, service: str | None, level: str | None, query: str, limit: int) -> list[dict]:
+def level_matches(record_level: str, level: str | None, exact: bool = False) -> bool:
+    """By default a level selects itself and everything more severe (WARNING -> WARNING, ERROR, CRITICAL)."""
+    if not level:
+        return True
+    if exact:
+        return record_level == level
+    severity = logging.getLevelName(record_level)
+    return isinstance(severity, int) and severity >= logging.getLevelName(level)
+
+
+def record_matches(record: dict, level: str | None, query: str, exact: bool = False) -> bool:
+    return level_matches(record['level'], level, exact) and query.casefold() in record['message'].casefold()
+
+
+def _log_files(directory: Path, service: str | None) -> list[tuple[int, Path]]:
     files = []
     for candidate in directory.glob('*.jsonl*'):
         prefix = candidate.name.split('.', 1)[0]
@@ -115,8 +131,13 @@ def read_logs(directory: Path, service: str | None, level: str | None, query: st
                 files.append((candidate.stat().st_mtime_ns, candidate))
             except FileNotFoundError:
                 continue
+    return files
+
+
+def read_logs(directory: Path, service: str | None, level: str | None, query: str, limit: int,
+              exact: bool = False) -> list[dict]:
     rows = []
-    for _, candidate in sorted(files, reverse=True)[:24]:
+    for _, candidate in sorted(_log_files(directory, service), reverse=True)[:24]:
         try:
             with candidate.open('rb') as source:
                 offset = max(0, os.fstat(source.fileno()).st_size - TAIL_BYTES)
@@ -131,6 +152,66 @@ def read_logs(directory: Path, service: str | None, level: str | None, query: st
                 record = json.loads(line)
             except (ValueError, UnicodeError):
                 continue
-            if (not level or record['level'] == level) and query.casefold() in record['message'].casefold():
+            if record_matches(record, level, query, exact):
                 rows.append(record)
     return sorted(rows, key=lambda record: record['at'], reverse=True)[:limit]
+
+
+class LogFollower:
+    """Tails the live-log files for the SSE stream: each `poll()` returns the records appended since the
+    previous call (oldest first). Files present at start are followed from their current end; files created
+    later (a new process, a rotation) are read from the beginning. A shrunken file was rotated: start over."""
+
+    MAX_CHUNK = 256 * 1024
+
+    def __init__(self, directory: Path, service: str | None, level: str | None, query: str, exact: bool = False):
+        self.directory, self.service, self.level, self.query, self.exact = directory, service, level, query, exact
+        self.offsets: dict[Path, int] = {}
+        self.partial: dict[Path, bytes] = {}
+        for _, candidate in _log_files(directory, service):
+            try:
+                self.offsets[candidate] = candidate.stat().st_size
+            except FileNotFoundError:
+                continue
+
+    def poll(self) -> list[dict]:
+        rows = []
+        seen = set()
+        for _, candidate in _log_files(self.directory, self.service):
+            seen.add(candidate)
+            try:
+                with candidate.open('rb') as source:
+                    size = os.fstat(source.fileno()).st_size
+                    offset = self.offsets.get(candidate)
+                    if offset is None:  # a new process starts at 0; a fresh backup (.jsonl.1) was already streamed
+                        offset = 0 if candidate.name.endswith('.jsonl') else size
+                    if size < offset:  # rotated in place
+                        offset, self.partial[candidate] = 0, b''
+                    if size == offset:
+                        continue
+                    source.seek(offset)
+                    chunk = source.read(min(size - offset, self.MAX_CHUNK))
+            except OSError:
+                continue
+            self.offsets[candidate] = offset + len(chunk)
+            data = self.partial.pop(candidate, b'') + chunk
+            lines = data.split(b'\n')
+            if lines and lines[-1]:
+                self.partial[candidate] = lines[-1]
+            for line in lines[:-1]:
+                try:
+                    record = json.loads(line)
+                except (ValueError, UnicodeError):
+                    continue
+                if isinstance(record, dict) and 'level' in record and record_matches(record, self.level, self.query, self.exact):
+                    rows.append(record)
+        for gone in set(self.offsets) - seen:
+            self.offsets.pop(gone, None)
+            self.partial.pop(gone, None)
+        return sorted(rows, key=lambda record: record['at'])
+
+
+def sse_event(record: dict, event: str | None = None) -> str:
+    """One Server-Sent Event; `data` is a single JSON line, so messages with newlines stay one event."""
+    prefix = f'event: {event}\n' if event else ''
+    return f'{prefix}data: {json.dumps(record, ensure_ascii=False)}\n\n'

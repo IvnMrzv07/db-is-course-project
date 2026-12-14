@@ -140,6 +140,8 @@ class Collection:
     def __init__(self):
         self.rows={}
         self.fail=False
+    def with_options(self,**kwargs):
+        return self  # read routing is irrelevant for the in-memory double
     async def find_one(self,where,*args,**kwargs):
         return copy.deepcopy(self.rows.get(where['_id']))
     async def update_one(self,where,update,upsert=False,**kwargs):

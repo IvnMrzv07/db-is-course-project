@@ -42,7 +42,7 @@ def test_real_import_search_duplicates_pause_restart_and_persistence():
                 time.sleep(1)
             pytest.fail('Import deadline exceeded')
         finished=finish(job['id']);assert finished['inserted']+finished['duplicates']==expected
-        count=call('GET','/corpus/statistics')['stored_documents'];assert count==expected
+        count=call('GET','/corpus/statistics')['stored_by_scope']['kaggle-cs'];assert count==expected
         page=call('GET','/documents');assert page['items']
         doc=call('GET','/documents/'+page['items'][0]['id']);assert doc['text']
         assert len(page['items'])==20
@@ -60,17 +60,21 @@ def test_real_import_search_duplicates_pause_restart_and_persistence():
         assert client.get('/documents/'+str(uuid4())).status_code==404
         second=call('POST','/replays',json={**start,'target_rate':500},headers={'Idempotency-Key':str(uuid4())})
         repeated=finish(second['id']);assert repeated['inserted']==0 and repeated['duplicates']==expected
-        subprocess.run(['docker','compose','restart','mongo','competition_db'],check=True,timeout=90)
+        # Other stands: COMPOSE_FILE/COMPOSE_PROJECT_NAME select the project, e.g. TEST_STACK_DB_SERVICES="mongos shard1a shard2a".
+        db_services=os.getenv('TEST_STACK_DB_SERVICES','mongo competition_db').split()
+        subprocess.run(['docker','compose','restart',*db_services],check=True,timeout=90)
         deadline=time.monotonic()+60
         while time.monotonic()<deadline:
             try:
-                assert call('GET','/corpus/statistics')['stored_documents']==count
+                assert call('GET','/corpus/statistics')['stored_by_scope']['kaggle-cs']==count
                 assert call('GET',f"/replays/{second['id']}")['status']=='completed'
                 break
             except httpx.HTTPError:time.sleep(1)
         else:pytest.fail('Databases did not recover')
-        Path('docs/coursework/stages/stage12-summary/compose-check.json').write_text(json.dumps({
-            'verified_at':datetime.now(timezone.utc).isoformat(),
+        evidence=Path(os.getenv('TEST_STACK_EVIDENCE','docs/coursework/stages/stage12-summary/compose-check.json'))
+        evidence.parent.mkdir(parents=True,exist_ok=True)
+        evidence.write_text(json.dumps({
+            'verified_at':datetime.now(timezone.utc).isoformat(),'base_url':base,'restarted_db_services':db_services,
             'expected_documents':expected,'stored_documents':count,
             'first_import':finished,'repeat_import':repeated,
             'checks':['rate_10_to_500','pause_resume','worker_restart_during_import',

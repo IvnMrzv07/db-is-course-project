@@ -3,13 +3,13 @@ import asyncio
 import re
 from datetime import datetime, timezone, timedelta
 from uuid import UUID
-from beanie import init_beanie
-from pymongo import ReturnDocument
+from beanie import UpdateResponse, init_beanie
 from pymongo.errors import PyMongoError
 from content_service.application.dtos.document_query import DocumentQuery
 from content_service.application.ports.corpus_store import DocumentNotEditable, EditConflict, StoreUnavailable
 from content_service.application.services.commands.search_index_events import DOCUMENT_FIELDS, index_event
 from content_service.infrastructure.database.availability import is_unavailable
+from content_service.infrastructure.database.read_preference import WRITE_PATH
 from content_service.infrastructure.database.models.corpus_document import CorpusDocument
 from contracts.load_ids import LOAD_SCOPE
 from contracts.messages import SEARCH_INDEX_QUEUE
@@ -31,7 +31,8 @@ INDEXED_SCOPES = ('kaggle-cs', 'synthetic-cs')
 # Driver-side limit of one batch transaction. `with_transaction` alone retries for 120 s when a shard is absent,
 # whatever timeout is configured on the client (measured), and would hold every consumer slot that long.
 COMMIT_TIMEOUT_SECONDS = 20
-LOAD_COUNT_LIMIT = 10_000  # filtered `load-cs` lists count at most this many matches
+LOAD_COUNT_LIMIT = 10_000
+MIGRATION_COMMAND = 'python tools/ops/schema_migrate.py apply --snapshot <snapshot_id>'  # filtered `load-cs` lists count at most this many matches
 
 
 def counter_id(scope: str, batch_id: str) -> str:
@@ -51,7 +52,7 @@ def counters_by_scope(rows) -> dict:
 def require_same_snapshot(existing: dict, document: dict) -> None:
     known = existing.get('metadata') or {}
     if any(known.get(field) != document['metadata'].get(field) for field in SNAPSHOT_FIELDS):
-        raise ValueError('Existing document belongs to another snapshot/template; migration required')
+        raise ValueError(f'Existing document belongs to another snapshot/template; migration required: {MIGRATION_COMMAND}')
 
 
 def mongo_filter(query: DocumentQuery) -> dict:
@@ -86,9 +87,15 @@ def public(document):
 
 class MongoCorpusRepository:
     def __init__(self, database, *, index_events: bool = False, index_scopes=INDEXED_SCOPES,
-                 commit_timeout: float = COMMIT_TIMEOUT_SECONDS):
+                 commit_timeout: float = COMMIT_TIMEOUT_SECONDS, read_preference=WRITE_PATH):
         self.db = database
         self.documents = database.source_documents
+        # Read-only paths (document lists, counters, write-rate statistics) follow READ_PREFERENCE. Transactions,
+        # the outbox and the point read (it shows a document right after its edit) keep the PRIMARY handles above.
+        self.read_preference = read_preference
+        self.read_documents = self.documents.with_options(read_preference=read_preference)
+        self.read_counters = database.corpus_counters.with_options(read_preference=read_preference)
+        self.read_batches = database.committed_batches.with_options(read_preference=read_preference)
         # Beanie binds database settings to the class. Give each repository its own binding.
         class BoundCorpusDocument(CorpusDocument):
             pass
@@ -133,22 +140,22 @@ class MongoCorpusRepository:
         # With a shard absent the others still answer; mongos reports the gap instead of failing the list.
         reply = await self.db.command({'find': 'source_documents', 'filter': where, 'projection': {'text': 0},
             'sort': {'_id': 1}, 'skip': offset, 'limit': query.page_size, 'singleBatch': True,
-            'allowPartialResults': True, 'maxTimeMS': 2000})
+            'allowPartialResults': True, 'maxTimeMS': 2000}, read_preference=self.read_preference)
         items = [public(d) for d in reply['cursor']['firstBatch']]
         degraded = bool(reply['cursor'].get('partialResultsReturned'))
         total = await self._degraded_total(query, offset + len(items)) if degraded else await self._total(query, where)
         return {'items': items, 'total': total, 'page': query.page, 'page_size': query.page_size, 'degraded': degraded}
 
     async def _counters(self):
-        return counters_by_scope([row async for row in self.db.corpus_counters.find({}, max_time_ms=2000)])
+        return counters_by_scope([row async for row in self.read_counters.find({}, max_time_ms=2000)])
 
     async def _total(self, query, where):
         """Counting millions of load documents does not fit the read time limit: use counters or a bounded count."""
         if query.corpus_scope != LOAD_SCOPE:
-            return await self.documents.count_documents(where, maxTimeMS=2000)
+            return await self.read_documents.count_documents(where, maxTimeMS=2000)
         if query.is_whole_scope:
             return (await self._counters()).get(LOAD_SCOPE, 0)
-        return await self.documents.count_documents(where, limit=LOAD_COUNT_LIMIT, maxTimeMS=2000)
+        return await self.read_documents.count_documents(where, limit=LOAD_COUNT_LIMIT, maxTimeMS=2000)
 
     async def _degraded_total(self, query, seen):
         """An exact count needs every shard: use the counters if they are reachable, otherwise what was returned."""
@@ -167,7 +174,7 @@ class MongoCorpusRepository:
 
     async def statistics(self):
         now = datetime.now(timezone.utc)
-        samples = await self.db.committed_batches.aggregate([
+        samples = await self.read_batches.aggregate([
             {'$match': {'committed_at': {'$gte': now - timedelta(seconds=10)}}},
             {'$group': {'_id': None, 'inserted': {'$sum': '$inserted'}}}], maxTimeMS=2000)
         rows = await samples.to_list()
@@ -228,30 +235,34 @@ class MongoCorpusRepository:
         return await self._write_transaction(transaction)
 
     async def edit(self, document_id: UUID, version: int, title: str, text: str) -> dict:
+        """Optimistic edit through Beanie: the `version` field is the revision checked in the update filter."""
         key = str(document_id)
+        model = self.document_model
 
         async def transaction(session):
             now = datetime.now(timezone.utc)
-            updated = await self.documents.find_one_and_update({
+            updated = await model.find_one({
                 '_id': key, 'version': version, 'corpus_scope': 'synthetic-cs',
                 'is_synthetic': True, 'publication_status': 'published',
-            }, {'$set': {'title': title, 'text': text, 'edited_at': now}, '$inc': {'version': 1}},
-                session=session, return_document=ReturnDocument.AFTER)
+            }, session=session).update(
+                {'$set': {'title': title, 'text': text, 'edited_at': now}, '$inc': {'version': 1}},
+                session=session, response_type=UpdateResponse.NEW_DOCUMENT)
             if updated is None:
-                current = await self.documents.find_one({'_id': key, 'publication_status': 'published'}, session=session)
+                current = await model.find_one({'_id': key, 'publication_status': 'published'}, session=session)
                 if current is None:
                     raise LookupError('Document not found')
-                if current.get('corpus_scope') != 'synthetic-cs' or current.get('is_synthetic') is not True:
+                if current.corpus_scope != 'synthetic-cs' or getattr(current, 'is_synthetic', None) is not True:
                     raise DocumentNotEditable('Only published synthetic-cs documents can be edited')
                 raise EditConflict('Document version changed. Reopen the document before saving.')
 
-            index_queued = self.index_events and updated['corpus_scope'] in self.index_scopes
+            document = updated.model_dump(exclude_unset=True, by_alias=False)
+            index_queued = self.index_events and updated.corpus_scope in self.index_scopes
             if index_queued:
-                event_id = f"index:edit:{key}:{updated['version']}"
-                payload = index_event(key, [updated], origin='edit', event_id=event_id, now=now)
+                event_id = f"index:edit:{key}:{updated.version}"
+                payload = index_event(key, [document], origin='edit', event_id=event_id, now=now)
                 await self.db.outbox.insert_one({'_id': event_id, 'queue': SEARCH_INDEX_QUEUE,
                                                  'payload': payload, 'sent': False}, session=session)
-            return {'document': public(updated), 'index_queued': index_queued}
+            return {'document': document, 'index_queued': index_queued}
 
         return await self._write_transaction(transaction)
 
