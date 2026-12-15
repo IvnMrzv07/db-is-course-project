@@ -7,7 +7,8 @@ python-docx не знає, де Word розриває сторінки, тому
 2. проходить таблиці по черзі; якщо рядок таблиці починається на наступній сторінці, ділить таблицю
    перед цим рядком, вставляє абзац «Продовження таблиці X.Y» з розривом сторінки і повторює шапку;
    якщо на нову сторінку переходить лише останній рядок, разом із ним переноситься попередній;
-3. ще раз оновлює зміст (номери сторінок змінилися) і поля (NUMPAGES у рефераті), зберігає DOCX і, за потреби, PDF для перегляду.
+3. прибирає порожній рядок-роздільник, який потрапив на перший рядок сторінки (там він нічого не відділяє);
+4. ще раз оновлює зміст (номери сторінок змінилися) і поля, зберігає DOCX і, за потреби, PDF для перегляду.
 Потім звіт проходить перевірки скілу dstu-docx.
 """
 from __future__ import annotations
@@ -93,7 +94,25 @@ try {
     }
     $i++
   }
-  $doc.Fields.Update() | Out-Null  # NUMPAGES in the abstract
+  # an empty separator line that lands on the first line of a page separates nothing: remove it
+  $doc.Repaginate()
+  $first = 0
+  foreach ($h in $doc.Paragraphs) {
+    if ($h.OutlineLevel -eq 1 -and $h.Range.Text.Trim().Length -gt 0) { $first = $h.Range.Start; break }
+  }
+  $removed = @()
+  $q = $doc.Paragraphs.Item(1)
+  while ($q -ne $null) {
+    $nextq = $q.Next(1)
+    if ($q.Range.Start -gt $first -and $q.Range.Text -eq "`r" -and $q.Range.InlineShapes.Count -eq 0 `
+        -and $q.Range.Fields.Count -eq 0 -and -not $q.Range.Information(12) -and $q.Range.Information(10) -eq 1) {
+      $removed += $q.Range.Information(3)
+      $q.Range.Delete() | Out-Null
+      $doc.Repaginate()
+    }
+    $q = $nextq
+  }
+  $doc.Fields.Update() | Out-Null
   foreach ($toc in $doc.TablesOfContents) {
     $toc.Update()
     $toc.Range.Font.Name = 'Times New Roman'
@@ -104,7 +123,7 @@ try {
   $doc.Save()
   if ($Pdf) { $doc.ExportAsFixedFormat($Pdf, 17) }
   $doc.Close()
-  @{ pages = $pages; splits = $log; tables = $count } | ConvertTo-Json -Depth 4 | Out-File -Encoding utf8 $Json
+  @{ pages = $pages; splits = $log; tables = $count; page_top_blanks_removed = $removed } | ConvertTo-Json -Depth 4 | Out-File -Encoding utf8 $Json
 } finally {
   $word.Quit()
 }
