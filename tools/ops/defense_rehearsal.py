@@ -218,7 +218,8 @@ class Rehearsal:
                 break
         rows = self.sample(20, job_id)
         say(f'Новий PRIMARY {new_primary} через {election_s} с; запис після виборів {self.summary(rows, "written_per_sec")}')
-        cs_ops.execute(self.stand, cs_ops.build_parser().parse_args(['shard', 'start', '2']))
+        # validate (лічильники колекції після SIGKILL) — після заміру повернення, щоб не входив у час
+        started = cs_ops.execute(self.stand, cs_ops.build_parser().parse_args(['shard', 'start', '2', '--no-validate']))
         rejoin = None
         t1 = time.monotonic()
         while time.monotonic() - t1 < 120:
@@ -229,11 +230,14 @@ class Rehearsal:
                 rejoin = round(time.monotonic() - t1, 1)
                 break
         say(f'{old} повернувся SECONDARY через {rejoin} с')
+        validated = cs_ops.validate_members(self.stand, started['services'])
+        say(f'validate після SIGKILL: {validated}')
         self.result['primary_failover'] = {'killed': killed['services'], 'old_primary': old, 'new_primary': new_primary,
                                            'election_s': election_s, 'rejoined_as_secondary_s': rejoin,
                                            'written_during': self.load_count() - count0,
                                            'written_per_sec_after': self.summary(rows, 'written_per_sec'),
-                                           'read_errors_after': sum((r.get('read_errors') or 0) for r in rows)}
+                                           'read_errors_after': sum((r.get('read_errors') or 0) for r in rows),
+                                           'validate': validated}
 
     def whole_shard_outage(self, job_id):
         self.set_rate(job_id, 100)
@@ -246,7 +250,7 @@ class Rehearsal:
         listing = self.api('GET', '/documents?page_size=5', tolerate=True)
         search = self.api('GET', '/search?q=Vitality', tolerate=True)
         say(f'Шард 3 вимкнено: запис {self.summary(down, "written_per_sec")}, кластер {cluster.get("status")}')
-        cs_ops.execute(self.stand, cs_ops.build_parser().parse_args(['shard', 'start', '3']))
+        started = cs_ops.execute(self.stand, cs_ops.build_parser().parse_args(['shard', 'start', '3', '--no-validate']))
         resumed = None
         t1 = time.monotonic()
         base = self.load_count()
@@ -257,6 +261,7 @@ class Rehearsal:
                 resumed = round(time.monotonic() - t1, 1)
                 break
         say(f'Запис відновився через {resumed} с після start')
+        say(f'validate шарда 3: {cs_ops.validate_members(self.stand, started["services"])}')
         up = self.sample(15, job_id)
         self.result['shard_outage'] = {
             'stopped_seconds': round(t1 - t0, 1), 'written_per_sec_while_down': self.summary(down, 'written_per_sec'),

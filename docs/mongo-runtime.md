@@ -174,6 +174,17 @@ python tools/ops/corpus_backup.py --project cs-demo-target --file deploy/docker-
 
 Initialize the target MongoDB topology before restore and start the target application afterward. Restore checks that its target databases are empty. RabbitMQ starts with empty queues once the quiescent snapshot has been restored. Rebuild the search index with `docker compose exec -T content_worker python -m content_service.reindex` in the target project and verify the indexed counts, a known document and a fresh import. Redis search results and live logs are operational data. The restored application generates them as it runs.
 
+## Лічильники колекції після SIGKILL
+
+`$collStats.storageStats.count` і `count()` без фільтра читають метадані WiredTiger, а не самі документи. Після `shard kill` член відновлює колекцію з останньої контрольної точки, і ці метадані можуть відставати від даних. 15 грудня 2026 після репетиції захисту shard2a показував 22 703 документи замість 33 420, а map-reduce `document_types` через це давав 98 353 замість 100 000. Звичайні запити (`countDocuments`, читання за `_id`) повертали правильні дані.
+
+Тому `cs_ops.py shard start` після старту чекає, поки член стане PRIMARY або SECONDARY, і запускає на ньому `validate` для `content.source_documents`. Команда перераховує записи й переписує метадані. Пропустити крок можна прапорцем `--no-validate`, а вручну його виконують так:
+
+```sh
+docker compose -f deploy/docker-compose.sharded-replicated.yml --env-file .env exec -T shard2a \
+  mongosh --quiet --port 27018 --eval "db.getSiblingDB('content').runCommand({validate: 'source_documents'})"
+```
+
 ## Фінальна звірка (14 грудня 2026)
 
 Стенд `cs-sharded-replicated` (порт 8084) зі 100 000 документів пройшов повний `pytest` з усіма змінними стенда: 289 passed, 0 skipped за 489,8 с ([зведення](coursework/stages/final-report/pytest-summary.md)). Після прогону кожен шард має PRIMARY і два SECONDARY.

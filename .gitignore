@@ -41,3 +41,7 @@ Thumbs.db
 
 # Локальна методичка викладача: зміст перенесено в docs/coursework-requirements.md
 /coursework-requirements.pdf
+
+# Локальні PDF стандартів і методичок у корені не комітяться
+/derzhstandart_3008_2015.pdf
+/*.pdf

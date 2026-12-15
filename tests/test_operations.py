@@ -21,7 +21,7 @@ class FakeStand:
 
     def compose(self, *arguments, check=True):
         self.calls.append(arguments)
-        return ''
+        return '{"ok": true, "records": 3, "warnings": []}' if arguments[:1] == ('exec',) else ''
 
     def manage(self, service, module, *arguments, check=True):
         self.calls.append((service, module, *arguments))
@@ -87,9 +87,14 @@ def test_verify_and_purge_recompute_ids_from_the_job():
 
 def test_shard_commands_and_environment(tmp_path):
     stand = FakeStand()
-    for action, expected in (('kill', ('kill', '-s', 'SIGKILL', 'shard2')), ('start', ('start', 'shard2')), ('stop', ('stop', 'shard2'))):
+    for action, expected in (('kill', ('kill', '-s', 'SIGKILL', 'shard2')), ('stop', ('stop', 'shard2'))):
         cs_ops.execute(stand, cs_ops.build_parser().parse_args(['shard', action, '2']))
         assert stand.calls[-1] == expected
+    started = cs_ops.execute(stand, cs_ops.build_parser().parse_args(['shard', 'start', '2']))
+    assert stand.calls[-2] == ('start', 'shard2') and stand.calls[-1][:3] == ('exec', '-T', 'shard2')
+    assert "validate: 'source_documents'" in stand.calls[-1][-1] and started['ok'] and started['validate']['shard2']['records'] == 3
+    cs_ops.execute(stand, cs_ops.build_parser().parse_args(['shard', 'start', '2', '--no-validate']))
+    assert stand.calls[-1] == ('start', 'shard2')
     with pytest.raises(cs_ops.OpsError):
         cs_ops.shard_targets(stand, 'kill', 2, 'b')
     (tmp_path / '.env').write_text('# comment\nOPERATOR_TOKEN=secret\nSHARDED_HTTP_PORT=9000\n', encoding='utf-8')
@@ -117,7 +122,8 @@ def test_replicated_shard_commands_target_the_primary_a_member_or_the_whole_set(
     assert run('stop', '2', '--member', 'c')['services'] == ['shard2c']
     assert run('stop', '2', '--member', 'all')['services'] == ['shard2a', 'shard2b', 'shard2c']
     assert run('start', '2')['services'] == ['shard2a', 'shard2b', 'shard2c']
-    assert stand.calls[-1] == ('start', 'shard2a', 'shard2b', 'shard2c')
+    assert stand.calls[-4] == ('start', 'shard2a', 'shard2b', 'shard2c')
+    assert [call[2] for call in stand.calls[-3:]] == ['shard2a', 'shard2b', 'shard2c']  # validate on every started member
     with pytest.raises(cs_ops.OpsError):
         run('stop', '2', '--member', 'd')
     with pytest.raises(cs_ops.OpsError):  # no PRIMARY during an election: the operator must name the member

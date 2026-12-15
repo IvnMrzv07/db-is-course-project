@@ -6,7 +6,8 @@ python-docx не знає, де Word розриває сторінки, тому
 1. оновлює поле змісту (TOC) і примусово ставить у ньому Times New Roman 14 pt;
 2. проходить таблиці по черзі; якщо рядок таблиці починається на наступній сторінці, ділить таблицю
    перед цим рядком, вставляє абзац «Продовження таблиці X.Y» з розривом сторінки і повторює шапку;
-3. ще раз оновлює зміст (номери сторінок змінилися), зберігає DOCX і, за потреби, PDF для перегляду.
+   якщо на нову сторінку переходить лише останній рядок, разом із ним переноситься попередній;
+3. ще раз оновлює зміст (номери сторінок змінилися) і поля (NUMPAGES у рефераті), зберігає DOCX і, за потреби, PDF для перегляду.
 Потім звіт проходить перевірки скілу dstu-docx.
 """
 from __future__ import annotations
@@ -49,6 +50,8 @@ try {
         if ($p -gt $prev) { $split = $r; break }
         $prev = $p
       }
+      # a lone last row is not left on the next page: the previous row moves with it
+      if ($split -eq $n -and $n -ge 4) { $split = $n - 1 }
     }
     if ($split -ge 3) {
       # number of the table from the caption or an earlier continuation line above it
@@ -67,7 +70,7 @@ try {
       $gap.Range.InsertBefore("$Prefix $number")
       $gap = $new.Range.Paragraphs.Item(1).Previous(1)
       $gap.Format.PageBreakBefore = -1
-      $gap.Format.FirstLineIndent = 0
+      $gap.Format.FirstLineIndent = 35.45  # 1.25 cm: paragraph indent (DSTU 3008:2015, 7.6.9)
       $gap.Format.LeftIndent = 0
       $gap.Format.Alignment = 0
       $gap.Format.KeepWithNext = -1
@@ -90,6 +93,7 @@ try {
     }
     $i++
   }
+  $doc.Fields.Update() | Out-Null  # NUMPAGES in the abstract
   foreach ($toc in $doc.TablesOfContents) {
     $toc.Update()
     $toc.Range.Font.Name = 'Times New Roman'

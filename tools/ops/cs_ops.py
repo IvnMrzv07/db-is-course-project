@@ -6,7 +6,7 @@
     python tools/ops/cs_ops.py start [--snapshot load-cs] [--rate 0]      # 0 = MAX
     python tools/ops/cs_ops.py pause|resume|cancel --job UUID
     python tools/ops/cs_ops.py verify --job UUID
-    python tools/ops/cs_ops.py shard stop|kill|start N [--member a|b|c|primary|all]
+    python tools/ops/cs_ops.py shard stop|kill|start N [--member a|b|c|primary|all] [--no-validate]
     python tools/ops/cs_ops.py purge [--percent P | --limit N | --job UUID] [--dry-run | --yes] [--compact]
     python tools/ops/cs_ops.py reset [--lean-indexes] --yes
 
@@ -21,6 +21,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -120,6 +121,40 @@ def shard_targets(stand: Stand, action: str, number: int, member: str | None) ->
     return [f'shard{number}{member}']
 
 
+VALIDATE_SCRIPT = (
+    "const deadline = Date.now() + 180000; let ready = false;"
+    " while (!ready && Date.now() < deadline) { try { const s = rs.status(); ready = s.myState === 1 || s.myState === 2; }"
+    " catch (e) { ready = false; } if (!ready) sleep(1000); }"
+    " if (!ready) { print(JSON.stringify({ok: false, error: 'member is not PRIMARY or SECONDARY'})); quit(1); }"
+    " const db0 = db.getSiblingDB('content');"
+    " if (!db0.getCollectionNames().includes('source_documents')) { print(JSON.stringify({ok: true, skipped: true})); quit(0); }"
+    " const r = db0.runCommand({validate: 'source_documents'});"
+    " print(JSON.stringify({ok: r.ok === 1 && r.valid === true, records: r.nrecords, warnings: r.warnings || []}));"
+)
+
+
+def validate_members(stand: Stand, targets: list[str], attempts: int = 60, pause: float = 3.0) -> dict:
+    """Rebuild the fast-count metadata of `content.source_documents` on restarted members.
+
+    After SIGKILL a member restores the collection from its last checkpoint; the documents are correct, but the size
+    and count kept by WiredTiger can lag, and `$collStats`/`count()` without a filter read exactly that metadata.
+    `validate` recounts the records and rewrites it (without blocking reads on 7.0+).
+    """
+    result = {}
+    for service in targets:
+        for _ in range(attempts):  # right after `start` mongod may not accept connections yet: mongosh prints nothing
+            output = stand.compose('exec', '-T', service, 'sh', '-c',
+                                   f'mongosh --quiet --port "${{MONGO_PORT:-27018}}" --eval "{VALIDATE_SCRIPT}"', check=False)
+            if output.strip():
+                break
+            time.sleep(pause)
+        try:
+            result[service] = json.loads(output.strip().splitlines()[-1])
+        except (IndexError, json.JSONDecodeError):
+            result[service] = {'ok': False, 'error': output.strip()[-300:] or 'no output'}
+    return result
+
+
 def verify(stand: Stand, job_id: str) -> dict:
     """Every document the pipeline reported as confirmed must be found by its recomputed ID."""
     job = stand.api('GET', f'/replays/{job_id}')
@@ -192,6 +227,8 @@ def build_parser() -> argparse.ArgumentParser:
     shard.add_argument('number', type=int, choices=(1, 2, 3))
     shard.add_argument('--member', help='replicated shard: a|b|c, primary or all '
                        '(default: PRIMARY for stop/kill, every member for start)')
+    shard.add_argument('--no-validate', action='store_true',
+                       help='start: skip `validate` of content.source_documents on the started members')
     delete = commands.add_parser('purge')
     size = delete.add_mutually_exclusive_group()
     size.add_argument('--percent', type=float)
@@ -226,7 +263,11 @@ def execute(stand: Stand, options) -> dict:
     if options.command == 'shard':
         targets = shard_targets(stand, options.action, options.number, options.member)
         stand.compose(*SHARD_ACTIONS[options.action], *targets)
-        return {'shard': options.number, 'action': options.action, 'services': targets}
+        result = {'shard': options.number, 'action': options.action, 'services': targets}
+        if options.action == 'start' and not options.no_validate:
+            result['validate'] = validate_members(stand, targets)
+            result['ok'] = all(item.get('ok') for item in result['validate'].values())
+        return result
     if options.command == 'purge':
         return purge(stand, options)
     return reset(stand, options.lean_indexes)
