@@ -7,7 +7,7 @@ import {Search} from './Search';
 import {Statistics} from './Statistics';
 import {PlayerProfiles} from './PlayerProfiles';
 import {Operations} from './Operations';
-import {OperatorSession, useOperator} from './OperatorAccess';
+import {OperatorSession, OperatorSignIn, useOperator} from './OperatorAccess';
 import {ShadowRead} from './ShadowRead';
 import {StatisticsNav, Teams, Tournaments} from './Competitions';
 import {LiveTrends} from './Sparkline';
@@ -74,8 +74,16 @@ function App() {
       <div className="side-note"><span className="dot"/> Локальний архів<p>Історія матчів.<br/>Дані з перевіреним походженням.</p><small>КУРСОВИЙ ПРОЄКТ</small></div>
     </aside>
     <main><div className="page"><header><span>РОБОЧИЙ ПРОСТІР / {section}</span><span className="tag">CS / DATA EXPLORER</span></header>
-      <section className="intro"><div className="intro-text"><div className="eyebrow">COUNTER-STRIKE / MATCH RECORDS</div><h1>{title}</h1>
-        {showOperationalMetrics&&<p>{view==='corpus'?'Досліджуйте матчі та карти. Знаходьте факти, команди й результати в одному місці.':view==='search'?'Повнотекстовий пошук Elasticsearch по всіх 100 000 документах: ранжування за релевантністю, підсвічені збіги та фільтри за корпусом, типом і картою.':view==='imports'?'Керуйте завантаженням корпусу та стежте за фактично збереженими даними.':'Map-Reduce агрегація по всьому корпусу: часткові підсумки на кожному шарді, злиття в один результат і план виконання.'}</p>}</div>
+      <section className="intro page-hero"><div className="intro-text"><div className="eyebrow">COUNTER-STRIKE / MATCH RECORDS</div><h1>{title}</h1>
+        <p>{({corpus:'Досліджуйте матчі та карти. Знаходьте факти, команди й результати в одному місці.',
+          search:'Повнотекстовий пошук Elasticsearch по всіх 100 000 документах: ранжування за релевантністю, підсвічені збіги та фільтри за корпусом, типом і картою.',
+          imports:'Керуйте завантаженням корпусу та стежте за фактично збереженими даними.',
+          distributed:'Map-Reduce агрегація по всьому корпусу: часткові підсумки на кожному шарді, злиття в один результат і план виконання.',
+          statistics:'Карти, команди й гравці у зведених показниках фактичного корпусу.',
+          players:'K/D, ADR, KAST і результати гравців за всіма зіграними картами.',
+          tournaments:'Учасники, чемпіон, пул карт і дати кожного турніру.',
+          teams:'Склад, частка перемог за картами й останні серії команди.',
+          operations:'Живі логи сервісів і ролі вузлів MongoDB: PRIMARY, SECONDARY, конфіг-сервери.'} as Record<View,string>)[view]}</p></div>
         <HeroArt kind={art}/>
       </section>
       {showOperationalMetrics&&<section className="metrics" aria-label="Статистика корпусу"><div><span>ДОКУМЕНТІВ У БАЗІ</span><strong>{stats?number(stats.stored_documents):'—'}</strong><small>Підтверджені записи</small></div><div><span>ШВИДКІСТЬ ЗАПИСУ</span><strong>{stats?number(stats.durable_documents_per_second):'—'} <em>док/с</em></strong><small>Середнє за останні 10 секунд</small></div><div><span>ОСТАННЄ ОНОВЛЕННЯ</span><strong className="clock">{stats?new Date(stats.sampled_at).toLocaleTimeString('uk-UA'):'—'}</strong><small>{statsError?'Зв’язок перервано · Дані можуть бути застарілими':'Автоматичне оновлення щосекунди'}</small></div></section>}
@@ -116,7 +124,7 @@ function Corpus(){
   </section>;
 }
 function Imports(){
-  const {token,setToken}=useOperator();const [draft,setDraft]=useState('');
+  const {token,setToken}=useOperator();
   const [jobs,setJobs]=useState<Job[]>([]);const [snapshots,setSnapshots]=useState<{id:string;documents:number;validation_rejected:number;is_synthetic?:boolean}[]>([]);
   const [snapshot,setSnapshot]=useState('kaggle-cs');const [rate,setRate]=useState(100);const [rates,setRates]=useState<Record<string,number>>({});
   const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');
@@ -130,7 +138,7 @@ function Imports(){
   async function action(path:string,method='POST',body?:object){setBusy(true);setNotice('');try{await api(path,{method,headers:headers(),body:body?JSON.stringify(body):undefined});setNotice('Зміни збережено. Показники оновляться автоматично.');}catch(e){setNotice('Помилка: '+(e as Error).message);}finally{setBusy(false);}}
   async function start(){setBusy(true);setNotice('');startKey.current??=crypto.randomUUID();try{await api('/replays',{method:'POST',headers:{...headers(),'Idempotency-Key':startKey.current},body:JSON.stringify({snapshot_id:snapshot,target_rate:rate})});startKey.current=null;setPage(1);setNotice('Завдання створено.');}catch(e){setNotice('Помилка запуску: '+(e as Error).message);}finally{setBusy(false);}}
   return <section className="panel"><div className="panel-title"><h2>Керування імпортом</h2><span className="pill">ОПЕРАТОР</span></div>
-    {!token?<form className="auth" onSubmit={e=>{e.preventDefault();setToken(draft);setDraft('');}}><h3>Доступ оператора</h3><p>Введіть токен зі свого локального налаштування. Він зберігається лише в пам’яті цієї сторінки.</p><label>Токен<input type="password" required minLength={24} value={draft} onChange={e=>setDraft(e.target.value)} autoComplete="off"/></label><button className="primary">Підключитися →</button></form>:<>
+    {!token?<div className="auth-block"><h3>Доступ оператора</h3><OperatorSignIn label="Токен"/></div>:<>
       <div className="import-form"><label>Підготовлений набір<select value={snapshot} onChange={e=>{setSnapshot(e.target.value);startKey.current=null;}}>{snapshots.map(s=><option key={s.id} value={s.id}>{s.id} · {number(s.documents)} документів{s.is_synthetic?" · Синтетичні (навантажувальні)":""}</option>)}</select></label><RateField label="Цільовий темп, док/с" value={rate} onChange={value=>{setRate(value);startKey.current=null;}}/><button className="primary" disabled={busy||!snapshots.length||!rateValid(rate)} onClick={()=>void start()}>Почати імпорт ↗</button><button onClick={()=>{setToken('');setJobs([]);setSnapshots([]);setError('');setNotice('');setPage(1);setTotal(0);}}>Вийти</button></div>
       <p className="hint">Повторний запуск перевіряє той самий корпус без створення дублікатів. Пауза не скасовує вже відправлені пакети.</p>
       {error&&<div className="error" role="alert">{error}</div>}{notice&&<div className="notice" role="status">{notice}</div>}

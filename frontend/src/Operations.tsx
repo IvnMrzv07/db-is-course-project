@@ -143,7 +143,7 @@ export function Operations() {
     } catch (error) {setNotice((error as Error).message);}
   }
 
-  if (!token) return <><ClusterStatus /><section className="panel"><h2>Доступ оператора</h2><OperatorSignIn /></section></>;
+  if (!token) return <><ClusterStatus /><section className="panel"><div className="panel-title"><h2>Доступ оператора</h2><span className="pill">ОПЕРАТОР</span></div><OperatorSignIn /></section></>;
   return <>
     <ClusterStatus />
     <section className="panel" aria-label="Живі логи">

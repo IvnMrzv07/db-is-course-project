@@ -36,6 +36,7 @@ x-app: &app
     MONGO_URL: mongodb://mongos:27017/
     BROKER_URL: amqp://coursework:${RABBITMQ_PASSWORD:-local-coursework-rabbit}@rabbitmq:5672/
     OPERATOR_TOKEN: ${OPERATOR_TOKEN:?Set OPERATOR_TOKEN in .env}
+    OPERATOR_PASSWORD: ${OPERATOR_PASSWORD-12345}
     RUNTIME_LOG_DIR: /runtime-logs
     CORPUS_DIR: /data
     # Content stages a `search.index` event with every committed batch (transactional outbox).

@@ -9,7 +9,7 @@ from ingestion_service.runtime import build_runtime
 from ingestion_service.application.services.commands.replay_operations import ReplayOperations
 from ingestion_service.infrastructure.database.replay_store import Conflict
 from contracts.live_logs import capture_live_logs
-from contracts.operator_access import operator
+from contracts.operator_access import operator, token_router
 
 @asynccontextmanager
 async def lifespan(app):
@@ -24,6 +24,7 @@ async def lifespan(app):
             await client.close()
 
 app = FastAPI(title='Ingestion API', lifespan=lifespan)
+app.include_router(token_router)
 
 @app.exception_handler(Conflict)
 async def conflict(request, exc):

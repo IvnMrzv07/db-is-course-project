@@ -205,7 +205,7 @@ function SearchHit({hit,open}:{hit:Hit;open:(id:string)=>void}) {
     <div className="hit-body">
       <div className="doc-meta">{hit.document_type==='series'?'ПІДСУМОК МАТЧУ':'РЕЗУЛЬТАТ КАРТИ'} <span>·</span> {hit.played_at?.slice(0,10)??'Дата невідома'}
         {hit.map_name&&<><span>·</span>{hit.map_name}</>}
-        {hit.is_synthetic?<em className="badge synthetic" title="Згенеровано SDV для навантажувального тестування; не описує реальний матч">СИНТЕТИЧНИЙ ЗАПИС</em>:<em className="badge real">KAGGLE</em>}</div>
+        {hit.is_synthetic?<em className="badge synthetic" title="Згенеровано SDV для навантажувального тестування; не описує реальний матч">Синтетичний запис</em>:<em className="badge real">KAGGLE</em>}</div>
       <h3>{hit.highlights.title?<Highlighted text={hit.highlights.title[0]}/>:hit.title}</h3>
       {fragments.length>0?<dl className="fragments">{fragments.map(([field,parts])=><React.Fragment key={field}>
         <dt>{FIELD[field]??field}</dt><dd>{parts.map((p,i)=><span key={i} className="fragment"><Highlighted text={p}/>{i<parts.length-1?' … ':''}</span>)}</dd></React.Fragment>)}</dl>

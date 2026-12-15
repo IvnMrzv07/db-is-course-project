@@ -14,7 +14,7 @@ from content_service.runtime import (build_runtime, build_cluster_controller, bu
 from content_service.application.dtos.document_query import DocumentQuery
 from content_service.application.dtos.distributed_query import DistributedAggregationQuery
 from content_service.application.ports.corpus_store import DocumentNotEditable, EditConflict, StoreUnavailable
-from contracts.operator_access import operator
+from contracts.operator_access import operator, token_router
 from contracts.live_logs import (LEVELS, SERVICES, LogFollower, capture_live_logs, log_directory, read_logs, service_level,
                                  set_service_level, sse_event)
 
@@ -43,6 +43,7 @@ async def lifespan(app):
             await client.close()
 
 app = FastAPI(title='Content API', lifespan=lifespan)
+app.include_router(token_router)
 
 @app.exception_handler(StoreUnavailable)
 @app.exception_handler(PyMongoError)

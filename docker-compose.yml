@@ -14,6 +14,7 @@ x-app: &app
     MONGO_URL: mongodb://mongo:27017/?replicaSet=rs0
     BROKER_URL: amqp://coursework:${RABBITMQ_PASSWORD:-local-coursework-rabbit}@rabbitmq:5672/
     OPERATOR_TOKEN: ${OPERATOR_TOKEN:?Set OPERATOR_TOKEN in .env}
+    OPERATOR_PASSWORD: ${OPERATOR_PASSWORD-12345}
     RUNTIME_LOG_DIR: /runtime-logs
     CORPUS_DIR: /data
     REPLAY_RETENTION_DAYS: ${REPLAY_RETENTION_DAYS:-7}

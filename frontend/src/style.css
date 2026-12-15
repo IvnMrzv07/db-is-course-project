@@ -21,9 +21,9 @@ header,.tag,footer,.metrics em{color:#52634a}.side-note small{color:#b1c3a8}.bra
 .timing{font-variant-numeric:tabular-nums}
 .search-hit{align-items:flex-start}.search-hit .doc-icon{margin-top:4px}.hit-body{flex:1;min-width:0}
 .search-hit h3{overflow-wrap:anywhere}
-.search-hit.synthetic{background:repeating-linear-gradient(135deg,#fff,#fff 14px,#fbf8f1 14px,#fbf8f1 28px)}
+.search-hit.synthetic{background:transparent}
 .badge{font-style:normal;font-size:10px;letter-spacing:.8px;font-weight:700;padding:3px 7px;border-radius:4px;margin-left:10px;white-space:nowrap}
-.badge.synthetic{background:#fff0d6;color:#8a5a00;border:1px solid #f0d49d}.badge.real{background:#eef3e8;color:#4a6a38;border:1px solid #d7e3cb}
+.badge.synthetic{background:#fbf3e2;color:#7a5410;border:1px solid #ead7ae;letter-spacing:.2px;font-weight:650;font-size:11px}.badge.real{background:#eef3e8;color:#4a6a38;border:1px solid #d7e3cb}
 mark{background:#f4e27a;color:#1d2b1f;padding:0 2px;border-radius:2px}
 .fragments{display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 12px;margin:8px 0 0;font-size:13px;line-height:1.6}
 .fragments dt{color:#5b6d52;font-size:11px;letter-spacing:.4px;padding-top:2px}.fragments dd{color:#33452e}
@@ -93,27 +93,37 @@ mark{background:#f4e27a;color:#1d2b1f;padding:0 2px;border-radius:2px}
 }
 
 /* Cluster status panel (replica sets and shards). */
-.cluster-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:6px 0 12px}
-.cluster-card{border:1px solid #e0e6da;border-radius:6px;padding:12px 14px;background:#fafbf7}.cluster-card.degraded{background:#fff8ea;border-color:#efd9a6}
-.cluster-card-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}.cluster-card-title span:first-child{font-size:10px;letter-spacing:.8px;color:#5b6d52;font-weight:700}
-.cluster-card-title h3{margin:0;font-size:15px;flex:1}.cluster-card>small{display:block;font-size:12px;margin-bottom:4px}
+.cluster-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:14px;margin:6px 0 12px}
+.cluster-card{display:flex;flex-direction:column;justify-content:space-between;border:1px solid #e0e6da;border-radius:6px;padding:12px 14px;background:#fafbf7}.cluster-card.degraded{background:#fff8ea;border-color:#efd9a6}
+.cluster-card-title{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;min-height:26px;margin-bottom:6px}.cluster-card-title span:first-child{font-size:10px;letter-spacing:.8px;color:#5b6d52;font-weight:700}
+.cluster-card-title h3{margin:0;font-size:15px;flex:1}.cluster-card-meta{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:38px;font-size:12px}.cluster-card-meta small{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .status-pill{font-size:10px;letter-spacing:.8px;font-weight:700;padding:3px 8px;border-radius:4px;border:1px solid;white-space:nowrap}
 .status-pill.ok{background:#e9f3df;border-color:#c9dfb1;color:#3f6427}.status-pill.degraded{background:#fff0d6;border-color:#f0d49d;color:#8a5a00}.status-pill.down{background:#fbeee6;border-color:#efcfbd;color:#995233}
-.cluster-members{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
-.cluster-members li{display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:4px 8px;font-size:13px}
-.cluster-members code{font-family:ui-monospace,Consolas,monospace;overflow-wrap:anywhere}.cluster-members strong{font-size:11px;letter-spacing:.5px}
-.cluster-members small{grid-column:2/4;color:#5b6d52;font-size:11px}
+.cluster-members{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-auto-rows:1fr;gap:8px;flex:1}
 .role-dot{width:10px;height:10px;border-radius:50%;background:#a7b0a2}
-.role-primary .role-dot{background:#2f8a3a}.role-primary strong{color:#2f6b35}
-.role-secondary .role-dot{background:#3f74b8}.role-secondary strong{color:#30598f}
-.role-down .role-dot{background:#c2452d}.role-down strong{color:#a33a24}
 .role-arbiter .role-dot{background:#8a6fb0}
+/* One node = one bordered block: address + role badge on top, metric columns below. */
+.cluster-node{display:grid;grid-template-rows:22px auto;align-content:center;gap:9px;min-height:92px;padding:10px 12px;border:1px solid #e1e7db;border-radius:6px;background:#fff}
+.cluster-node.role-down,.cluster-node.role-unknown{border-color:#efcfbd;background:#fffaf7}
+.node-head{display:flex;align-items:center;gap:8px;min-width:0}
+.node-head .role-dot{flex-shrink:0}
+.node-head code{flex:1;min-width:0;font-family:ui-monospace,Consolas,monospace;font-size:13px;color:#22362a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.role-badge{flex-shrink:0;font-size:10px;letter-spacing:.7px;font-weight:700;padding:3px 8px;border-radius:4px;border:1px solid #d7ddd3;background:#f1f3ef;color:#4b5848}
+.role-badge.primary{background:#1f5a2c;border-color:#1f5a2c;color:#fff}
+.role-badge.secondary{background:#e9eef4;border-color:#cdd8e4;color:#3a5370}
+.role-badge.down,.role-badge.unknown{background:#fbeee6;border-color:#efcfbd;color:#99391f}
+.role-primary .role-dot{background:#2f8a3a}.role-secondary .role-dot{background:#6a87a8}.role-down .role-dot{background:#c2452d}
+.node-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.node-metric{display:flex;flex-direction:column;gap:1px;padding:5px 8px;border-radius:4px;background:#f5f7f2;min-width:0;white-space:nowrap}
+.node-metric>span{font-size:10px;letter-spacing:.6px;color:#5b6d52;font-weight:650;text-transform:uppercase}
+.node-metric strong{font-size:13px;font-weight:600;color:#22362a;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis}
+.node-metric small{font-size:11px;color:#4f6247;font-variant-numeric:tabular-nums}
+@media(max-width:720px){.cluster-grid{grid-template-columns:1fr}.node-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 button.danger{border-color:#e7c3b5;color:#9a3b22}button.danger:hover:not(:disabled){background:#fbeee6}.read-load-controls{display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin:14px 0}.read-load-controls .rate-slider{flex:1;min-width:240px}.read-load-controls input[type=number]{width:120px}
 input[type=range]{padding:0;border:0;accent-color:#477352;background:transparent;width:100%}
 .rate-range{min-width:180px}.job-controls .rate-range input,.import-form .rate-range input{width:100%;max-width:none}
 .read-load-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;background:#edf0e7;border:1px solid #dfe5d7;border-radius:8px;padding:16px 20px;margin-top:12px}
 .read-load-stats span{display:block;font-size:10px;letter-spacing:1.2px;color:#506345;font-weight:650}.read-load-stats strong{display:block;font-size:26px;font-weight:500;margin:6px 0}.read-load-stats strong.over{color:#a75938}.read-load-stats small{font-size:12px;color:#52664a}
-.cluster-members .opcounters{grid-column:2/4;font-size:11px;color:#3f5537;font-family:ui-monospace,Consolas,monospace}
 @media(max-width:720px){.read-load-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .live-badge{margin-left:auto;font-size:10px;padding:6px 10px;border-radius:20px;background:#eef2e7;color:#6b8056}.live-badge.stream{background:#e6f0da;color:#3f6a26}.live-badge.stream::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#5f9a3a;margin-right:6px;vertical-align:middle}.live-badge.polling{background:#fbf1e3;color:#8a5a22}
@@ -139,7 +149,7 @@ input[type=range]{padding:0;border:0;accent-color:#477352;background:transparent
 .team-tile span { font-size: 12px; color: #5c6b55; }
 .search-hit-card { border-bottom: 1px solid #edf0e8; }
 .search-hit-card .document { border-bottom: 0; }
-.search-hit-card.synthetic { background: repeating-linear-gradient(135deg,#fff,#fff 14px,#fbf8f1 14px,#fbf8f1 28px); }
+.search-hit-card.synthetic { background: #faf9f5; box-shadow: inset 3px 0 0 #e4d2a6; }
 .hit-links { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 0 16px 58px; }
 .chip { font-size: 12px; padding: 4px 10px; border: 1px solid #d6dfcf; border-radius: 14px; text-decoration: none; color: #2f5530; background: #f7f9f4; }
 .chip:hover { border-color: #477352; background: #eef4e7; }
@@ -176,9 +186,24 @@ input[type=range]{padding:0;border:0;accent-color:#477352;background:transparent
 .routing-shards { font-size: 12px; color: #52634d; margin: 10px 0 0; padding-left: 18px; }
 @media (max-width: 1100px) { .live-trends .sparklines, .routing-plans { grid-template-columns: 1fr; } .routing-row { grid-template-columns: 140px 1fr 80px; } .hit-links { padding-left: 0; } }
 
-/* Hero: a two-column block, the illustration sits next to the text (no edge-to-edge stretch); compact sidebar on short screens. */
-.intro{display:grid;grid-template-columns:minmax(0,max-content) auto;justify-content:start;align-items:center;column-gap:clamp(32px,3vw,48px)}
-.intro-text{min-width:0;max-width:620px}
-.hero-art{width:clamp(340px,27vw,420px);height:auto;display:block;opacity:.97}
-@media(max-width:1100px){.intro{grid-template-columns:1fr}.hero-art{display:none}}
+/* Hero: a full-width proportional two-column grid, text on the left and the illustration filling the right column. */
+/* Every hero: fixed text column + fixed art column with one standard 56px gap, so the art never drifts to the far edge. */
+.page-hero{display:grid;width:100%;grid-template-columns:minmax(0,540px) minmax(300px,440px);justify-content:start;align-items:center;column-gap:56px;min-height:212px}
+.page-hero .intro-text{min-width:0}
+.page-hero .intro-text p{min-height:3em;margin-bottom:0}
+.page-hero .hero-art{width:100%;max-width:440px;height:auto;justify-self:start;display:block;opacity:.97}
+@media(max-width:1100px){.page-hero{grid-template-columns:1fr}.page-hero .hero-art{display:none}}
 @media(max-height:760px) and (min-width:721px){.nav-label{margin-top:24px}nav button{padding:8px 12px}.side-note p{display:none}.side-note small{margin-top:8px}}
+
+/* Operator access: token card and password card side by side, same scale. */
+.auth-block{padding:4px 0 20px}.auth-block>h3{font-weight:550;margin:0 0 14px}
+.operator-access{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;align-items:stretch}
+.access-card{display:flex;flex-direction:column;gap:12px;padding:20px 22px;border:1px solid #e0e6da;border-radius:8px;background:#fafbf7;min-width:0}
+.access-card h3{margin:0;font-size:16px;font-weight:600}
+.access-card>p{margin:0;font-size:13px;color:#52634d}
+.access-card code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:#eef2e8;padding:1px 5px;border-radius:3px}
+.access-card>button{align-self:flex-start;margin-top:2px}
+.access-card .error,.access-card .notice{margin:0}
+.issued-token{display:grid;gap:10px;padding-top:12px;border-top:1px dashed #d5ddcd}
+.issued-token input{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:#fff}
+.issued-actions{display:flex;flex-wrap:wrap;gap:8px}.issued-actions button{font-size:12px;padding:8px 12px}

@@ -16,22 +16,44 @@ const lag = (member: Member) => member.role === 'PRIMARY' ? '—' : member.lag_s
 
 const perSecond = (value: number | undefined) => value === undefined ? '…' : fmt(value);
 
+function Metric({name, value, rate, title}: {name: string; value: string; rate?: string; title?: string}) {
+  return <span className="node-metric" title={title}><span>{name}</span><strong>{value}</strong>{rate !== undefined && <small>{rate}/с</small>}</span>;
+}
+
 function Members({members, rates}: {members: Member[]; rates: Rates}) {
   if (!members.length) return <p className="hint">Роутер ще не бачить членів цього набору.</p>;
-  return <ul className="cluster-members">{members.map(member => <li key={member.address} className={'role-' + member.role.toLowerCase()}>
-    <span className="role-dot" aria-hidden="true"/><code>{member.address}</code><strong>{member.role}</strong>
-    <small>lag {lag(member)}{member.ping_ms !== null && member.ping_ms !== undefined ? ` · ping ${member.ping_ms} мс` : ''}</small>
-    {member.opcounters && <span className="opcounters" title="serverStatus.opcounters: усього з запуску вузла та за секунду між двома опитуваннями">
-      query {fmt(member.opcounters.query)} ({perSecond(rates[member.address]?.query)}/с) · insert {fmt(member.opcounters.insert)} ({perSecond(rates[member.address]?.insert)}/с)</span>}
-  </li>)}</ul>;
+  const counterHint = 'serverStatus.opcounters: усього з запуску вузла та за секунду між двома опитуваннями';
+  return <ul className="cluster-members">{members.map(member => {
+    const role = member.role.toLowerCase();
+    const ping = member.ping_ms !== null && member.ping_ms !== undefined ? `${fmt(member.ping_ms)} мс` : '—';
+    return <li key={member.address} className={'cluster-node role-' + role}>
+      <div className="node-head">
+        <span className="role-dot" aria-hidden="true"/><code>{member.address}</code>
+        <strong className={'role-badge ' + role}>{member.role}</strong>
+      </div>
+      <div className="node-metrics">
+        <Metric name="lag" value={lag(member)}/>
+        <Metric name="ping" value={ping}/>
+        {member.opcounters && <>
+          <Metric name="query" value={fmt(member.opcounters.query)} rate={perSecond(rates[member.address]?.query)} title={counterHint}/>
+          <Metric name="insert" value={fmt(member.opcounters.insert)} rate={perSecond(rates[member.address]?.insert)} title={counterHint}/>
+        </>}
+      </div>
+    </li>;
+  })}</ul>;
 }
 
 function GroupCard({group, kind, rates}: {group: Group; kind: string; rates: Rates}) {
   return <article className={'cluster-card ' + group.status}>
     <div className="cluster-card-title"><span>{kind}</span><h3>{group.id}</h3>
       <span className={'status-pill ' + (group.available ? group.status : 'down')}>{!group.available ? 'НЕДОСТУПНИЙ' : group.status === 'ok' ? 'OK' : 'DEGRADED'}</span></div>
-    {group.database_primary && <small className="hint">Первинний шард бази content (outbox, лічильники)</small>}
-    {group.documents_estimate !== undefined && group.documents_estimate !== null && <small className="hint">≈ {fmt(group.documents_estimate)} документів</small>}
+    {/* Fixed-height description row, so every card's node list starts on the same line. */}
+    <div className="cluster-card-meta">
+      {group.documents_estimate !== undefined && group.documents_estimate !== null
+        ? <small className="hint">≈ {fmt(group.documents_estimate)} документів</small>
+        : <small className="hint">{kind === 'CONFIG SERVERS' ? 'Метадані кластера: шарди, чанки, балансування' : `${group.members.length} вузл(и) у наборі реплік`}</small>}
+      <small className="hint">{group.database_primary ? 'Первинний шард бази content (outbox, лічильники)' : kind === 'CONFIG SERVERS' ? 'Документів корпусу не зберігає' : 'Частина колекції source_documents'}</small>
+    </div>
     <Members members={group.members} rates={rates}/>
   </article>;
 }
