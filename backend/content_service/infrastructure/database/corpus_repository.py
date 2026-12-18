@@ -254,11 +254,18 @@ class MongoCorpusRepository:
 
         async def sample(lane, ledger):
             try:
-                async with asyncio.timeout(1.5):
+                async with asyncio.timeout(SAMPLE_SECONDS):
                     self.last_stats[lane] = await ledger._local_statistics()
+                self.last_ok[lane] = time.monotonic()
                 return dict(self.last_stats[lane], available=True)
-            except (TimeoutError, PyMongoError):
+            except TimeoutError:
+                # Навантажений, але справний шард може не вкластися в 1,5 с: це «повільно», а не «недоступний».
+                if lane in self.last_stats and time.monotonic() - self.last_ok.get(lane, float('-inf')) < SLOW_GRACE_SECONDS:
+                    return dict(self.last_stats[lane], available=True, slow=True)
                 return dict(self.last_stats.get(lane, {}), available=False, durable_documents_per_second=0)
+            except PyMongoError:
+                return dict(self.last_stats.get(lane, {}), available=False, durable_documents_per_second=0)
+
         values = await asyncio.gather(*(sample(k, v) for k, v in self.ledgers.items()))
         totals = {scope: sum(v.get('stored_by_scope', {}).get(scope, 0) for v in values) for scope in CORPUS_SCOPES}
         return {'stored_documents': sum(totals.values()), 'stored_by_scope': totals,

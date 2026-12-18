@@ -1,12 +1,14 @@
 import {useEffect, useState} from 'react';
 
-type Counts = {ready?:number; claimed?:number; published?:number; parked?:number};
+const num=(value?:number|null, digits=0)=>value==null?'—':value.toLocaleString('uk-UA',{maximumFractionDigits:digits});
+
+type Counts = {ready?:number; claimed?:number; published?:number; parked?:number; deferred?:number};
 type Queue = {messages_ready:number; messages_unacknowledged:number; consumers:number};
 type Breaker = {name:string; state:string; failures:number; total_failures?:number; trips:number; retry_at:number};
 type Report = {lanes:string[]; levels:Record<string, Counts>; queues:Record<string, Queue>;
   alerts:string[]; breakers:Breaker[]; global_limit:number; lane_limit:number; window:number;
   job_limit:number; queue_limit:number; policy:boolean};
-type Ledger = {available:boolean; outbox_pending?:number; stored_documents?:number; durable_documents_per_second:number; sampled_at?:string};
+type Ledger = {available:boolean; slow?:boolean; outbox_pending?:number; stored_documents?:number; durable_documents_per_second:number; sampled_at?:string};
 
 export function Pressure({token}:{token:string}) {
   const [report,setReport] = useState<Report>();
@@ -47,13 +49,31 @@ export function Pressure({token}:{token:string}) {
     }
     setBusy(true);
     try {
-      const response=operation==='toggle'
-        ? await fetch('/api/v1/corpus/recommendations?enabled='+!enabled,{method:'PATCH',headers})
-        : await fetch('/api/v1/replays/pressure',{method:'POST',headers,body:JSON.stringify({lane,action:operation,confirmation})});
-      if (!response.ok) throw Error();
-      const data=await response.json();
-      setNotice(operation==='toggle' ? 'Режим рекомендацій змінено.' :
-        lane+' · оброблено документів '+data.documents+' · залишилося пакетів '+data.remaining_batches);
+      if (operation==='toggle') {
+        const response=await fetch('/api/v1/corpus/recommendations?enabled='+!enabled,{method:'PATCH',headers});
+        if (!response.ok) throw Error();
+        setNotice('Режим рекомендацій змінено.');
+        return;
+      }
+      if (operation==='sweep') {
+        const response=await fetch('/api/v1/replays/pressure',{method:'POST',headers,body:JSON.stringify({action:'sweep'})});
+        if (!response.ok) throw Error();
+        const data=await response.json();
+        const removed=Object.values(data.removed as Record<string,number>).reduce((a,b)=>a+b,0);
+        setNotice('Видалено архівних копій '+removed+' · ще потрібні '+data.kept);
+        return;
+      }
+      // Один запит обробляє до 100 пакетів; повторюємо, доки шард не спорожніє або прогрес не зупиниться.
+      let documents=0, remaining=0;
+      for (let round=0; round<1000; round++) {
+        const response=await fetch('/api/v1/replays/pressure',{method:'POST',headers,body:JSON.stringify({lane,action:operation,confirmation})});
+        if (!response.ok) throw Error();
+        const data=await response.json();
+        documents+=data.documents; remaining=data.remaining_batches;
+        setNotice(lane+' · оброблено документів '+documents+' · залишилося пакетів '+remaining);
+        if (!remaining || !data.documents) break;
+      }
+      setNotice(lane+' · оброблено документів '+documents+(remaining?' · залишилося пакетів '+remaining+' (немає місця або сховище недоступне)':' · усі пакети шарда'));
     } catch {setNotice('Не вдалося завершити дію. Перевірте сховища й оновлені лічильники.');}
     finally {setBusy(false);setRevision(r=>r+1);}
   }
@@ -67,30 +87,33 @@ export function Pressure({token}:{token:string}) {
     {notice && <p role="status" className="notice">{notice}</p>}
     {report && report.lanes.length>0 && <>
       {report.alerts.map(alert=><div className="notice warn" key={alert} role="alert">{alert}</div>)}
-      <p className="hint">Ліміти в документах · усі завдання {report.global_limit} · завдання {report.job_limit} · шард {report.lane_limit} · у брокері на шард {report.window}</p>
+      <p className="hint">Ліміти в документах · усі завдання {num(report.global_limit)} · завдання {num(report.job_limit)} · шард {num(report.lane_limit)} · у брокері на шард {num(report.window)}</p>
       <div className="table-wrap"><table className="data-table compact">
-        <thead><tr><th>Шард</th><th>Записано¹</th><th>Док/с</th><th>Очікують</th><th>Надсилаються</th><th>Без підтвердження</th><th>Події Content</th><th>Вивантажено</th></tr></thead>
+        <thead><tr><th>Шард</th><th>Записано¹</th><th>Док/с</th><th>Очікують</th><th>Надсилаються</th><th>Без підтвердження</th><th>Події Content</th><th title="Частини для заповненого або недоступного шарда, що чекають місця (лише номери записів)">Відкладено</th><th>Вивантажено</th></tr></thead>
         <tbody>{report.lanes.map(lane=>{
           const level=report.levels[lane] || {}, ledger=stats[lane];
-          return <tr key={lane}><th>{lane}<small className="block muted">{ledger?.available?'Доступний':'Немає зв’язку'}</small></th>
-            <td>{ledger?.stored_documents??'—'}<small className="block muted">{ledger?.sampled_at && new Date(ledger.sampled_at).toLocaleTimeString('uk-UA')}</small></td>
-            <td>{ledger?.available?ledger.durable_documents_per_second:'—'}</td>
-            <td>{level.ready||0}</td><td>{level.claimed||0}</td><td>{level.published||0}</td><td>{ledger?.outbox_pending??'—'}</td><td>{level.parked||0}</td></tr>;
+          return <tr key={lane}><th>{lane}<small className="block muted">{ledger?.available?(ledger.slow?'Відповідає повільно':'Доступний'):'Немає зв’язку'}</small></th>
+            <td>{num(ledger?.stored_documents)}<small className="block muted">{ledger?.sampled_at && new Date(ledger.sampled_at).toLocaleTimeString('uk-UA')}</small></td>
+            <td>{ledger?.available?num(ledger.durable_documents_per_second,1):'—'}</td>
+            <td>{num(level.ready||0)}</td><td>{num(level.claimed||0)}</td><td>{num(level.published||0)}</td><td>{num(ledger?.outbox_pending)}</td><td>{num(level.deferred||0)}</td><td>{num(level.parked||0)}</td></tr>;
         })}</tbody>
       </table></div>
       <p className="hint">¹ Підтверджені вставки за напрямом. Фактичний розподіл після видалень і переміщення даних дивіться в журналі.</p>
       <details open={report.alerts.length>0 || undefined}><summary>Керування невідправленими пакетами</summary>
-        <p className="hint">До 100 пакетів за одну дію. Вивантаження звільняє місце в активній черзі. Після відновлення шарда поверніть дані з диска або тимчасових копій на інших шардах.</p>
+        <p className="hint">Дія застосовується до всіх невідправлених пакетів шарда (готових і відкладених). Вивантаження звільняє місце в активній черзі. Після відновлення шарда поверніть дані з диска або тимчасових копій на інших шардах: пакети, для яких ще немає місця, стануть відкладеними й підуть самі.</p>
         {report.lanes.map(lane=><div key={lane} className="job-controls"><strong>{lane}</strong>
           {Object.entries({export:'На диск', redistribute:'Розподілити на інші шарди',restore:'Повернути в чергу',clear:'Очистити'}).map(([key,label])=>
-            <button key={key} className={key==='clear'?'danger':''} disabled={busy || !!error || !report.levels[lane]?.[key==='restore'?'parked':'ready']}
+            <button key={key} className={key==='clear'?'danger':''}
+              disabled={busy || !!error || !(key==='restore' ? report.levels[lane]?.parked : (report.levels[lane]?.ready||0)+(report.levels[lane]?.deferred||0))}
               onClick={()=>void action(lane,key)}>{label}</button>)}</div>)}
+        <div className="job-controls"><strong>Архів</strong>
+          <button disabled={busy || !!error} onClick={()=>void action('','sweep')}>Прибрати непотрібні копії</button></div>
       </details>
       <details><summary>RabbitMQ та автоматичні вимикачі</summary>
-        <p className="hint">{report.policy?'Ліміт черги в повідомленнях · '+report.queue_limit:'Політику RabbitMQ не підтверджено'}</p>
+        <p className="hint">{report.policy?'Ліміт черги в повідомленнях · '+num(report.queue_limit):'Політику RabbitMQ не підтверджено'}</p>
         <div className="table-wrap"><table className="data-table compact">
           <thead><tr><th>Черга</th><th>Готові</th><th>У роботі</th><th>Споживачі</th></tr></thead>
-          <tbody>{Object.entries(report.queues).map(([name,q])=><tr key={name}><td>{name}</td><td>{q.messages_ready}</td><td>{q.messages_unacknowledged}</td><td>{q.consumers}</td></tr>)}</tbody>
+          <tbody>{Object.entries(report.queues).map(([name,q])=><tr key={name}><td>{name}</td><td>{num(q.messages_ready)}</td><td>{num(q.messages_unacknowledged)}</td><td>{q.consumers}</td></tr>)}</tbody>
         </table></div>
         <div className="table-wrap"><table className="data-table compact">
           <thead><tr><th>Залежність</th><th>Стан</th><th>Збої поспіль</th><th>Усього збоїв</th><th>Відкриття</th><th>Наступна спроба</th></tr></thead>

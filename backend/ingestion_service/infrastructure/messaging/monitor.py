@@ -10,6 +10,7 @@ import httpx
 
 from contracts.resilience import Breaker
 from contracts.shard_routes import destinations
+from ingestion_service.infrastructure.database.replay_store import active_levels
 
 log = logging.getLogger(__name__)
 
@@ -74,12 +75,16 @@ class QueueMonitor:
 
 
 def warnings(store, levels):
-    active = {lane: sum(v for k, v in states.items() if k != 'parked') for lane, states in levels.items()}
+    active = active_levels(levels)
     if sum(active.values()) >= .8 * store.global_limit:
         yield 'Загальний ліміт незавершених документів майже вичерпано'
     for lane, count in active.items():
         if count >= .8 * store.lane_limit:
             yield f'{lane} · заповнення понад 80 %'
+    for lane, states in levels.items():
+        if states.get('deferred'):
+            # No count in the text: a stable message is logged once, the number is in the «Відкладено» column.
+            yield f'{lane} · частину документів відкладено до звільнення місця'
     if store.index_full:
         yield 'Індексацію перевантажено. Подачу індексованих даних призупинено'
 
@@ -96,8 +101,10 @@ async def status(store, monitor):
         alerts.append('Статистика RabbitMQ недоступна')
     for name, values in queues.items():
         depth = values['messages_ready']
-        if depth >= monitor.limit * .8 or (name.endswith('.failed') and depth):
-            alerts.append(f'{name} · {depth} повідомлень')
+        if name.endswith('.failed') and depth:
+            alerts.append(f'черга помилок {name} · {depth} повідомлень')
+        elif depth >= monitor.limit * .8:
+            alerts.append(f'черга {name} майже заповнена · {depth} із {monitor.limit} повідомлень')
     for key in {**worker.get('sources', {}), **store.source_errors}:
         alerts.append(f'{key} · джерело імпорту недоступне')
     directory = Path(os.getenv('RUNTIME_LOG_DIR', '/runtime-logs'))
