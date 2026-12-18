@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
 import {DocumentView, type Doc} from './DocumentView';
@@ -14,6 +14,13 @@ import {StatisticsNav, Teams, Tournaments} from './Competitions';
 import {LiveTrends} from './Sparkline';
 import {RoutingComparison} from './RoutingComparison';
 import {HeroArt, type HeroKind} from './HeroArt';
+
+// Знімна панель демонстрації відмов: якщо файл DemoOpsPanel.tsx видалено, glob порожній і панелі просто немає.
+declare global { interface ImportMeta { glob(pattern:string):Record<string,()=>Promise<Record<string,unknown>>> } }
+const demoOpsModule = import.meta.glob('./DemoOpsPanel.tsx')['./DemoOpsPanel.tsx'];
+const DemoOpsPanel = demoOpsModule
+  ? lazy(()=>demoOpsModule().then(m=>({default:m.DemoOpsPanel as React.ComponentType<{token:string}>})))
+  : null;
 
 type Job = {id:string;status:string;total:number;attempted:number;inserted:number;duplicates:number;rejected:number;validation_rejected:number;cancelled_docs?:number;parked_docs?:number;failed_docs?:number;backlog:number;target_rate:number;error?:string;updated_at:string};
 type Stats = {degraded?:boolean;stored_documents:number;durable_documents_per_second:number;sampled_at:string};
@@ -144,6 +151,7 @@ function Imports(){
   return <section className="panel"><div className="panel-title"><h2>Керування імпортом</h2><span className="pill">ОПЕРАТОР</span></div>
     {!token?<div className="auth-block"><h3>Доступ оператора</h3><OperatorSignIn label="Токен"/></div>:<>
       <Pressure token={token}/>
+      {DemoOpsPanel&&<Suspense fallback={null}><DemoOpsPanel token={token}/></Suspense>}
       <div className="import-form"><label>Підготовлений набір<select value={snapshot} onChange={e=>{setSnapshot(e.target.value);startKey.current=null;}}>{!sourceReady&&<option value={snapshot} disabled>{listLoading?'Завантаження…':snapshot+' · недоступний'}</option>}{snapshots.map(s=><option key={s.id} value={s.id}>{s.id} · {number(s.documents)} документів{s.is_synthetic?" · Синтетичні (навантажувальні)":""}</option>)}</select></label><RateField label="Цільовий темп, док/с" value={rate} onChange={value=>{setRate(value);startKey.current=null;}}/><button className="primary" disabled={busy||!sourceReady||!rateValid(rate)} onClick={()=>void start()}>Почати імпорт ↗</button><button onClick={()=>{setToken('');setJobs([]);setSnapshots([]);setError('');setNotice('');setPage(1);setTotal(0);}}>Вийти</button></div>
       <p className="hint">Повторний запуск перевіряє той самий корпус без створення дублікатів. Пауза не скасовує вже відправлені пакети.</p>
       {error&&<div className="error" role="alert">{error}</div>}{notice&&<div className="notice" role="status">{notice}</div>}

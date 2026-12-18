@@ -1,0 +1,22 @@
+# Знімний модуль демонстрації відмов (кнопки в UI → stop/start контейнерів стенда).
+# Підключення:  docker compose -p cs-sharded-replicated -f deploy/docker-compose.sharded-replicated.yml \
+#                 -f deploy/docker-compose.demo-ops.yml --env-file .env up --build -d
+# Вимкнення:    той самий up без цього файла + `docker compose ... rm -sf ops_control`, або DEMO_OPS_ENABLED=0.
+# Доступ до /var/run/docker.sock має лише цей сервіс; білий список контейнерів зашитий у backend/ops_control/app.py.
+services:
+  ops_control:
+    build: ..
+    restart: unless-stopped
+    user: root
+    environment:
+      OPERATOR_TOKEN: ${OPERATOR_TOKEN:?Set OPERATOR_TOKEN in .env}
+      OPS_PROJECT: ${COMPOSE_PROJECT_NAME:-cs-sharded-replicated}
+      DEMO_OPS_ENABLED: ${DEMO_OPS_ENABLED:-1}
+    command: [uvicorn, ops_control.app:app, --host, 0.0.0.0, --port, '8000']
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
