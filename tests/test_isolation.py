@@ -383,3 +383,73 @@ def test_prepared_rows_are_read_by_absolute_index(tmp_path):
     path.write_bytes(raw)
     snapshot = PreparedSnapshot.load(path, {'accepted': 8, 'jsonl_sha256': hashlib.sha256(raw).hexdigest()})
     assert snapshot.read_rows(slice(3, 8), [4, 7]) == [{'id': 4}, {'id': 7}]
+
+
+@pytest.mark.skipif(not os.getenv('TEST_MONGO_URL'), reason='Requires an isolated MongoDB replica set')
+def test_full_destination_defers_its_parts_and_the_others_keep_writing(tmp_path, monkeypatch):
+    """A destination at REPLAY_LANE_LIMIT no longer stalls the job: its parts wait as `deferred`, the other two
+    destinations take every batch, and once the lane drains dispatch promotes the deferred parts in order."""
+    from pymongo import AsyncMongoClient
+    from ingestion_service.infrastructure.messaging.monitor import warnings
+    monkeypatch.setenv('WRITE_SHARDS', 'a b c')
+    monkeypatch.setenv('SPILL_DIR', str(tmp_path / 'spill'))
+    monkeypatch.setenv('REPLAY_GLOBAL_LIMIT', '1000')
+    monkeypatch.setenv('REPLAY_LANE_LIMIT', '25')
+    monkeypatch.setenv('REPLAY_WINDOW', '1000')
+    prepare_load_base(Path('data/synthetic/synthetic-cs.csv.gz'), tmp_path, rows=50)
+
+    async def scenario():
+        client = AsyncMongoClient(os.environ['TEST_MONGO_URL'], tz_aware=True)
+        db = client['test_' + uuid4().hex]
+        published = []
+
+        async def send(queue, message):
+            assert queue == 'corpus.store.' + message['lane']
+            published.append(message)
+
+        async def deliver(lane):
+            while await store.dispatch(send, lane=lane):
+                pass
+            for message in [m for m in published if m['lane'] == lane]:
+                published.remove(message)
+                await store.complete({**message, 'inserted': len(message['documents']), 'duplicates': 0, 'rejected': 0})
+
+        try:
+            store = MongoReplayStore(db, tmp_path, ProductionLimits(30, 1000, 600))
+            await store.initialize()
+            store.routing = SimpleNamespace(current=AsyncMock(return_value=Routes((-2**62, 2**62), ('a', 'b', 'c'))))
+            job = await store.create_job('load-cs', 0, 'defer')
+            # Shard c is "down": nothing is dispatched or completed for it while a and b keep writing.
+            for _ in range(200):
+                if not await store.produce():
+                    break
+                await deliver('a')
+                await deliver('b')
+            state = await store.get_job(job['id'])
+            levels = await store.pressure()
+            assert state['produced'] == 600, state
+            assert levels['c'].get('ready', 0) <= 25 and levels['c'].get('deferred', 0) > 0
+            assert state['parked_docs'] == levels['c']['deferred']
+            assert state['inserted'] == 600 - levels['c'].get('ready', 0) - levels['c']['deferred']
+            assert any('відкладено' in alert for alert in warnings(store, levels))
+            # Archive the waiting parts, then restore: what does not fit returns as deferred, not as an error.
+            exported = await transfer(store, 'c', 'export')
+            assert exported['documents'] > 0
+            while (await transfer(store, 'c', 'export'))['documents']:
+                pass
+            while (await transfer(store, 'c', 'restore'))['documents']:
+                pass
+            assert not list((tmp_path / 'spill').glob('*.json'))  # restored copies are removed
+            # Shard c returns: promotion keeps the lane within its limit until everything is delivered.
+            for _ in range(100):
+                await deliver('c')
+                assert sum(v for k, v in (await store.pressure())['c'].items() if k not in ('deferred', 'parked')) <= 25
+                if (await store.get_job(job['id']))['backlog'] == 0:
+                    break
+            state = await store.get_job(job['id'])
+            assert state['checkpoint'] == state['produced'] == state['inserted'] == 600
+            assert state['parked_docs'] == 0 and await store.pressure() == {'a': {}, 'b': {}, 'c': {}}
+        finally:
+            await client.drop_database(db.name)
+            await client.close()
+    asyncio.run(scenario())

@@ -5,6 +5,7 @@
     python -m content_service.manage purge [--percent P | --limit N | --job UUID --created-at ISO --produced M] [--dry-run] --yes
     python -m content_service.manage reset [--lean-indexes] --yes
     python -m content_service.manage compact
+    python -m content_service.manage recount-load --yes
 
 `purge` deletes only generated `load-cs` documents; without a size it deletes all of them. `reset` drops the whole
 corpus including the factual snapshots (import them again afterwards). `verify` exits with 1 if anything is missing.
@@ -27,6 +28,8 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('stats')
     commands.add_parser('compact')
+    recount = commands.add_parser('recount-load', help='rewrite load-cs counters of every ledger from the stored documents')
+    recount.add_argument('--yes', action='store_true')
     reset = commands.add_parser('reset')
     reset.add_argument('--yes', action='store_true')
     reset.add_argument('--lean-indexes', action='store_true', help='team/tournament/date indexes without load-cs')
@@ -49,6 +52,8 @@ def build_parser() -> argparse.ArgumentParser:
 async def run(options, maintenance: CorpusMaintenance) -> dict:
     if options.command == 'stats':
         return await maintenance.stats()
+    if options.command == 'recount-load':
+        return await maintenance.recount_load()
     if options.command == 'compact':
         return {'compacted': await maintenance.compact()}
     if options.command == 'reset':
@@ -70,7 +75,7 @@ async def run(options, maintenance: CorpusMaintenance) -> dict:
 async def main(arguments=None) -> int:
     parser = build_parser()
     options = parser.parse_args(arguments)
-    if options.command in ('purge', 'reset') and not options.yes and not getattr(options, 'dry_run', False):
+    if options.command in ('purge', 'reset', 'recount-load') and not options.yes and not getattr(options, 'dry_run', False):
         parser.error(f'{options.command} deletes documents: repeat with --yes (or use --dry-run with purge)')
     client = AsyncMongoClient(os.environ['MONGO_URL'], serverSelectionTimeoutMS=5000, tz_aware=True)
     try:

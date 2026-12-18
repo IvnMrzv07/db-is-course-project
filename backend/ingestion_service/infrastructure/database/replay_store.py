@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import time
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4, uuid5, UUID
@@ -121,6 +122,9 @@ class PreparedSnapshot:
         return snapshot
 
 ACTIVE_JOBS = ('running', 'paused')
+# Outbox states outside the lane, global and job budgets. `parked` lives in an archive (disk or another shard),
+# `deferred` keeps only source indices until its destination has room again. Both count in `parked_docs`.
+IDLE_STATES = ('parked', 'deferred')
 INCOMPLETE_BATCHES = {'status': {'$in': ['pending', 'failed', 'cancelled']}}
 CLAIMABLE_OUTBOX = {'outbox_state': {'$in': ['ready', 'claimed']}}
 OUTBOX_ORDER = [('lease_until', ASCENDING), ('created_at', ASCENDING), ('_id', ASCENDING)]
@@ -148,6 +152,11 @@ def batch_size(row):
     return row.get('size', row['end_offset'] - row['start_offset'])
 
 
+def active_levels(levels):
+    """Documents that occupy a destination: everything pending except idle (parked or deferred) parts."""
+    return {lane: sum(v for k, v in states.items() if k not in IDLE_STATES) for lane, states in levels.items()}
+
+
 class MongoReplayStore:
     def __init__(self, database, data_dir, limits=None):
         self.database = database
@@ -160,6 +169,8 @@ class MongoReplayStore:
         self.global_limit = max(1, int(os.getenv('REPLAY_GLOBAL_LIMIT', '40000')))
         self.lane_limit = max(1, int(os.getenv('REPLAY_LANE_LIMIT', '12000')))
         self.window = max(1, int(os.getenv('REPLAY_WINDOW', '2500')))
+        # Upper bound of deferred documents (indices only, a few bytes each) before generation waits.
+        self.defer_limit = max(0, int(os.getenv('REPLAY_DEFER_LIMIT', '1000000')))
         self.limits = limits or ProductionLimits()
         if database is not None:
             options = {'read_concern': ReadConcern('majority'), 'write_concern': WriteConcern('majority')}
@@ -349,7 +360,7 @@ class MongoReplayStore:
             updated = await self.jobs.find_one_and_update(
                 {'_id': job_id}, {'$set': {'status': 'cancelled', 'updated_at': datetime.now(timezone.utc)}},
                 return_document=ReturnDocument.AFTER, session=session)
-            selector = {'job_id': job_id, 'outbox_state': {'$in': ['ready', 'parked']}, 'status': 'pending'}
+            selector = {'job_id': job_id, 'outbox_state': {'$in': ['ready', *IDLE_STATES]}, 'status': 'pending'}
             cancelled = sum([batch_size(b) async for b in self.batches.find(selector, session=session)])
             if cancelled:
                 await self.jobs.update_one({'_id': job_id}, {'$inc': {'cancelled_docs': cancelled}, '$set': {'parked_docs': 0}}, session=session)
@@ -424,12 +435,12 @@ class MongoReplayStore:
             start = job['produced']
             pending = self.view(job)['backlog'] - job.get('parked_docs', 0)
             capacity = self.limits.max_outstanding - pending
-            remaining = {}
+            remaining, levels = {}, {}
             if routes:
                 # Fence simultaneous producers across jobs so both cannot reserve the same last slot.
                 await self.control.update_one({'_id': 'budget'}, {'$inc': {'revision': 1}}, upsert=True, session=session)
                 levels = await self.pressure(session)
-                active = {lane: sum(v for k, v in states.items() if k != 'parked') for lane, states in levels.items()}
+                active = active_levels(levels)
                 capacity = min(capacity, self.global_limit - sum(active.values()))
                 remaining = {lane: self.lane_limit - amount for lane, amount in active.items()}
                 capacity = min(capacity, self.window)
@@ -442,7 +453,7 @@ class MongoReplayStore:
             end = start + min(capacity, desired)
             if end <= start:
                 return None
-            groups = {'': None}
+            groups, deferred = {'': None}, set()
             if routes:
                 groups = {}
                 try:
@@ -451,14 +462,19 @@ class MongoReplayStore:
                     self.source_errors[job['snapshot_id']] = str(exc)
                     return None
                 for index, identifier in enumerate(identifiers, start):
-                    lane = routes.owner(identifier)
-                    if remaining[lane] <= 0:
-                        end = index
-                        break
-                    remaining[lane] -= 1
-                    groups.setdefault(lane, []).append(index)
-                if end == start:
+                    groups.setdefault(routes.owner(identifier), []).append(index)
+                # A full or unavailable destination must not stall the others. Its part waits as `deferred`
+                # (source indices only) outside the budgets, and dispatch promotes it in order once there is room.
+                # A destination that already has deferred parts defers new ones too, so its order is kept.
+                deferred = {lane for lane, indices in groups.items()
+                            if len(indices) > remaining.get(lane, 0) or levels.get(lane, {}).get('deferred')}
+                waiting = sum(states.get('deferred', 0) for states in levels.values())
+                if deferred and waiting + sum(len(groups[lane]) for lane in deferred) > self.defer_limit:
                     return None
+                if len(deferred) == len(groups):
+                    # Nothing would move now. Wait instead of turning the whole batch into deferred parts.
+                    return None
+            deferred_docs = sum(len(groups[lane]) for lane in deferred)
             batch_id = str(uuid5(UUID(job_id), str(start)))
             # Immutable snapshot references keep the outbox small even when the volume reaches many GB.
             reference = {
@@ -467,7 +483,8 @@ class MongoReplayStore:
             }
             await self.jobs.update_one(
                 {'_id': job_id}, {'$set': {'produced': end, 'updated_at': now,
-                                          'next_at': next_production(job['next_at'], now, end - start, job['target_rate'])}},
+                                          'next_at': next_production(job['next_at'], now, end - start, job['target_rate'])},
+                                 **({'$inc': {'parked_docs': deferred_docs}} if deferred_docs else {})},
                 session=session)
             parts = []
             for lane, indices in groups.items():
@@ -477,7 +494,8 @@ class MongoReplayStore:
                     payload.update(indices=indices, lane=lane)
                 parts.append({'_id': key, 'job_id': job_id, 'start_offset': start, 'end_offset': end,
                               'lane': lane, 'size': len(indices) if lane else end - start, 'created_at': now,
-                              'status': 'pending', 'outbox_state': 'ready', 'lease_until': now, 'payload': payload})
+                              'status': 'pending', 'outbox_state': 'deferred' if lane in deferred else 'ready',
+                              'lease_until': now, 'payload': payload})
             await self.batches.insert_many(parts, session=session)
             return job_id, batch_id, end
 
@@ -537,10 +555,44 @@ class MongoReplayStore:
 
         await self._transaction(fail)
 
+    async def promote(self, lane, limit=200):
+        """Return deferred parts of a destination to `ready`, oldest first, while its budgets have room."""
+        selector = {'lane': lane, 'status': 'pending', 'outbox_state': 'deferred'}
+        if not await self.batches.find_one(selector, projection={'_id': 1}):
+            return 0
+
+        async def move(session):
+            await self.control.update_one({'_id': 'budget'}, {'$inc': {'revision': 1}}, upsert=True, session=session)
+            active = active_levels(await self.pressure(session))
+            room = min(self.lane_limit - active.get(lane, 0), self.global_limit - sum(active.values()))
+            chosen, per_job = [], Counter()
+            async for row in self.batches.find(selector, projection={'job_id': 1, 'size': 1, 'start_offset': 1,
+                                                                    'end_offset': 1, 'created_at': 1},
+                                               sort=[('created_at', ASCENDING), ('_id', ASCENDING)],
+                                               limit=limit, session=session):
+                n = batch_size(row)
+                if n > room:
+                    break
+                room -= n
+                chosen.append(row['_id'])
+                per_job[row['job_id']] += n
+            if not chosen:
+                return 0
+            await self.batches.update_many({**selector, '_id': {'$in': chosen}},
+                                           {'$set': {'outbox_state': 'ready', 'lease_until': datetime.now(timezone.utc)}},
+                                           session=session)
+            for job_id, n in per_job.items():
+                await self.jobs.update_one({'_id': job_id}, {'$inc': {'parked_docs': -n}}, session=session)
+            return sum(per_job.values())
+
+        return await self._transaction(move)
+
     async def dispatch(self, publish, limit=20, lane=None):
         """Claim durably before publishing, then mark confirmed delivery; crash recovery may redeliver."""
         processed = 0
         await self.refresh_sources()
+        if lane:
+            await self.promote(lane)
         selector = dict(CLAIMABLE_OUTBOX)
         if lane is not None:
             selector['lane'] = lane or {'$in': ['', None]}

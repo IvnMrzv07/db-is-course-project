@@ -26,6 +26,12 @@ def wait_for(check, timeout=120):
     raise TimeoutError(check)
 
 
+VALIDATE = ("const c = db.getSiblingDB('content');"
+            " if (!c.getCollectionNames().includes('source_documents')) { print(JSON.stringify({ok: true})); quit(0); }"
+            " const r = c.runCommand({validate: 'source_documents'});"
+            " print(JSON.stringify({ok: r.ok === 1 && r.valid === true, records: r.nrecords}));")
+
+
 def exercise(args):
     base = ['docker', 'compose', '-p', args.project, '--env-file', args.env_file]
     for file in args.file:
@@ -49,6 +55,25 @@ def exercise(args):
                 if k and v['available']}
 
     output = {'started': time.time(), 'project': args.project, 'rate': args.rate, 'cases': []}
+
+    def validate(hosts):
+        """After a stop the WiredTiger fast count behind $collStats/count() can lag; `validate` rewrites it."""
+        report = {}
+        for address in hosts:
+            service, port = address.split(':')
+            for _ in range(60):  # a just-started mongod may refuse connections: mongosh then prints nothing
+                result = subprocess.run([*base, 'exec', '-T', service, 'mongosh', '--quiet', '--port', port,
+                                         '--eval', VALIDATE], capture_output=True, text=True, timeout=300)
+                if result.stdout.strip():
+                    break
+                time.sleep(2)
+            try:
+                report[service] = json.loads(result.stdout.strip().splitlines()[-1])
+            except (IndexError, ValueError):
+                report[service] = {'ok': False, 'output': (result.stdout + result.stderr)[-300:]}
+        if not all(r.get('ok') for r in report.values()):
+            raise RuntimeError(f'validate failed: {report}')
+        return report
 
     def save():
         path = Path(args.out)
@@ -128,6 +153,7 @@ with MongoClient(os.environ['MONGO_URL']) as client:
                         subprocess.run(['docker','start',container], check=True, timeout=100)
                     wait_for(lambda: membership()['status'] == 'ok')
                     result['members'][-1]['rejoined'] = True
+                    result['members'][-1]['validate'] = validate([node])
             try:
                 compose('stop', '-t', '35', *services)
                 wait_for(lambda: lane not in counts(), 45)
@@ -155,6 +181,7 @@ with MongoClient(os.environ['MONGO_URL']) as client:
                     raise RuntimeError('Missing shard members during restart')
                 subprocess.run(['docker', 'start', *ids], check=True, timeout=100)
             wait_for(lambda: api('cluster/status')['status'] == 'ok', timeout=180)
+            result['validate'] = validate(shard['hosts'])
             if args.overflow:
                 wait_for(lambda: lane in counts())
                 wait_for(lambda: api('replays/pressure', {'lane': lane, 'action': 'restore'})['remaining_batches'] == 0)
@@ -178,6 +205,19 @@ with MongoClient(os.environ['MONGO_URL']) as client:
                 api(path + '/pause', {})
             if api(path)['status'] == 'paused' and api(path)['backlog'] == 0:
                 api(path + '/cancel', {})
+    # The live map-reduce sums per-shard fast counts: with all shards validated both engines must agree.
+    reduce = api('distributed/map-reduce?metric=document_types&engine=both')
+    # Shard totals come from $collStats (the fast count validate repairs) and still include this run's load-cs
+    # documents, which the per-shard ledgers count exactly.
+    load = api('corpus/statistics')['stored_by_scope'].get('load-cs', 0)
+    shards = sum(s['documents'] for s in reduce['topology']['shards'])
+    output['document_types'] = {'equal': reduce['comparison']['equal'], 'documents': reduce['matched_documents'],
+                                'shards': shards, 'load_cs': load, 'shards_without_load': shards - load}
+    save()
+    assert output['document_types']['equal'], output['document_types']
+    assert output['document_types']['documents'] == shards - load, output['document_types']
+    if args.expected_documents:
+        assert output['document_types']['documents'] == args.expected_documents, output['document_types']
     assert output['cases'] and all(r['passed'] for r in output['cases']), output
     return output
 
@@ -195,4 +235,6 @@ if __name__ == '__main__':
     parser.add_argument('--seconds', type=int, default=12)
     parser.add_argument('--overflow', action='store_true')
     parser.add_argument('--replicas', action='store_true', help='Stop a secondary and a primary before the entire shard')
+    parser.add_argument('--expected-documents', type=int, default=0,
+                        help='map-reduce document_types total after the run, e.g. 100000 (0 skips the check)')
     exercise(parser.parse_args())

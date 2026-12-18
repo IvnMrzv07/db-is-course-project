@@ -17,7 +17,7 @@ from pymongo.read_concern import ReadConcern
 from pymongo.write_concern import WriteConcern
 
 from content_service.infrastructure.database.corpus_repository import MongoCorpusRepository, counter_id, counters_by_scope
-from contracts.shard_routes import ledger_name, destinations
+from contracts.shard_routes import ChunkMap, ledger_name, destinations
 from contracts.load_ids import LOAD_SCOPE, MAX_INDEX, load_document_id
 
 CHUNK = 2000
@@ -51,6 +51,18 @@ class CorpusMaintenance:
         self.db = client.get_database(database)
         self.documents = self.db.source_documents
         self.ledgers = [self.db] + [client[ledger_name(s)] for s in destinations() if database == 'content']
+        # Each destination counts its own inserts in its ledger, so a deletion must be charged to the owner's ledger.
+        self.chunks = ChunkMap(client) if len(self.ledgers) > 1 else None
+
+    async def _owners(self, identifiers: list[str]) -> dict:
+        """Group IDs by the ledger database that counted them (the owner shard; `content` without shards)."""
+        if self.chunks is None:
+            return {self.name: list(identifiers)}
+        routes = await self.chunks.current()
+        groups: dict[str, list[str]] = {}
+        for identifier in identifiers:
+            groups.setdefault(ledger_name(routes.owner(identifier)), []).append(identifier)
+        return groups
 
     # ----------------------------------------------------------------- verification
 
@@ -103,18 +115,28 @@ class CorpusMaintenance:
     # ----------------------------------------------------------------- partial deletion
 
     async def _delete(self, identifiers: list[str]) -> int:
-        """Documents and their counter change in one transaction, so the dashboard total stays exact."""
-        slot = counter_id(LOAD_SCOPE, str(uuid4()))
+        """Documents and their counter change in one transaction, so the dashboard total stays exact.
 
-        async def transaction(session):
-            result = await self.documents.delete_many({'_id': {'$in': identifiers}, 'corpus_scope': LOAD_SCOPE}, session=session)
-            if result.deleted_count:
-                await self.db.corpus_counters.update_one({'_id': slot}, {'$inc': {'stored_documents': -result.deleted_count}},
-                                                         upsert=True, session=session)
-            return result.deleted_count
-        async with self.client.start_session() as session:
-            return await session.with_transaction(transaction, read_concern=ReadConcern('snapshot'),
-                                                  write_concern=WriteConcern('majority'))
+        The counter is decremented in the ledger of the shard that owns each document (the ledger that counted the
+        insert); without per-shard ledgers it is the `content` database itself. Each owner gets its own transaction:
+        the documents and the ledger live on the same shard, so no transaction spans shards (2PC). One transaction
+        over all three shards exceeded the transaction deadline under load (18.12.2026).
+        """
+        slot = counter_id(LOAD_SCOPE, str(uuid4()))
+        groups = await self._owners(identifiers)
+
+        async def remove(ledger, ids):
+            async def transaction(session):
+                result = await self.documents.delete_many({'_id': {'$in': ids}, 'corpus_scope': LOAD_SCOPE}, session=session)
+                if result.deleted_count:
+                    await self.client[ledger].corpus_counters.update_one(
+                        {'_id': slot}, {'$inc': {'stored_documents': -result.deleted_count}}, upsert=True, session=session)
+                return result.deleted_count
+            async with self.client.start_session() as session:
+                return await session.with_transaction(transaction, read_concern=ReadConcern('snapshot'),
+                                                      write_concern=WriteConcern('majority'))
+
+        return sum([await remove(ledger, ids) for ledger, ids in groups.items()])
 
     async def _pages(self, total: int):
         """Load document IDs in ID order (for ordered IDs: the oldest first)."""
@@ -158,6 +180,40 @@ class CorpusMaintenance:
                 await asyncio.sleep(pause)
         report['stored_after'] = await self.stored_load_documents()
         return report
+
+    async def recount_load(self) -> dict:
+        """Rewrite the `load-cs` counters of every ledger from the documents that exist (run with writers paused).
+
+        Repairs ledgers skewed by a purge that charged every deletion to `content` (before per-owner accounting).
+        """
+        actual: dict[str, int] = {db.name: 0 for db in self.ledgers}
+        page: list[str] = []
+
+        async def flush():
+            for ledger, ids in (await self._owners(page)).items():
+                actual[ledger] = actual.get(ledger, 0) + len(ids)
+            page.clear()
+
+        async for row in self.documents.find({'corpus_scope': LOAD_SCOPE}, {'_id': 1}):
+            page.append(row['_id'])
+            if len(page) >= CHUNK * PARALLEL:
+                await flush()
+        if page:
+            await flush()
+        before = {db.name: counters_by_scope([r async for r in db.corpus_counters.find({})]).get(LOAD_SCOPE, 0)
+                  for db in self.ledgers}
+        scope_rows = {'_id': {'$regex': f'^{LOAD_SCOPE}(#|$)'}}
+
+        async def transaction(session):
+            for db in self.ledgers:
+                await db.corpus_counters.delete_many(scope_rows, session=session)
+                # The base document stays even at 0: readers expect every scope key in each ledger.
+                await db.corpus_counters.insert_one({'_id': LOAD_SCOPE, 'stored_documents': actual.get(db.name, 0)},
+                                                    session=session)
+        async with self.client.start_session() as session:
+            await session.with_transaction(transaction, read_concern=ReadConcern('snapshot'),
+                                           write_concern=WriteConcern('majority'))
+        return {'scope': LOAD_SCOPE, 'before': before, 'after': actual}
 
     # ----------------------------------------------------------------- full deletion
 

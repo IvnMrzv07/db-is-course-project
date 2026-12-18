@@ -10,7 +10,7 @@ from ingestion_service.runtime import build_runtime
 from ingestion_service.application.services.commands.replay_operations import ReplayOperations
 from ingestion_service.infrastructure.database.replay_store import Conflict
 from ingestion_service.infrastructure.messaging.monitor import QueueMonitor, status
-from ingestion_service.infrastructure.database.overflow import transfer
+from ingestion_service.infrastructure.database.overflow import sweep, transfer
 from contracts.live_logs import capture_live_logs
 from contracts.operator_access import operator, token_router
 
@@ -87,7 +87,7 @@ async def pressure():
 
 class Recovery(BaseModel):
     action: str
-    lane: str
+    lane: str = ''
     confirmation: str = ''
 
 
@@ -95,6 +95,8 @@ class Recovery(BaseModel):
 async def recovery(body: Recovery):
     try:
         async with asyncio.timeout(12):
+            if body.action == 'sweep':
+                return await sweep(app.state.store)
             return await transfer(app.state.store, body.lane, body.action, body.confirmation)
     except (TimeoutError, OSError, PyMongoError) as exc:
         raise HTTPException(503, 'Storage unavailable. Refresh counts before retrying.') from exc
