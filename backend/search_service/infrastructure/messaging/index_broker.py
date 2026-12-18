@@ -13,7 +13,7 @@ import logging
 import os
 
 import aio_pika
-from contracts.resilience import jitter, deliveries
+from contracts.resilience import jitter, deliveries, close_broker
 
 from contracts.messages import SEARCH_INDEX_QUEUE
 from search_service.application.ports.document_index import SearchBackendUnavailable
@@ -79,4 +79,4 @@ class IndexBroker:
             await message.ack()
 
     async def close(self):
-        await self.connection.close()
+        await close_broker(self.connection, self.channel)

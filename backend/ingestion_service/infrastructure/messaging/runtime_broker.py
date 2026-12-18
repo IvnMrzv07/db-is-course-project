@@ -5,7 +5,7 @@ import logging
 import os
 from uuid import UUID
 import aio_pika
-from contracts.resilience import jitter, deliveries
+from contracts.resilience import jitter, deliveries, close_broker
 from contracts.shard_routes import destinations, queue_for
 
 from ingestion_service.application.ports.replay_store import ReplayStoreUnavailable
@@ -98,4 +98,4 @@ class Broker:
             log.exception('Completion requeue failed id=%s; broker will redeliver', message.message_id)
 
     async def close(self):
-        await self.connection.close()
+        await close_broker(self.connection, self.channel)

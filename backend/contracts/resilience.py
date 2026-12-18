@@ -101,6 +101,24 @@ async def deliveries(queue, stop=None):
             stopped.cancel()
 
 
+async def close_broker(connection, *channels):
+    """Close channels before the robust connection.
+
+    Closing only the connection lets each robust channel's close callback try to reopen on a transport that is
+    already gone, which ends in an unretrieved ChannelInvalidStateError ("No active transport in channel") during
+    a graceful shutdown. An explicitly closed channel is not reopened.
+    """
+    for channel in channels:
+        if channel is None or getattr(channel, 'is_closed', False) is True:
+            continue
+        try:
+            await channel.close()
+        except Exception:  # an already broken channel only needs the connection close below
+            log.debug('Channel close during shutdown failed', exc_info=True)
+    if connection is not None and getattr(connection, 'is_closed', False) is not True:
+        await connection.close()
+
+
 async def supervise(stop, *jobs, grace=25.):
     """Stop accepting work on SIGTERM. Await current handlers, then release leases via connection close."""
     loop = asyncio.get_running_loop()

@@ -5,7 +5,7 @@ import logging
 import os
 from uuid import UUID
 import aio_pika
-from contracts.resilience import jitter, deliveries
+from contracts.resilience import jitter, deliveries, close_broker
 from contracts.shard_routes import destinations
 from content_service.application.ports.corpus_store import StoreUnavailable
 
@@ -126,4 +126,4 @@ class Broker:
             await asyncio.sleep(2)
 
     async def close(self):
-        await self.connection.close()
+        await close_broker(self.connection, self.consumer_channel, self.channel)
