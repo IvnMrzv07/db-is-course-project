@@ -96,8 +96,8 @@ function App() {
     </div></main></div>;
 }
 function Corpus(){
-  const [filters,setFilters]=useState({q:'',document_type:'',team:'',tournament:'',date_from:'',date_to:''});
-  const [applied,setApplied]=useState(''); const [page,setPage]=useState(1); const [refresh,setRefresh]=useState(0);
+  const [filters,setFilters]=useState({q:'',document_type:'',team:'',tournament:'',date_from:'',date_to:'',sort:'newest'});
+  const [applied,setApplied]=useState('sort=newest'); const [page,setPage]=useState(1); const [refresh,setRefresh]=useState(0);
   const [data,setData]=useState<{items:Doc[];total:number;degraded?:boolean}>({items:[],total:0});
   const [loading,setLoading]=useState(true); const [error,setError]=useState('');
   const [selected,setSelected]=useState<Doc|null>(null); const [opening,setOpening]=useState(false);
@@ -113,10 +113,10 @@ function Corpus(){
   return <section className="panel"><div className="panel-title"><h2>Дослідити корпус</h2><span className="pill">МАТЧІ / КАРТИ</span></div>
     <form onSubmit={e=>{e.preventDefault();setPage(1);setApplied(new URLSearchParams(Object.entries(filters).filter(([,value])=>value)).toString());setRefresh(value=>value+1);}}>
       <div className="search-row"><label className="search"><span aria-hidden="true">⌕</span><input {...field('q')} maxLength={200} aria-label="Пошук у тексті" placeholder="Пошук у заголовках і текстах…"/></label><button className="primary" type="submit">Знайти <span>↗</span></button></div>
-      <div className="filters"><label>Тип документа<select {...field('document_type')}><option value="">Усі документи</option><option value="series">Підсумки матчів</option><option value="map">Окремі карти</option></select></label><label>Команда<input {...field('team')} placeholder="Точна назва" maxLength={200}/></label><label>Турнір<input {...field('tournament')} placeholder="Точна назва" maxLength={200}/></label><label>Від<input type="date" {...field('date_from')}/></label><label>До<input type="date" {...field('date_to')} min={filters.date_from}/></label></div>
-      <div className="filter-help"><p>Команда й турнір — точні назви. Якщо не пам’ятаєте назву, скористайтеся пошуком у тексті.</p><button type="button" onClick={()=>{setFilters({q:'',document_type:'',team:'',tournament:'',date_from:'',date_to:''});setApplied('');setPage(1);setRefresh(v=>v+1);}}>Скинути фільтри</button></div>
+      <div className="filters"><label>Тип документа<select {...field('document_type')}><option value="">Усі документи</option><option value="series">Підсумки матчів</option><option value="map">Окремі карти</option></select></label><label>Команда<input {...field('team')} placeholder="Частина назви, напр. vitality" maxLength={200}/></label><label>Турнір<input {...field('tournament')} placeholder="Точна назва" maxLength={200}/></label><label>Від<input type="date" {...field('date_from')}/></label><label>До<input type="date" {...field('date_to')} min={filters.date_from}/></label><label>Сортування<select {...field('sort')}><option value="newest">Спочатку новіші</option><option value="oldest">Спочатку старіші</option></select></label></div>
+      <div className="filter-help"><p>Команда шукається за частиною назви без урахування регістру («vitality» = «Team Vitality»). Турнір — точна назва; якщо не пам’ятаєте її, скористайтеся пошуком у тексті.</p><button type="button" onClick={()=>{setFilters({q:'',document_type:'',team:'',tournament:'',date_from:'',date_to:'',sort:'newest'});setApplied('sort=newest');setPage(1);setRefresh(v=>v+1);}}>Скинути фільтри</button></div>
     </form>
-    <div className="results-heading" aria-live="polite"><span>{loading?'Завантаження…':`${number(data.total)} документів`}</span><small>Пошук буквального фрагмента · Без ранжування</small></div>
+    <div className="results-heading" aria-live="polite"><span>{loading?'Завантаження…':`${number(data.total)} документів`}</span><small>{new URLSearchParams(applied).get('q')?'Пошук буквального фрагмента':'Фільтри MongoDB'} · Сторінок {number(Math.max(1,Math.ceil(data.total/20)))}</small></div>
     {error&&<div className="error" role="alert">{error} <button onClick={()=>setRefresh(v=>v+1)}>Повторити запит</button></div>}
     {!loading&&!error&&data.items.length===0&&<div className="empty"><span>⌕</span><h3>Документів не знайдено</h3><p>Змініть фільтри або завантажте корпус на сторінці імпорту.</p></div>}
     <div className="documents" aria-busy={loading}>{!error&&data.items.map(doc=><button className="document" key={doc.id} onClick={()=>void open(doc.id)} disabled={loading||opening}>

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from datetime import date
 
 from search_service.domain.services.query_normalization_policy import QueryNormalizationPolicy
 
@@ -17,6 +18,7 @@ class FullTextQuery:
     mode: all = every word in any searchable field (cross-field AND), any = at least one word (OR),
     phrase = exact word sequence, fuzzy = every word with typo tolerance.
     include_synthetic=False excludes `is_synthetic` documents regardless of corpus_scope.
+    date_from/date_to: inclusive calendar days (YYYY-MM-DD) of `played_at`.
     """
 
     q: str = ''
@@ -25,6 +27,8 @@ class FullTextQuery:
     document_type: str | None = None
     map_name: str | None = None
     include_synthetic: bool = True
+    date_from: str | None = None
+    date_to: str | None = None
     page: int = 1
     page_size: int = 20
 
@@ -39,6 +43,12 @@ class FullTextQuery:
             raise ValueError('Unknown document type')
         if self.map_name is not None and not 1 <= len(self.map_name) <= 64:
             raise ValueError('Map name filter is too long')
+        try:
+            days = [date.fromisoformat(value) for value in (self.date_from, self.date_to) if value]
+        except ValueError as exc:
+            raise ValueError('Dates must be YYYY-MM-DD') from exc
+        if len(days) == 2 and days[0] > days[1]:
+            raise ValueError('date_from must not be later than date_to')
         if self.page < 1 or not 1 <= self.page_size <= 50:
             raise ValueError('Invalid pagination')
         if self.page * self.page_size > MAX_RESULT_WINDOW:

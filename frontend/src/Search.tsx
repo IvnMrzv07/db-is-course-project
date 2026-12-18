@@ -9,10 +9,10 @@ type Hit = {id:string; title:string; snippet:string; highlights:Record<string,st
   team1:string|null; team2:string|null; tournament:string|null; played_at:string|null;
   players?:{player_id:string; name:string|null; team:number|null}[]};
 type Result = {status:'found'|'empty'; degraded:boolean; reduced?:boolean; total:number; total_relation:string;
-  hits:Hit[]; took_ms:number|null; elapsed_ms:number; cache_hit?:boolean; facets:Record<string,Bucket[]>; page:number; page_size:number};
+  hits:Hit[]; took_ms:number|null; elapsed_ms:number; cache_hit?:boolean; stale?:boolean; facets:Record<string,Bucket[]>; page:number; page_size:number};
 type IndexStatus = {status:string; documents:number; by_corpus_scope:Record<string,number>; cluster:{health:string}};
 type Fallback = {items:Doc[]; total:number; degraded?:boolean};
-type Filters = {q:string; mode:string; corpus_scope:string; document_type:string; map_name:string; include_synthetic:boolean};
+type Filters = {q:string; mode:string; corpus_scope:string; document_type:string; map_name:string; date_from:string; date_to:string};
 type State =
   | {kind:'loading'}
   | {kind:'result'; result:Result}
@@ -20,7 +20,8 @@ type State =
   | {kind:'error'; message:string};
 
 const PAGE_SIZE = 20;
-const EMPTY:Filters = {q:'', mode:'all', corpus_scope:'all', document_type:'', map_name:'', include_synthetic:true};
+const EMPTY:Filters = {q:'', mode:'all', corpus_scope:'all', document_type:'', map_name:'', date_from:'', date_to:''};
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MODES:Record<string,string> = {all:'Усі слова', any:'Будь-яке слово', phrase:'Точна фраза', fuzzy:'З урахуванням опечаток'};
 const MODE_HELP:Record<string,string> = {
   all:'Кожне слово має знайтися хоча б в одному полі: команда, карта, гравець, турнір чи текст.',
@@ -55,9 +56,11 @@ async function getJson(path:string, signal:AbortSignal) {
 
 function params(filters:Filters, page:number) {
   const query = new URLSearchParams({q:filters.q, mode:filters.mode, corpus_scope:filters.corpus_scope,
-    include_synthetic:String(filters.include_synthetic), page:String(page), page_size:String(PAGE_SIZE)});
+    page:String(page), page_size:String(PAGE_SIZE)});
   if(filters.document_type) query.set('document_type',filters.document_type);
   if(filters.map_name) query.set('map_name',filters.map_name);
+  if(filters.date_from) query.set('date_from',filters.date_from);
+  if(filters.date_to) query.set('date_to',filters.date_to);
   return query.toString();
 }
 
@@ -66,20 +69,23 @@ const fallbackScope = (filters:Filters) => filters.corpus_scope==='synthetic-cs'
 function fallbackParams(filters:Filters, page:number) {
   const query = new URLSearchParams({q:filters.q.trim(), corpus_scope:fallbackScope(filters), page:String(page)});
   if(filters.document_type) query.set('document_type',filters.document_type);
+  if(filters.date_from) query.set('date_from',filters.date_from);
+  if(filters.date_to) query.set('date_to',filters.date_to);
   return query.toString();
 }
 
-/** Shareable state: #search?q=…&mode=…&corpus_scope=…&document_type=…&map_name=…&include_synthetic=false */
+/** Shareable state: #search?q=…&mode=…&corpus_scope=…&document_type=…&map_name=…&date_from=…&date_to=… */
 function fromLocation():Filters {
   const query = new URLSearchParams(location.hash.split('?')[1]??'');
   const pick = (key:keyof Filters, allowed?:string[]) => {const v=query.get(key)??''; return !allowed||allowed.includes(v)?v:'';};
   return {q:pick('q').slice(0,200), mode:pick('mode',Object.keys(MODES))||'all',
     corpus_scope:pick('corpus_scope',['all','kaggle-cs','synthetic-cs'])||'all',
     document_type:pick('document_type',['series','map']), map_name:pick('map_name').slice(0,64),
-    include_synthetic:query.get('include_synthetic')!=='false'};
+    date_from:DAY.test(query.get('date_from')??'')?query.get('date_from')!:'',
+    date_to:DAY.test(query.get('date_to')??'')?query.get('date_to')!:''};
 }
 function toLocation(filters:Filters) {
-  const query = new URLSearchParams(Object.entries(filters).filter(([k,v])=>k==='include_synthetic'?v===false:v&&EMPTY[k as keyof Filters]!==v).map(([k,v])=>[k,String(v)]));
+  const query = new URLSearchParams(Object.entries(filters).filter(([k,v])=>v&&EMPTY[k as keyof Filters]!==v).map(([k,v])=>[k,String(v)]));
   history.replaceState(null,'','#search'+(query.size?'?'+query.toString():''));
 }
 
@@ -137,14 +143,12 @@ export function Search() {
     catch(e){setOpenError('Не вдалося відкрити документ: '+(e as Error).message);}}
 
   const set = <K extends keyof Filters>(key:K, value:Filters[K]) => setDraft(d=>({...d,[key]:value}));
-  const submit = (next:Filters) => {const normalized={...next,include_synthetic:next.include_synthetic||next.corpus_scope==='synthetic-cs'};
-    setApplied(normalized);toLocation(normalized);setPage(1);setRefresh(v=>v+1);};
+  const submit = (next:Filters) => {setApplied(next);toLocation(next);setPage(1);setRefresh(v=>v+1);};
   const total = state.kind==='result'?state.result.total:state.kind==='degraded'&&state.fallback?state.fallback.total:0;
-  // Totals are exact up to 1 000 hits (`gte` above): then paging continues while pages come back full.
+  // Totals are exact (`track_total_hits: true`); `gte` remains only as a guard for an older search service.
   const bounded = state.kind==='result'&&state.result.total_relation==='gte';
   const lastPage = bounded&&state.kind==='result'&&state.result.hits.length===PAGE_SIZE?Math.floor(10000/PAGE_SIZE)
     :Math.max(page,Math.max(1,Math.min(Math.ceil(total/PAGE_SIZE),Math.floor(10000/PAGE_SIZE))));
-  const synthetics = draft.corpus_scope==='synthetic-cs';
 
   return <section className="panel search-panel">
     <div className="panel-title"><h2>Повнотекстовий пошук</h2>
@@ -160,19 +164,20 @@ export function Search() {
         <label>Корпус<select value={draft.corpus_scope} onChange={e=>set('corpus_scope',e.target.value)}><option value="all">Увесь корпус</option><option value="kaggle-cs">Kaggle (реальні матчі)</option><option value="synthetic-cs">Синтетичний (SDV)</option></select></label>
         <label>Тип документа<select value={draft.document_type} onChange={e=>set('document_type',e.target.value)}><option value="">Усі документи</option><option value="series">Підсумки матчів</option><option value="map">Окремі карти</option></select></label>
         <label>Карта<select value={draft.map_name} onChange={e=>set('map_name',e.target.value)}><option value="">Усі карти</option>{Array.from(new Set([...maps,...(draft.map_name?[draft.map_name]:[])])).map(m=><option key={m} value={m}>{m}</option>)}</select></label>
-        <label className="check"><span>Синтетичні записи</span><span className="check-row"><input type="checkbox" checked={draft.include_synthetic||synthetics} disabled={synthetics}
-          onChange={e=>set('include_synthetic',e.target.checked)}/>{draft.include_synthetic||synthetics?'Включати':'Виключити'}</span></label>
+        <label>Від<input type="date" value={draft.date_from} max={draft.date_to||undefined} onChange={e=>set('date_from',e.target.value)}/></label>
+        <label>До<input type="date" value={draft.date_to} min={draft.date_from||undefined} onChange={e=>set('date_to',e.target.value)}/></label>
       </div>
       <div className="filter-help"><p>{MODE_HELP[draft.mode]}</p><button type="button" onClick={()=>{setDraft(EMPTY);submit(EMPTY);}}>Скинути</button></div>
     </form>
 
     <div className="results-heading" aria-live="polite">
       <span>{state.kind==='loading'?'Пошук…':state.kind==='result'?`${state.result.total_relation==='gte'?'Понад ':''}${fmt(state.result.total)} документів`:state.kind==='degraded'?'Резервний режим':'Помилка'}</span>
-      {state.kind==='result'&&<small className="timing">{state.result.cache_hit?'Кеш Redis':`Elasticsearch · ${state.result.took_ms??'—'} мс`} · Сервіс {fmt(state.result.elapsed_ms,1)} мс</small>}
+      {state.kind==='result'&&<small className="timing">{state.result.stale?'Кеш Redis · збережений результат':state.result.cache_hit?'Кеш Redis':`Elasticsearch · ${state.result.took_ms??'—'} мс`} · Сервіс {fmt(state.result.elapsed_ms,1)} мс</small>}
     </div>
 
     {state.kind==='result'&&state.result.reduced&&<div className="notice warn" role="status">Високе навантаження. Результати отримано без підсвічування та підрахунку груп.</div>}
-    {state.kind==='result'&&state.result.degraded&&<div className="notice warn" role="status">Відповідь неповна: пошуковий рушій перевищив ліміт часу. Уточніть запит або повторіть пізніше.</div>}
+    {state.kind==='result'&&state.result.stale&&<div className="notice warn" role="status">Elasticsearch недоступний. Показано останній збережений результат цього запиту з кешу Redis: нові зміни в ньому можуть бути відсутні.</div>}
+    {state.kind==='result'&&state.result.degraded&&!state.result.stale&&<div className="notice warn" role="status">Відповідь неповна: пошуковий рушій перевищив ліміт часу. Уточніть запит або повторіть пізніше.</div>}
     {state.kind==='error'&&<div className="error" role="alert">{state.message} <button onClick={()=>setRefresh(v=>v+1)}>Повторити</button></div>}
     {state.kind==='degraded'&&<div className="error degraded" role="alert"><strong>Пошуковий індекс тимчасово недоступний.</strong> Показано буквальний пошук MongoDB (без ранжування, підсвічування та фільтра карти; один корпус: {SCOPE[fallbackScope(applied)]}).
       {state.reason&&<small className="block muted">Причина: {state.reason}</small>} <button onClick={()=>setRefresh(v=>v+1)}>Перевірити індекс знову</button></div>}

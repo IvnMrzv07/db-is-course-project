@@ -4,6 +4,7 @@ from copy import copy
 import os
 from contracts.shard_routes import destinations, ledger_name, ChunkMap
 import re
+import time
 from datetime import datetime, timezone, timedelta
 from uuid import UUID
 from beanie import UpdateResponse, init_beanie
@@ -17,6 +18,12 @@ from content_service.infrastructure.database.models.corpus_document import Corpu
 from contracts.load_ids import LOAD_SCOPE
 from contracts.resilience import jitter
 from contracts.messages import SEARCH_INDEX_QUEUE
+
+# Лічильники шардів на панелі: вибірка, що не вклалася в SAMPLE_SECONDS, робить шард недоступним лише тоді, коли він
+# мовчить довше за SLOW_GRACE_SECONDS. Під MAX-записом на ноутбуці справному шарду іноді треба ~2 с, і панель показувала
+# «Немає зв'язку» для другого шарда поруч зі справді зупиненим (18.12.2026).
+SAMPLE_SECONDS = 1.5
+SLOW_GRACE_SECONDS = 10.0
 
 # One counter document per scope makes concurrent batch transactions conflict on it (measured: 4 writers were
 # slower than 1). Each batch increments one of these slots instead; readers sum them.
@@ -73,8 +80,10 @@ def mongo_filter(query: DocumentQuery) -> dict:
         result["metadata.document_type"] = query.document_type
     if query.tournament:
         result["metadata.tournament"] = query.tournament
-    if query.team:
-        conditions.append({"$or": [{"metadata.team1": query.team}, {"metadata.team2": query.team}]})
+    if query.team and query.team.strip():
+        # Case-insensitive part of the name: «vitality» finds «Team Vitality» (both team fields).
+        team = {"$regex": re.escape(query.team.strip()), "$options": "i"}
+        conditions.append({"$or": [{"metadata.team1": team}, {"metadata.team2": team}]})
     if query.date_from or query.date_to:
         bounds = {}
         if query.date_from:
@@ -93,11 +102,20 @@ def public(document):
     return {**{k: v for k, v in document.items() if k != "_id"}, "id": document["_id"]}
 
 
-async def read_page(db, preference, where, offset, limit, *, allow_partial=False, timeout_ms=2000):
+SORT_ORDERS = {'id': {'_id': 1},
+               # Same direction on both keys: the date index is walked backwards instead of sorting in memory.
+               'newest': {'metadata.played_at': -1, '_id': -1},
+               'oldest': {'metadata.played_at': 1, '_id': 1}}
+
+
+async def read_page(db, preference, where, offset, limit, *, allow_partial=False, timeout_ms=2000, sort='id'):
     """Merge narrow keys first on deep pages. Only fetch the selected page's documents."""
+    order = SORT_ORDERS[sort]
+    projection_keys = {'_id': 1, **({'metadata.played_at': 1} if sort != 'id' else {})}
+
     async def fetch(query, skip, projection):
         reply = await db.command({'find': 'source_documents', 'filter': query, 'projection': projection,
-                                  'sort': {'_id': 1}, 'skip': skip, 'limit': limit, 'singleBatch': True,
+                                  'sort': order, 'skip': skip, 'limit': limit, 'singleBatch': True,
                                   'allowPartialResults': allow_partial, 'maxTimeMS': timeout_ms},
                                  read_preference=preference)
         cursor = reply['cursor']
@@ -107,7 +125,7 @@ async def read_page(db, preference, where, offset, limit, *, allow_partial=False
         return await fetch(where, offset, {'text': 0})
     # mongos sends skip + limit to each shard before merging its sorted results.
     # Preserve all filters on the second read in case a record changed between reads.
-    keys, incomplete = await fetch(where, offset, {'_id': 1})
+    keys, incomplete = await fetch(where, offset, projection_keys)
     if not keys:
         return [], incomplete
     ids = [row['_id'] for row in keys]
@@ -122,6 +140,7 @@ class MongoCorpusRepository:
         self.ledgers = {'': self}
         self.routing = None
         self.last_stats = {}
+        self.last_ok = {}  # напрям → time.monotonic() останньої успішної вибірки
         self.documents = database.source_documents
         # Read-only paths (document lists, counters, write-rate statistics) follow READ_PREFERENCE. Transactions,
         # the outbox and the point read (it shows a document right after its edit) keep the PRIMARY handles above.
@@ -193,7 +212,7 @@ class MongoCorpusRepository:
         offset = (query.page - 1) * query.page_size
         # With a shard absent the others still answer; mongos reports the gap instead of failing the list.
         rows, degraded = await read_page(self.db, self.read_preference, where, offset, query.page_size,
-                                         allow_partial=True)
+                                         allow_partial=True, sort=query.sort)
         items = [public(d) for d in rows]
         total = await self._degraded_total(query, offset + len(items)) if degraded else await self._total(query, where)
         return {'items': items, 'total': total, 'page': query.page, 'page_size': query.page_size, 'degraded': degraded}
@@ -240,7 +259,6 @@ class MongoCorpusRepository:
                 return dict(self.last_stats[lane], available=True)
             except (TimeoutError, PyMongoError):
                 return dict(self.last_stats.get(lane, {}), available=False, durable_documents_per_second=0)
-
         values = await asyncio.gather(*(sample(k, v) for k, v in self.ledgers.items()))
         totals = {scope: sum(v.get('stored_by_scope', {}).get(scope, 0) for v in values) for scope in CORPUS_SCOPES}
         return {'stored_documents': sum(totals.values()), 'stored_by_scope': totals,

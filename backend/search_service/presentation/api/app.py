@@ -74,10 +74,12 @@ async def search(q: str = Query('', max_length=200), mode: str = Query('all', ma
                  document_type: str | None = Query(None, max_length=16),
                  map_name: str | None = Query(None, max_length=64),
                  include_synthetic: bool = True, cache: bool = True,
+                 date_from: str | None = Query(None, max_length=10), date_to: str | None = Query(None, max_length=10),
                  page: int = Query(1, ge=1, le=10000), page_size: int = Query(20, ge=1, le=50)):
     try:
         query = FullTextQuery(q=q, mode=mode, corpus_scope=corpus_scope, document_type=document_type or None,
                               map_name=map_name or None, include_synthetic=include_synthetic,
+                              date_from=date_from or None, date_to=date_to or None,
                               page=page, page_size=page_size)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc

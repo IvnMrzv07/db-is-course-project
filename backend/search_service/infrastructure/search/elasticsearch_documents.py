@@ -91,13 +91,19 @@ def scope_filters(query: FullTextQuery) -> list[dict]:
         filters.append({'term': {'is_synthetic': False}})
     if query.document_type:
         filters.append({'term': {'document_type': query.document_type}})
+    if query.date_from or query.date_to:
+        # `||/d` rounds to the whole day: gte from 00:00 of date_from, lte up to the end of date_to.
+        bounds = {**({'gte': query.date_from + '||/d'} if query.date_from else {}),
+                  **({'lte': query.date_to + '||/d'} if query.date_to else {})}
+        filters.append({'range': {'played_at': bounds}})
     return filters
 
 
-# Latency budget (Step 7): totals are exact only up to TRACK_TOTAL_HITS (`relation: gte` above it), highlights are
-# one 160-character fragment of the fields the UI shows, and the facets are computed for the first page only
-# (later pages keep the facet lists the browser already has).
-TRACK_TOTAL_HITS = 1000
+# Totals are exact (`track_total_hits: true`): a filter change must show its real effect on the count and the
+# page number (636 → 196 documents), not «more than 1 000». Counting every hit costs a few ms on 100 000 documents.
+# Highlights are one 160-character fragment of the fields the UI shows, and the facets are computed for the first
+# page only (later pages keep the facet lists the browser already has).
+TRACK_TOTAL_HITS = True
 HIGHLIGHT_FIELDS = ('title', 'tournament', 'player_names', 'text')
 FRAGMENT_SIZE = 160
 # metadata.players stays in _source only as (player_id, name, team): links from a hit to the player profile.
@@ -227,6 +233,15 @@ def _json_or_none(response: httpx.Response) -> dict | None:
         return None
 
 
+# Ім'я зупиненого контейнера Docker DNS резолвить до відмови кілька секунд; таймаут з'єднання в httpx
+# охоплює і резолвінг, тож без нього кожен запит до відкриття запобіжника чекав ~4 с.
+CONNECT_SECONDS = 1.0
+
+
+def _timeout(seconds: float) -> httpx.Timeout:
+    return httpx.Timeout(seconds, connect=min(seconds, CONNECT_SECONDS))
+
+
 @dataclass(kw_only=True)
 class ElasticsearchDocumentIndex:
     url: str
@@ -236,7 +251,7 @@ class ElasticsearchDocumentIndex:
     def __post_init__(self):
         self.breaker = Breaker('elasticsearch')
         if self.client is None:
-            self.client = httpx.AsyncClient(base_url=self.url.rstrip('/'), timeout=self.timeout_seconds)
+            self.client = httpx.AsyncClient(base_url=self.url.rstrip('/'), timeout=_timeout(self.timeout_seconds))
 
     async def close(self) -> None:
         await self.client.aclose()
@@ -246,6 +261,8 @@ class ElasticsearchDocumentIndex:
 
     async def _send(self, method: str, path: str, **kwargs) -> httpx.Response:
         started = time.perf_counter()
+        if isinstance(kwargs.get('timeout'), (int, float)):
+            kwargs['timeout'] = _timeout(kwargs['timeout'])
         try:
             response = await self.client.request(method, path, **kwargs)
         except httpx.HTTPError as exc:  # connect/read timeouts, refused connections, protocol errors

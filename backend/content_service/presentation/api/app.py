@@ -62,11 +62,12 @@ async def documents(q: str = Query('', max_length=200), document_type: str | Non
                     tournament: str | None = None, team: str | None = None,
                     date_from: str | None = None, date_to: str | None = None,
                     page: int = Query(1, ge=1, le=10000), page_size: int = Query(20, ge=1, le=100),
-                    corpus_scope: str = Query('kaggle-cs', max_length=32)):
+                    corpus_scope: str = Query('kaggle-cs', max_length=32),
+                    sort: str = Query('id', max_length=8)):
     try:
         query = DocumentQuery(q=q, document_type=document_type, tournament=tournament, team=team,
                               date_from=date_from, date_to=date_to, page=page, page_size=page_size,
-                              corpus_scope=corpus_scope)
+                              corpus_scope=corpus_scope, sort=sort)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return await app.state.controller.list(query)
@@ -260,11 +261,15 @@ async def distributed_map_reduce(metric: str = Query('map_pool', max_length=32),
                                  corpus_scope: str = Query('all', max_length=32),
                                  document_type: str | None = Query(None, max_length=16),
                                  engine: str = Query('aggregate', max_length=16),
-                                 limit: int = Query(20, ge=1, le=100), explain: bool = True):
+                                 limit: int = Query(20, ge=1, le=100), explain: bool = True,
+                                 sort_by: str | None = Query(None, max_length=16),
+                                 order: str = Query('desc', max_length=4),
+                                 min_maps: int = Query(0, ge=0, le=100_000)):
     """Map-reduce aggregation over template_version 2 documents, executed on every shard via mongos."""
     try:
         query = DistributedAggregationQuery(metric=metric, corpus_scope=corpus_scope, document_type=document_type,
-                                            engine=engine, limit=limit, explain=explain)
+                                            engine=engine, limit=limit, explain=explain,
+                                            sort_by=sort_by or None, order=order, min_maps=min_maps)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return await app.state.distributed.run(query)

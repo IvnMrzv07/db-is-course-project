@@ -84,6 +84,7 @@ class DistributedAggregationQueryService:
             "template_version": "2",
             "engine": query.engine,
             "limit": query.limit if query.metric in TOP_METRICS else None,
+            "sort_by": query.sort_by, "order": query.order, "min_maps": query.min_maps,
             "matched_documents": matched,
             "rows": derive_rows(query.metric, executions[0]["rows"]),
             "coverage": None if counter is None else {

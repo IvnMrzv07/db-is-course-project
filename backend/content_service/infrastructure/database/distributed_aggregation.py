@@ -16,7 +16,7 @@ key, non-numeric player stat -> 0 / not counted), so their rows are directly com
 import time
 from string import ascii_lowercase, ascii_uppercase
 from bson.code import Code
-from content_service.application.dtos.distributed_query import TOP_METRICS, DistributedAggregationQuery
+from content_service.application.dtos.distributed_query import MIN_FIELD, TOP_METRICS, DistributedAggregationQuery
 from content_service.infrastructure.database.read_preference import WRITE_PATH
 
 SCOPES = ["kaggle-cs", "synthetic-cs"]
@@ -62,10 +62,24 @@ def _player_stat(name):
     return {"$sum": _if({"$isNumber": f"$metadata.players.{name}"}, f"$metadata.players.{name}")}
 
 
-def _sort_stage(metric: str) -> dict:
+def sort_spec(query: DistributedAggregationQuery) -> list[tuple[str, int]]:
+    """Default order of the metric, or the chosen counter and direction with the group key as the tie-break."""
+    spec = SORT[query.metric]
+    if query.metric in TOP_METRICS and (query.sort_by or query.order != "desc"):
+        key = KEY_FIELDS[query.metric]
+        spec = [(query.sort_by or spec[0][0], -1 if query.order == "desc" else 1),
+                *((field, 1) for field in (key if isinstance(key, tuple) else (key,)))]
+    return spec
+
+
+def _sort_stage(metric: str, spec=None) -> dict:
     key = KEY_FIELDS[metric]
     path = (lambda field: "_id" if field == key else f"_id.{field}" if isinstance(key, tuple) and field in key else field)
-    return {"$sort": {path(field): direction for field, direction in SORT[metric]}}
+    return {"$sort": {path(field): direction for field, direction in (spec or SORT[metric])}}
+
+
+def keep_row(query: DistributedAggregationQuery, row: dict) -> bool:
+    return not query.min_maps or row.get(MIN_FIELD[query.metric], 0) >= query.min_maps
 
 
 # Match JavaScript String.trim() so both result engines produce the same keys and display names.
@@ -127,7 +141,9 @@ def build_pipeline(query: DistributedAggregationQuery) -> list[dict]:
                         "name": {"$max": "$team.name"}, "series": {"$sum": 1}, "wins": {"$sum": "$team.win"},
                         "losses": {"$sum": "$team.loss"}, "draws": {"$sum": "$team.draw"}}},
         ]
-    pipeline.append(_sort_stage(metric))
+    if query.min_maps:
+        pipeline.append({"$match": {MIN_FIELD[metric]: {"$gte": query.min_maps}}})
+    pipeline.append(_sort_stage(metric, sort_spec(query)))
     if metric in TOP_METRICS:
         pipeline.append({"$limit": query.limit})
     return pipeline
@@ -239,9 +255,10 @@ def _mongo_order(value):
     return (2, str(value))
 
 
-def sort_rows(metric: str, rows: list[dict]) -> list[dict]:
+def sort_rows(metric: str, rows: list[dict], spec=None) -> list[dict]:
     def key(row):
-        return tuple((-row[field],) if direction < 0 else _mongo_order(row[field]) for field, direction in SORT[metric])
+        return tuple((-row[field],) if direction < 0 else _mongo_order(row[field])
+                     for field, direction in (spec or SORT[metric]))
     return sorted(rows, key=key)
 
 
@@ -354,7 +371,8 @@ class MongoDistributedAggregation:
             rows = [normalize(query.metric, doc["_id"], doc["value"]) for doc in raw]
         else:
             raise ValueError("Unknown engine")
-        rows = sort_rows(query.metric, rows)
+        # The pipeline already filtered the aggregate rows; mapReduce output is filtered here the same way.
+        rows = sort_rows(query.metric, [row for row in rows if keep_row(query, row)], sort_spec(query))
         if query.metric in TOP_METRICS:
             rows = rows[:query.limit]
         plan = None

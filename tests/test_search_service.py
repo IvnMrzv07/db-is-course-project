@@ -249,10 +249,10 @@ def test_search_body_filters_highlight_and_facets():
 
 
 def test_search_body_latency_budget():
-    """Step 7: bounded total count, one short fragment per shown field, facets only on the first page."""
+    """Step 7: exact total count, one short fragment per shown field, facets only on the first page."""
     from search_service.infrastructure.search.elasticsearch_documents import uses_request_cache
     later = build_search_body(FullTextQuery(q='s1mple', map_name='Mirage', page=3, page_size=10))
-    assert later['from'] == 20 and later['size'] == 10 and later['track_total_hits'] == 1000
+    assert later['from'] == 20 and later['size'] == 10 and later['track_total_hits'] is True
     assert 'aggs' not in later and later['post_filter'] == {'term': {'map_name': 'Mirage'}}
     highlight = later['highlight']
     assert highlight['number_of_fragments'] == 1 and highlight['fragment_size'] == 160

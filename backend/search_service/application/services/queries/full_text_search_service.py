@@ -30,8 +30,16 @@ class FullTextSearchService:
             try:
                 result = await self.index.search(canonical)
             except SearchBackendUnavailable:
-                await self._record(query, started, 'degraded', None, False)
-                raise
+                # Elasticsearch is down: answer with the last stored result of this query (older index generation)
+                # marked stale and degraded, instead of an error. Without one the outage still surfaces as 503.
+                stale = await self.state.last_known(canonical) if hasattr(self.state, 'last_known') else None
+                if stale is None:
+                    await self._record(query, started, 'degraded', None, False)
+                    raise
+                elapsed = await self._record(query, started, 'degraded', stale.get('total'), True)
+                return {**stale, 'status': 'found' if stale.get('hits') else 'empty', 'degraded': True, 'stale': True,
+                        'cache_hit': True, 'query': self._echo(query), 'page': query.page,
+                        'page_size': query.page_size, 'elapsed_ms': elapsed}
             except Exception:
                 await self._record(query, started, 'error', None, False)
                 raise
@@ -44,12 +52,16 @@ class FullTextSearchService:
         return {
             **result,
             'status': status, 'degraded': degraded, 'cache_hit': hit,
-            'query': {'q': query.text, 'mode': query.mode, 'corpus_scope': query.corpus_scope,
-                      'document_type': query.document_type, 'map_name': query.map_name,
-                      'include_synthetic': query.include_synthetic},
+            'stale': False, 'query': self._echo(query),
             'page': query.page, 'page_size': query.page_size,
             'elapsed_ms': elapsed,
         }
+
+    @staticmethod
+    def _echo(query: FullTextQuery) -> dict:
+        return {'q': query.text, 'mode': query.mode, 'corpus_scope': query.corpus_scope,
+                'document_type': query.document_type, 'map_name': query.map_name,
+                'include_synthetic': query.include_synthetic, 'date_from': query.date_from, 'date_to': query.date_to}
 
     async def _record(self, query, started, status, total, hit) -> float:
         elapsed = round((time.perf_counter() - started) * 1000, 1)

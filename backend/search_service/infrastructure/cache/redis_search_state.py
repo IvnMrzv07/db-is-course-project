@@ -27,6 +27,10 @@ HISTORY_LIMIT = 100
 HISTORY_SECONDS = 24 * 3600
 # v2: keys hash QueryNormalizationPolicy v2 terms (NFKC, casefold, any-script sorting, light stemming).
 KEY_PREFIX = 'cs:search:v2'
+# Last stored result per query, independent of the index generation: served (marked stale) only while
+# Elasticsearch is unavailable.
+LAST_KNOWN_PREFIX = KEY_PREFIX + ':last'
+LAST_KNOWN_SECONDS = 24 * 3600
 
 
 def cache_digest(query: FullTextQuery) -> str:
@@ -56,9 +60,22 @@ class RedisSearchState:
 
     async def write(self, key: str, result: dict) -> None:
         try:
-            await self.redis.set(key, json.dumps(result, ensure_ascii=False), ex=CACHE_SECONDS)
+            value = json.dumps(result, ensure_ascii=False)
+            async with self.redis.pipeline() as pipeline:
+                pipeline.set(key, value, ex=CACHE_SECONDS)
+                pipeline.set(f'{LAST_KNOWN_PREFIX}:{key.rsplit(":", 1)[-1]}', value, ex=LAST_KNOWN_SECONDS)
+                await pipeline.execute()
         except RedisError:
             pass
+
+    async def last_known(self, query: FullTextQuery) -> dict | None:
+        if self.breaker.state == 'open':
+            return None
+        try:
+            value = await self.redis.get(f'{LAST_KNOWN_PREFIX}:{cache_digest(query)}')
+            return json.loads(value) if value else None
+        except (RedisError, ValueError):
+            return None
 
     async def record(self, entry: dict) -> None:
         if self.breaker.state != 'closed':

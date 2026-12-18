@@ -6,6 +6,16 @@ type Row = Record<string, string | number | null>;
 type Result = {matched_documents: number; rows: Row[]};
 type LoadedStatistics = {query: string} & ({data: Result; error?: never} | {data?: never; error: string});
 type Column = {field: string; label: string; percent?: boolean};
+type TopMetric = 'top_players' | 'top_teams';
+
+/** Показники, за якими сервер сортує списки, і показник, до якого застосовується мінімум. */
+const ranking: Record<TopMetric, {fields: Record<string, string>; minimum: string; minimumHint: string}> = {
+  top_players: {fields: {kills: 'Вбивства', deaths: 'Смерті', assists: 'Асисти', documents: 'Записи'},
+    minimum: 'Мінімум карт', minimumHint: 'Лише гравці, що мають щонайменше стільки записів (карт або серій).'},
+  top_teams: {fields: {series: 'Серії', wins: 'Перемоги', losses: 'Поразки'},
+    minimum: 'Мінімум серій', minimumHint: 'Лише команди, що зіграли щонайменше стільки серій.'},
+};
+const isTop = (metric: Metric): metric is TopMetric => metric in ranking;
 
 const views: Record<Metric, {
   label: string;
@@ -65,12 +75,31 @@ export function Statistics() {
   const [metric, setMetric] = useState<Metric>('top_players');
   const [scope, setScope] = useState('kaggle-cs');
   const [playerType, setPlayerType] = useState('map');
+  const [sortBy, setSortBy] = useState<Record<TopMetric, string>>({top_players: 'kills', top_teams: 'series'});
+  const [order, setOrder] = useState('desc');
+  const [limit, setLimit] = useState(20);
+  const [minDraft, setMinDraft] = useState('');
+  const [minimum, setMinimum] = useState(0);
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<LoadedStatistics | null>(null);
   const view = views[metric];
   const params = new URLSearchParams({metric, corpus_scope: scope, engine: 'aggregate', explain: 'false'});
   if (metric === 'top_players') params.set('document_type', playerType);
+  if (isTop(metric)) {
+    params.set('sort_by', sortBy[metric]);
+    params.set('order', order);
+    params.set('limit', String(limit));
+    if (minimum > 0) params.set('min_maps', String(minimum));
+  }
   const query = params.toString();
+  // Поріг застосовується після паузи в наборі, щоб не надсилати запит на кожну цифру.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const value = Math.max(0, Math.min(100000, Math.floor(Number(minDraft) || 0)));
+      setMinimum(value);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [minDraft]);
   const current = result?.query === query ? result : null;
 
   function selectMetric(next: Metric) {
@@ -117,13 +146,41 @@ export function Statistics() {
           <option value="series">Підсумки серій</option>
         </select>
       </div>}
+      {isTop(metric) && <>
+        <div className="stats-filter">
+          <label htmlFor="statistics-sort">Сортувати за</label>
+          <select id="statistics-sort" value={sortBy[metric]} onChange={event => setSortBy({...sortBy, [metric]: event.target.value})}>
+            {Object.entries(ranking[metric].fields).map(([field, label]) => <option key={field} value={field}>{label}</option>)}
+          </select>
+        </div>
+        <div className="stats-filter">
+          <label htmlFor="statistics-order">Порядок</label>
+          <select id="statistics-order" value={order} onChange={event => setOrder(event.target.value)}>
+            <option value="desc">Від більшого до меншого</option>
+            <option value="asc">Від меншого до більшого</option>
+          </select>
+        </div>
+        <div className="stats-filter">
+          <label htmlFor="statistics-minimum">{ranking[metric].minimum}</label>
+          <input id="statistics-minimum" type="number" min={0} max={100000} step={1} inputMode="numeric" placeholder="0"
+            title={ranking[metric].minimumHint} value={minDraft} onChange={event => setMinDraft(event.target.value)}/>
+        </div>
+        <div className="stats-filter">
+          <label htmlFor="statistics-limit">Показати</label>
+          <select id="statistics-limit" value={limit} onChange={event => setLimit(Number(event.target.value))}>
+            {[20, 50, 100].map(value => <option key={value} value={value}>{value} рядків</option>)}
+          </select>
+        </div>
+      </>}
       {metric === 'top_players' && <a className="player-directory-link" href="#players">Каталог гравців ↗</a>}
     </div>
 
-    <p className="hint stats-description">{view.description}</p>
+    <p className="hint stats-description">{isTop(metric)
+      ? `До ${limit} ${metric === 'top_players' ? 'гравців' : 'команд'}: ${ranking[metric].fields[sortBy[metric]].toLowerCase()}, ${order === 'desc' ? 'від більшого до меншого' : 'від меншого до більшого'}${minimum > 0 ? `, ${ranking[metric].minimum.toLowerCase()} ${minimum}` : ''}. ${metric === 'top_players' ? 'Для рейтингу використовуються записи з відомим ID гравця.' : 'Записи об’єднано за назвою команди.'}`
+      : view.description}</p>
     <div className="results-heading" aria-live="polite">
       <strong>{view.label}</strong>
-      {current?.data && <span>{number.format(current.data.matched_documents)} вхідних документів</span>}
+      {current?.data && <span>{number.format(current.data.matched_documents)} вхідних документів · рядків {number.format(current.data.rows.length)}</span>}
     </div>
     {!current && <div className="dist-loading" role="status">
       <span className="spinner" aria-hidden="true"/>Завантаження статистики…
@@ -132,7 +189,7 @@ export function Statistics() {
       {current.error} <button type="button" onClick={() => {setResult(null); setRetry(value => value + 1);}}>Повторити</button>
     </div>}
     {current?.data && (current.data.rows.length === 0
-      ? <div className="empty"><h3>Немає даних для цього розділу</h3><p>Оберіть інший корпус або завантажте записи на сторінці імпорту.</p></div>
+      ? <div className="empty"><h3>Немає даних для цього розділу</h3><p>{minimum > 0 ? 'Жоден запис не досягає порогу. Зменште мінімум.' : 'Оберіть інший корпус або завантажте записи на сторінці імпорту.'}</p></div>
       : <div className="table-wrap"><table className="data-table">
         <caption className="sr-only">{view.label} · {scope === 'kaggle-cs' ? 'Реальні матчі' : 'Синтетичні матчі'}</caption>
         <thead><tr><th scope="col">{view.name}</th>{view.columns.map(column => (
