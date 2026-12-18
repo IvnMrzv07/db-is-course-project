@@ -137,6 +137,7 @@ export function Operations() {
     try {
       const response = await fetch(`/api/v1/logs/${selected}/level`, {method: 'PATCH',
         headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'}, body: JSON.stringify({level: setting})});
+      if (response.status === 503) throw new Error('Не вдалося записати налаштування журналу. Перевірте доступ до файлів і повторіть спробу.');
       if (!response.ok) throw new Error('Не вдалося змінити рівень. Перевірте токен і підключення.');
       setConfigured(previous => ({...previous, [selected]: setting}));
       setNotice(`${services[selected]} · ${setting}. Рівень застосовується автоматично.`);

@@ -69,27 +69,68 @@ def capture_live_logs():
         yield
         return
 
-    directory.mkdir(parents=True, exist_ok=True)
     hostname = re.sub(r'[^A-Za-z0-9-]', '_', os.getenv('HOSTNAME', 'local'))
-    handler = RotatingFileHandler(directory / f'{service}.{hostname}.{os.getpid()}.jsonl',
-                                  maxBytes=1024 * 1024, backupCount=1, encoding='utf-8')
-    handler.setFormatter(LiveLogFormatter(service))
-    service_logger = logging.getLogger(service.split('_', 1)[0] + '_service')
-    previous = service_logger.level
+    path = directory / f'{service}.{hostname}.{os.getpid()}.jsonl'
+    handler = None
     attached = [logging.getLogger(), *(logger for logger in map(logging.getLogger, ('uvicorn', 'uvicorn.error', 'uvicorn.access'))
                                       if not logger.propagate)]
-    for logger in attached:
-        logger.addHandler(handler)
+    failed = Event()
 
+    class ResilientFileHandler(RotatingFileHandler):
+        def handleError(self, record):
+            failed.set()  # do not print the original, potentially sensitive log message to stderr
+
+    def attach():
+        nonlocal handler
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            candidate = ResilientFileHandler(path, maxBytes=1024 * 1024, backupCount=1, encoding='utf-8')
+        except OSError:
+            return
+        candidate.setFormatter(LiveLogFormatter(service))
+        for logger in attached:
+            logger.addHandler(candidate)
+        handler = candidate
+
+    attach()
+    if handler is None:
+        logging.getLogger(__name__).warning('Cannot open live log for %s, continuing with console logging', service)
+    service_logger = logging.getLogger(service.split('_', 1)[0] + '_service')
+    previous = service_logger.level
     stop = Event()
 
     def configure():
         level = getattr(logging, service_level(directory, service))
         service_logger.setLevel(level)
-        handler.setLevel(level)
+        if handler:
+            handler.setLevel(level)
+
+    def attached_to_log(current):
+        # A renamed file descriptor still accepts writes on Linux, even if its
+        # original path has become a directory or has been replaced.
+        current.acquire()
+        try:
+            return current.stream is not None and os.path.samestat(path.stat(), os.fstat(current.stream.fileno()))
+        except (OSError, ValueError):
+            return False
+        finally:
+            current.release()
 
     def watch():
+        nonlocal handler
         while not stop.wait(1):
+            if handler and (failed.is_set() or not attached_to_log(handler)):
+                for logger in attached:
+                    logger.removeHandler(handler)
+                try:
+                    handler.close()
+                except OSError:
+                    pass
+                handler = None
+                failed.clear()
+                logging.getLogger(__name__).warning('Live log unavailable for %s, retrying', service)
+            if handler is None:
+                attach()
             configure()
 
     configure()
@@ -102,10 +143,14 @@ def capture_live_logs():
     finally:
         stop.set()
         thread.join()
-        for logger in attached:
-            logger.removeHandler(handler)
+        if handler:
+            for logger in attached:
+                logger.removeHandler(handler)
+            try:
+                handler.close()
+            except OSError:
+                pass
         service_logger.setLevel(previous)
-        handler.close()
 
 
 def level_matches(record_level: str, level: str | None, exact: bool = False) -> bool:
@@ -129,7 +174,7 @@ def _log_files(directory: Path, service: str | None) -> list[tuple[int, Path]]:
         if prefix in SERVICES and (not service or service == prefix):
             try:
                 files.append((candidate.stat().st_mtime_ns, candidate))
-            except FileNotFoundError:
+            except OSError:
                 continue
     return files
 
@@ -171,7 +216,7 @@ class LogFollower:
         for _, candidate in _log_files(directory, service):
             try:
                 self.offsets[candidate] = candidate.stat().st_size
-            except FileNotFoundError:
+            except OSError:
                 continue
 
     def poll(self) -> list[dict]:

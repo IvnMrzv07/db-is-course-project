@@ -1,0 +1,271 @@
+{
+  "topology": "sharded",
+  "shards": [
+    {
+      "id": "shard1-rs",
+      "hosts": [
+        "shard1a:27018",
+        "shard1b:27018",
+        "shard1c:27018"
+      ],
+      "replica_set": true,
+      "members": [
+        {
+          "address": "shard1a:27018",
+          "role": "PRIMARY",
+          "healthy": true,
+          "reachable": true,
+          "primary": true,
+          "ping_ms": 4.938,
+          "lag_seconds": null,
+          "opcounters": {
+            "query": 163,
+            "insert": 6,
+            "update": 24,
+            "delete": 13,
+            "getmore": 264,
+            "command": 1156
+          }
+        },
+        {
+          "address": "shard1b:27018",
+          "role": "SECONDARY",
+          "healthy": true,
+          "reachable": true,
+          "primary": false,
+          "ping_ms": 4.107,
+          "lag_seconds": null,
+          "opcounters": {
+            "query": 26,
+            "insert": 0,
+            "update": 0,
+            "delete": 0,
+            "getmore": 0,
+            "command": 671
+          }
+        },
+        {
+          "address": "shard1c:27018",
+          "role": "SECONDARY",
+          "healthy": true,
+          "reachable": true,
+          "primary": false,
+          "ping_ms": 3.281,
+          "lag_seconds": null,
+          "opcounters": {
+            "query": 26,
+            "insert": 0,
+            "update": 0,
+            "delete": 0,
+            "getmore": 1,
+            "command": 744
+          }
+        }
+      ],
+      "available": true,
+      "status": "ok",
+      "documents_estimate": 0,
+      "database_primary": false
+    },
+    {
+      "id": "shard2-rs",
+      "hosts": [
+        "shard2a:27018",
+        "shard2b:27018",
+        "shard2c:27018"
+      ],
+      "replica_set": true,
+      "members": [
+        {
+          "address": "shard2a:27018",
+          "role": "PRIMARY",
+          "healthy": true,
+          "reachable": true,
+          "primary": true,
+          "ping_ms": 1.76,
+          "lag_seconds": null,
+          "opcounters": {
+            "query": 222,
+            "insert": 0,
+            "update": 26,
+            "delete": 18,
+            "getmore": 126,
+            "command": 1131
+          }
+        },
+        {
+          "address": "shard2b:27018",
+          "role": "SECONDARY",
+          "healthy": true,
+          "reachable": true,
+          "primary": false,
+          "ping_ms": 2.267,
+          "lag_seconds": null,
+          "opcounters": {
+            "query": 48,
+            "insert": 0,
+            "update": 0,
+            "delete": 2,
+            "getmore": 146,
+            "command": 932
+          }
+        },
+        {
+          "address": "shard2c:27018",
+          "role": "SECONDARY",
+          "healthy": true,
+          "reachable": true,
+          "primary": false,
+          "ping_ms": 2.529,
+          "lag_seconds": null,
+          "opcounters": {
+            "query": 22,
+            "insert": 0,
+            "update": 0,
+            "delete": 0,
+            "getmore": 0,
+            "command": 745
+          }
+        }
+      ],
+      "available": true,
+      "status": "ok",
+      "documents_estimate": 0,
+      "database_primary": true
+    },
+    {
+      "id": "shard3-rs",
+      "hosts": [
+        "shard3a:27018",
+        "shard3b:27018",
+        "shard3c:27018"
+      ],
+      "replica_set": true,
+      "members": [
+        {
+          "address": "shard3a:27018",
+          "role": "PRIMARY",
+          "healthy": true,
+          "reachable": true,
+          "primary": true,
+          "ping_ms": 2.884,
+          "lag_seconds": null,
+          "opcounters": {
+            "query": 127,
+            "insert": 0,
+            "update": 13,
+            "delete": 6,
+            "getmore": 74,
+            "command": 1054
+          }
+        },
+        {
+          "address": "shard3b:27018",
+          "role": "SECONDARY",
+          "healthy": true,
+          "reachable": true,
+          "primary": false,
+          "ping_ms": 3.054,
+          "lag_seconds": null,
+          "opcounters": {
+            "query": 20,
+            "insert": 0,
+            "update": 0,
+            "delete": 0,
+            "getmore": 2,
+            "command": 807
+          }
+        },
+        {
+          "address": "shard3c:27018",
+          "role": "SECONDARY",
+          "healthy": true,
+          "reachable": true,
+          "primary": false,
+          "ping_ms": 4.027,
+          "lag_seconds": null,
+          "opcounters": {
+            "query": 39,
+            "insert": 0,
+            "update": 0,
+            "delete": 2,
+            "getmore": 91,
+            "command": 951
+          }
+        }
+      ],
+      "available": true,
+      "status": "ok",
+      "documents_estimate": 0,
+      "database_primary": false
+    }
+  ],
+  "config_servers": [
+    {
+      "id": "cfg-rs",
+      "hosts": [
+        "cfg1:27019",
+        "cfg2:27019",
+        "cfg3:27019"
+      ],
+      "members": [
+        {
+          "address": "cfg1:27019",
+          "role": "PRIMARY",
+          "healthy": true,
+          "reachable": true,
+          "primary": true,
+          "ping_ms": 103.921,
+          "lag_seconds": null,
+          "opcounters": {
+            "query": 284,
+            "insert": 6,
+            "update": 30,
+            "delete": 0,
+            "getmore": 233,
+            "command": 1448
+          }
+        },
+        {
+          "address": "cfg2:27019",
+          "role": "SECONDARY",
+          "healthy": true,
+          "reachable": true,
+          "primary": false,
+          "ping_ms": 104.158,
+          "lag_seconds": null,
+          "opcounters": {
+            "query": 178,
+            "insert": 0,
+            "update": 1,
+            "delete": 0,
+            "getmore": 284,
+            "command": 1224
+          }
+        },
+        {
+          "address": "cfg3:27019",
+          "role": "SECONDARY",
+          "healthy": true,
+          "reachable": true,
+          "primary": false,
+          "ping_ms": 108.388,
+          "lag_seconds": null,
+          "opcounters": {
+            "query": 87,
+            "insert": 0,
+            "update": 0,
+            "delete": 0,
+            "getmore": 0,
+            "command": 849
+          }
+        }
+      ],
+      "available": true,
+      "status": "ok"
+    }
+  ],
+  "available": true,
+  "status": "ok",
+  "sampled_at": "2026-12-17T19:10:41.768953+00:00"
+}

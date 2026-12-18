@@ -1,0 +1,74 @@
+{
+  "started": "2026-12-17T20:36:04.337+00:00",
+  "project": "cs-full-check",
+  "page_errors": [],
+  "http_errors": [
+    [
+      503,
+      "/api/v1/replays/pressure"
+    ]
+  ],
+  "members": {
+    "shard1-rs": [
+      "shard1a:27018",
+      "shard1b:27018",
+      "shard1c:27018"
+    ],
+    "shard2-rs": [
+      "shard2a:27018",
+      "shard2b:27018",
+      "shard2c:27018"
+    ],
+    "shard3-rs": [
+      "shard3a:27018",
+      "shard3b:27018",
+      "shard3c:27018"
+    ]
+  },
+  "initial": {
+    "kaggle-cs": 20675,
+    "synthetic-cs": 79325,
+    "load-cs": 127314
+  },
+  "job": "a78dbdee-78c3-4baa-85da-bfd736d90e0b",
+  "outage": {
+    "rows": [
+      "shard1-rs\nДоступний\n\t78269\n22:36:35\n\t103.5\t31\t0\t402\t0\t0",
+      "shard2-rs\nДоступний\n\t77358\n22:36:35\n\t102.1\t38\t0\t419\t0\t0",
+      "shard3-rs\nНемає зв’язку\n\t76430\n22:36:19\n\t—\t1066\t0\t434\t0\t0"
+    ],
+    "alerts": [
+      "shard3-rs · заповнення понад 80 %"
+    ],
+    "partial": "Показано дані доступних шардів. Підсумок і кількість сторінок можуть бути неточними.",
+    "uncached": 636,
+    "before": {
+      "published": 434,
+      "ready": 1066
+    },
+    "export_http": 503,
+    "after": {
+      "ready": 1066,
+      "published": 434
+    },
+    "exported": 1066,
+    "restored": 1066
+  },
+  "verified": {
+    "job_id": "a78dbdee-78c3-4baa-85da-bfd736d90e0b",
+    "confirmed": 6312,
+    "found": 6312,
+    "missing": 0,
+    "missing_sample": [],
+    "in_flight_found": 0,
+    "unexpected": 0,
+    "ok": true
+  },
+  "final": {
+    "kaggle-cs": 20675,
+    "synthetic-cs": 79325,
+    "load-cs": 133626
+  },
+  "passed": true,
+  "finished": "2026-12-17T20:37:29.380+00:00"
+}

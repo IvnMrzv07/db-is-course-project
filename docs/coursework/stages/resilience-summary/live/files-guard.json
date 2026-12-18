@@ -1,0 +1,51 @@
+{
+  "started": "2026-12-17T21:43:04.487+00:00",
+  "project": "cs-full-check",
+  "page_errors": [],
+  "http_errors": [
+    [
+      503,
+      "/api/v1/logs/content_api/level"
+    ]
+  ],
+  "members": {
+    "shard1-rs": [
+      "shard1a:27018",
+      "shard1b:27018",
+      "shard1c:27018"
+    ],
+    "shard2-rs": [
+      "shard2a:27018",
+      "shard2b:27018",
+      "shard2c:27018"
+    ],
+    "shard3-rs": [
+      "shard3a:27018",
+      "shard3b:27018",
+      "shard3c:27018"
+    ]
+  },
+  "initial": {
+    "kaggle-cs": 20675,
+    "synthetic-cs": 79325,
+    "load-cs": 275616
+  },
+  "job": "966dcdb0-f286-42a1-9933-0f201f18d52a",
+  "input": {
+    "ui": "kaggle-cs · джерело імпорту недоступне",
+    "search": 636,
+    "held": 210,
+    "corrupt": 210,
+    "recovered_duplicates": 330
+  },
+  "logs": {
+    "search": 636,
+    "config_http": 503,
+    "old_file_stopped": true,
+    "console_warning": true,
+    "restored_level": "INFO",
+    "logging_resumed": true
+  },
+  "passed": true,
+  "finished": "2026-12-17T21:43:59.363+00:00"
+}

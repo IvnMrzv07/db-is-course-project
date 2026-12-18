@@ -8,14 +8,15 @@ import {Statistics} from './Statistics';
 import {PlayerProfiles} from './PlayerProfiles';
 import {Operations} from './Operations';
 import {OperatorSession, OperatorSignIn, useOperator} from './OperatorAccess';
+import {Pressure} from './Pressure';
 import {ShadowRead} from './ShadowRead';
 import {StatisticsNav, Teams, Tournaments} from './Competitions';
 import {LiveTrends} from './Sparkline';
 import {RoutingComparison} from './RoutingComparison';
 import {HeroArt, type HeroKind} from './HeroArt';
 
-type Job = {id:string;status:string;total:number;attempted:number;inserted:number;duplicates:number;rejected:number;validation_rejected:number;backlog:number;target_rate:number;error?:string;updated_at:string};
-type Stats = {stored_documents:number;durable_documents_per_second:number;sampled_at:string};
+type Job = {id:string;status:string;total:number;attempted:number;inserted:number;duplicates:number;rejected:number;validation_rejected:number;cancelled_docs?:number;parked_docs?:number;failed_docs?:number;backlog:number;target_rate:number;error?:string;updated_at:string};
+type Stats = {degraded?:boolean;stored_documents:number;durable_documents_per_second:number;sampled_at:string};
 const number = (value:number) => new Intl.NumberFormat('uk-UA',{maximumFractionDigits:1}).format(value);
 const statusName:Record<string,string> = {running:'Виконується',paused:'Призупинено',completed:'Завершено',failed:'Помилка',cancelled:'Скасовано'};
 const RATE_MIN=10, RATE_MAX=100000; // 0 means MAX: no pacing
@@ -87,6 +88,7 @@ function App() {
         <HeroArt kind={art}/>
       </section>
       {showOperationalMetrics&&<section className="metrics" aria-label="Статистика корпусу"><div><span>ДОКУМЕНТІВ У БАЗІ</span><strong>{stats?number(stats.stored_documents):'—'}</strong><small>Підтверджені записи</small></div><div><span>ШВИДКІСТЬ ЗАПИСУ</span><strong>{stats?number(stats.durable_documents_per_second):'—'} <em>док/с</em></strong><small>Середнє за останні 10 секунд</small></div><div><span>ОСТАННЄ ОНОВЛЕННЯ</span><strong className="clock">{stats?new Date(stats.sampled_at).toLocaleTimeString('uk-UA'):'—'}</strong><small>{statsError?'Зв’язок перервано · Дані можуть бути застарілими':'Автоматичне оновлення щосекунди'}</small></div></section>}
+      {showOperationalMetrics&&stats?.degraded&&<p className="notice warn">Частина шардів недоступна. Підсумок може містити попередні значення.</p>}
       {showOperationalMetrics&&statsError&&<div role="alert" className="error">Статистика недоступна: {statsError}</div>}
       {statisticsView&&<StatisticsNav view={view}/>}
       {view==='corpus'?<Corpus/>:view==='search'?<Search/>:view==='imports'?<><Imports/><LiveTrends/><ShadowRead/></>:view==='statistics'?<Statistics/>:view==='players'?<PlayerProfiles/>:view==='tournaments'?<Tournaments/>:view==='teams'?<Teams/>:view==='operations'?<Operations/>:<><Distributed/><RoutingComparison/></>}
@@ -96,7 +98,7 @@ function App() {
 function Corpus(){
   const [filters,setFilters]=useState({q:'',document_type:'',team:'',tournament:'',date_from:'',date_to:''});
   const [applied,setApplied]=useState(''); const [page,setPage]=useState(1); const [refresh,setRefresh]=useState(0);
-  const [data,setData]=useState<{items:Doc[];total:number}>({items:[],total:0});
+  const [data,setData]=useState<{items:Doc[];total:number;degraded?:boolean}>({items:[],total:0});
   const [loading,setLoading]=useState(true); const [error,setError]=useState('');
   const [selected,setSelected]=useState<Doc|null>(null); const [opening,setOpening]=useState(false);
   const requestId=useRef(0); const dialog=useRef<HTMLDialogElement>(null); const opener=useRef<HTMLElement|null>(null);
@@ -119,6 +121,7 @@ function Corpus(){
     {!loading&&!error&&data.items.length===0&&<div className="empty"><span>⌕</span><h3>Документів не знайдено</h3><p>Змініть фільтри або завантажте корпус на сторінці імпорту.</p></div>}
     <div className="documents" aria-busy={loading}>{!error&&data.items.map(doc=><button className="document" key={doc.id} onClick={()=>void open(doc.id)} disabled={loading||opening}>
       <span className={'doc-icon '+doc.metadata.document_type}>{doc.metadata.document_type==='series'?'M':'К'}</span><div><div className="doc-meta">{doc.metadata.document_type==='series'?'ПІДСУМОК МАТЧУ':'РЕЗУЛЬТАТ КАРТИ'} <span>·</span> {doc.metadata.played_at?.slice(0,10)}</div><h3>{doc.title}</h3><p>{doc.metadata.team1} <span>vs</span> {doc.metadata.team2}</p></div><span className="arrow">↗</span></button>)}</div>
+    {data.degraded&&<p role="status" className="notice warn">Показано дані доступних шардів. Підсумок і кількість сторінок можуть бути неточними.</p>}
     <div className="pagination"><span>Сторінка {page} із {Math.max(1,Math.ceil(data.total/20))}</span><div><button disabled={page===1||loading} onClick={()=>setPage(page-1)}>← Назад</button><button disabled={page*20>=data.total||loading} onClick={()=>setPage(page+1)}>Далі →</button></div></div>
     <dialog ref={dialog} aria-labelledby="document-title" onCancel={e=>{e.preventDefault();close();}} onClose={()=>{setSelected(null);opener.current?.focus();}}>{selected&&<DocumentView doc={selected} close={close}/>}</dialog>
   </section>;
@@ -130,6 +133,7 @@ function Imports(){
   const [error,setError]=useState('');const [busy,setBusy]=useState(false);const [notice,setNotice]=useState('');
   const [page,setPage]=useState(1);const [total,setTotal]=useState(0);const [listLoading,setListLoading]=useState(false);
   const startKey=useRef<string|null>(null);
+  const sourceReady=snapshots.some(s=>s.id===snapshot);
   const headers=()=>({'Authorization':'Bearer '+token,'Content-Type':'application/json'});
   useEffect(()=>{if(!token)return;setListLoading(true);let stopped=false;let timer:ReturnType<typeof setTimeout>;const abort=new AbortController();
     const poll=async()=>{try{const [list,sources]=await Promise.all([api('/replays?page='+page,{headers:{Authorization:'Bearer '+token},signal:abort.signal}),api('/snapshots',{headers:{Authorization:'Bearer '+token},signal:abort.signal})]);if(!stopped){setJobs(list.items);setTotal(list.total);setSnapshots(sources);setError('');setListLoading(false);}}
@@ -139,12 +143,13 @@ function Imports(){
   async function start(){setBusy(true);setNotice('');startKey.current??=crypto.randomUUID();try{await api('/replays',{method:'POST',headers:{...headers(),'Idempotency-Key':startKey.current},body:JSON.stringify({snapshot_id:snapshot,target_rate:rate})});startKey.current=null;setPage(1);setNotice('Завдання створено.');}catch(e){setNotice('Помилка запуску: '+(e as Error).message);}finally{setBusy(false);}}
   return <section className="panel"><div className="panel-title"><h2>Керування імпортом</h2><span className="pill">ОПЕРАТОР</span></div>
     {!token?<div className="auth-block"><h3>Доступ оператора</h3><OperatorSignIn label="Токен"/></div>:<>
-      <div className="import-form"><label>Підготовлений набір<select value={snapshot} onChange={e=>{setSnapshot(e.target.value);startKey.current=null;}}>{snapshots.map(s=><option key={s.id} value={s.id}>{s.id} · {number(s.documents)} документів{s.is_synthetic?" · Синтетичні (навантажувальні)":""}</option>)}</select></label><RateField label="Цільовий темп, док/с" value={rate} onChange={value=>{setRate(value);startKey.current=null;}}/><button className="primary" disabled={busy||!snapshots.length||!rateValid(rate)} onClick={()=>void start()}>Почати імпорт ↗</button><button onClick={()=>{setToken('');setJobs([]);setSnapshots([]);setError('');setNotice('');setPage(1);setTotal(0);}}>Вийти</button></div>
+      <Pressure token={token}/>
+      <div className="import-form"><label>Підготовлений набір<select value={snapshot} onChange={e=>{setSnapshot(e.target.value);startKey.current=null;}}>{!sourceReady&&<option value={snapshot} disabled>{listLoading?'Завантаження…':snapshot+' · недоступний'}</option>}{snapshots.map(s=><option key={s.id} value={s.id}>{s.id} · {number(s.documents)} документів{s.is_synthetic?" · Синтетичні (навантажувальні)":""}</option>)}</select></label><RateField label="Цільовий темп, док/с" value={rate} onChange={value=>{setRate(value);startKey.current=null;}}/><button className="primary" disabled={busy||!sourceReady||!rateValid(rate)} onClick={()=>void start()}>Почати імпорт ↗</button><button onClick={()=>{setToken('');setJobs([]);setSnapshots([]);setError('');setNotice('');setPage(1);setTotal(0);}}>Вийти</button></div>
       <p className="hint">Повторний запуск перевіряє той самий корпус без створення дублікатів. Пауза не скасовує вже відправлені пакети.</p>
       {error&&<div className="error" role="alert">{error}</div>}{notice&&<div className="notice" role="status">{notice}</div>}
       {!jobs.length&&!error&&<div className="empty"><h3>Архів починається з першого імпорту</h3><p>Оберіть набір і запустіть завантаження.</p></div>}
       {jobs.map(job=><article className="job" key={job.id}><div className="job-header"><div><span className="eyebrow">ЗАВДАННЯ {job.id.slice(0,8)}</span><h3>{number(job.inserted+job.duplicates+job.rejected)} / {number(job.total)} документів</h3></div><span className={'status '+job.status}>{statusName[job.status]}</span></div><progress aria-label={'Прогрес завдання '+job.id.slice(0,8)} max={Math.max(1,job.total)} value={job.inserted+job.duplicates+job.rejected}/>
-        <div className="job-stats">{[['Спроби',job.attempted],['Нові записи',job.inserted],['Дублікати',job.duplicates],['Відхилено',job.rejected],['Відхилено CSV',job.validation_rejected],['У черзі / обробці',job.backlog]].map(([name,value])=><div key={name}><span>{name}</span><strong>{number(Number(value))}</strong></div>)}</div>
+        <div className="job-stats">{[['Спроби',job.attempted],['Нові записи',job.inserted],['Дублікати',job.duplicates],['Відхилено',job.rejected],['Відхилено CSV',job.validation_rejected],['Очікують обробки',job.backlog-(job.parked_docs||0)],['Вивантажено',job.parked_docs||0],['Скасовано',job.cancelled_docs||0],['Помилки',job.failed_docs||0]].map(([name,value])=><div key={name}><span>{name}</span><strong>{number(Number(value))}</strong></div>)}</div>
         {job.error&&<p className="error">{job.error} Повторіть імпорт новим завданням після усунення причини.</p>}
         {(job.status==='running'||job.status==='paused')&&<div className="job-controls"><RateField label="Темп, док/с" value={rates[job.id]??job.target_rate} onChange={value=>setRates({...rates,[job.id]:value})}/><button disabled={busy||!rateValid(rates[job.id]??job.target_rate)} onClick={()=>void action('/replays/'+job.id+'/rate','PATCH',{target_rate:rates[job.id]??job.target_rate})}>Застосувати</button><button disabled={busy} onClick={()=>void action('/replays/'+job.id+'/'+(job.status==='running'?'pause':'resume'))}>{job.status==='running'?'Ⅱ Призупинити':'▶ Продовжити'}</button><button className="danger" disabled={busy} onClick={()=>{if(confirm('Скасувати імпорт '+job.id.slice(0,8)+'? Уже збережені документи залишаться в архіві, решта пакетів не надсилатиметься.'))void action('/replays/'+job.id+'/cancel');}}>✕ Скасувати імпорт</button></div>}
       </article>)}

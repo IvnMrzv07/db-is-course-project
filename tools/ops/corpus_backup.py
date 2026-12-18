@@ -1,4 +1,4 @@
-"""Archive the two MongoDB databases and restore into an empty Compose test project."""
+"""Archive the application databases and per-shard ledgers and restore into an empty Compose test project."""
 import argparse
 import hashlib
 import json
@@ -37,6 +37,15 @@ class Project:
         for file in args.file:
             self.base += ['-f', file]
         self.mongo = [*self.base, 'exec', '-T', args.mongo_service]
+        services = subprocess.check_output([*self.base, 'config', '--services'], text=True).splitlines()
+        self.nodes = dict.fromkeys(DATABASES, self.mongo)
+        if 'replay' in services:
+            self.nodes['ingestion'] = [*self.base, 'exec', '-T', 'replay']
+            for n in (1, 2, 3):
+                if f'shard{n}a' in services:
+                    self.nodes[f'content_shard{n}_rs'] = self.mongo
+                elif f'shard{n}' in services:
+                    self.nodes[f'content_shard{n}RS'] = self.mongo
 
     def check_writers(self, *, verify_queues: bool = False):
         running = subprocess.check_output([*self.base, 'ps', '--services', '--filter', 'status=running'], text=True).splitlines()
@@ -47,23 +56,35 @@ class Project:
                                                 'rabbitmqctl', '-q', 'list_queues', 'name', 'messages'], text=True)
             for line in listing.splitlines():
                 fields = line.split()
-                if len(fields) == 2 and fields[0] in ('corpus.store', 'corpus.completed', 'search.index') and int(fields[1]):
+                if len(fields) == 2 and fields[0].startswith(('corpus.store', 'corpus.completed', 'search.index')) and int(fields[1]):
                     raise RuntimeError(f'Queue {fields[0]} still has messages')
 
     def inventory(self) -> dict:
-        output = subprocess.check_output([*self.mongo, 'mongosh', '--quiet', '--eval', INVENTORY], text=True)
-        return json.loads(output.splitlines()[-1])
+        result = {}
+        for name, node in self.nodes.items():
+            command = INVENTORY.replace("['content', 'ingestion']", json.dumps([name]))
+            output = subprocess.check_output([*node, 'mongosh', '--quiet', '--eval', command], text=True)
+            result.update(json.loads(output.splitlines()[-1]))
+        return result
+
+    def ensure_drained(self):
+        for name, node in self.nodes.items():
+            if name == 'ingestion':
+                check = DRAINED.replace('content.outbox.countDocuments({sent:false}) + ', '')
+            else:
+                check = "quit(db.getSiblingDB('" + name + "').outbox.countDocuments({sent:false}) ? 41 : 0)"
+            subprocess.run([*node, 'mongosh', '--quiet', '--eval', check], check=True)
 
 
 def backup(project: Project, target: Path) -> dict:
     project.check_writers(verify_queues=True)
-    subprocess.run([*project.mongo, 'mongosh', '--quiet', '--eval', DRAINED], check=True)
+    project.ensure_drained()
     target.mkdir(parents=True, exist_ok=False)
     manifest = {'collections': project.inventory(), 'archives': {}}
-    for database in DATABASES:
+    for database in project.nodes:
         archive = target / f'{database}.archive.gz'
         with archive.open('wb') as output:
-            subprocess.run([*project.mongo, 'mongodump', '--quiet', '--db', database, '--archive', '--gzip'],
+            subprocess.run([*project.nodes[database], 'mongodump', '--quiet', '--db', database, '--archive', '--gzip'],
                            stdout=output, check=True)
         manifest['archives'][archive.name] = {'bytes': archive.stat().st_size, 'sha256': checksum(archive)}
     (target / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
@@ -76,13 +97,15 @@ def restore(project: Project, source: Path) -> dict:
     if any(count for database in before.values() for count in database.values()):
         raise RuntimeError('Restore requires an empty target project')
     manifest = json.loads((source / 'manifest.json').read_text(encoding='utf-8'))
-    archives = {database: source / f'{database}.archive.gz' for database in DATABASES}
+    archives = {database: source / f'{database}.archive.gz' for database in manifest['collections']}
+    if not archives.keys() <= project.nodes.keys():
+        raise RuntimeError('Restore requires the same shard topology')
     for archive in archives.values():
         if checksum(archive) != manifest['archives'][archive.name]['sha256']:
             raise RuntimeError(f'Checksum mismatch for {archive.name}')
     for database, archive in archives.items():
         with archive.open('rb') as input_file:
-            subprocess.run([*project.mongo, 'mongorestore', '--quiet', '--archive', '--gzip', '--stopOnError',
+            subprocess.run([*project.nodes[database], 'mongorestore', '--quiet', '--archive', '--gzip', '--stopOnError',
                             '--nsInclude', f'{database}.*'], stdin=input_file, check=True)
     after = project.inventory()
     expected = manifest['collections']

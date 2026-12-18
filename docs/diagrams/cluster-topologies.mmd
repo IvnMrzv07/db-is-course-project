@@ -17,7 +17,15 @@ flowchart LR
 
     subgraph SR["cs-sharded-replicated (port 8084)"]
         direction TB
-        Writers[Writers: content_worker, content_dispatcher,<br/>ingestion API and worker]
+        Ingest[Ingestion API and worker]
+        Replay[(replay-rs<br/>jobs, checkpoints, outbox)]
+        Rabbit[Per-shard RabbitMQ queues]
+        Writers[Content worker and dispatcher<br/>independent receipt and outbox per shard]
+        Ingest <--> Replay
+        Ingest -->|read chunk ranges| Router
+        Ingest -->|split batches| Rabbit
+        Rabbit --> Writers
+        Writers -->|corpus.completed| Ingest
         Readers[Readers: Content lists, statistics, map-reduce,<br/>content_reader shadow reads]
         Router{{mongos :27017}}
         subgraph CFG["cfg-rs: config servers :27019"]

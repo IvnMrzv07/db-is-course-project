@@ -1,4 +1,5 @@
 import os
+import asyncio
 from contextlib import asynccontextmanager
 from uuid import UUID
 from fastapi import FastAPI, Header, HTTPException, Depends, Query
@@ -8,6 +9,8 @@ from pymongo.errors import PyMongoError
 from ingestion_service.runtime import build_runtime
 from ingestion_service.application.services.commands.replay_operations import ReplayOperations
 from ingestion_service.infrastructure.database.replay_store import Conflict
+from ingestion_service.infrastructure.messaging.monitor import QueueMonitor, status
+from ingestion_service.infrastructure.database.overflow import transfer
 from contracts.live_logs import capture_live_logs
 from contracts.operator_access import operator, token_router
 
@@ -16,11 +19,14 @@ async def lifespan(app):
     if len(os.environ.get('OPERATOR_TOKEN','')) < 24:
         raise RuntimeError('OPERATOR_TOKEN must contain at least 24 characters')
     with capture_live_logs():
-        client, _, controller = await build_runtime()
+        client, store, controller = await build_runtime()
+        app.state.store = store
+        app.state.monitor = QueueMonitor()
         app.state.client, app.state.controller = client, controller
         try:
             yield
         finally:
+            await store.close()
             await client.close()
 
 app = FastAPI(title='Ingestion API', lifespan=lifespan)
@@ -73,6 +79,26 @@ async def start(body: StartBody,idempotency_key: str = Header(...,min_length=1,m
 @app.get('/api/v1/replays',dependencies=[Depends(operator)])
 async def jobs(page: int = Query(1,ge=1),page_size: int = Query(20,ge=1,le=100)):
     return await app.state.controller.list(page,page_size)
+
+@app.get('/api/v1/replays/pressure', dependencies=[Depends(operator)])
+async def pressure():
+    return await status(app.state.store, app.state.monitor)
+
+
+class Recovery(BaseModel):
+    action: str
+    lane: str
+    confirmation: str = ''
+
+
+@app.post('/api/v1/replays/pressure', dependencies=[Depends(operator)])
+async def recovery(body: Recovery):
+    try:
+        async with asyncio.timeout(12):
+            return await transfer(app.state.store, body.lane, body.action, body.confirmation)
+    except (TimeoutError, OSError, PyMongoError) as exc:
+        raise HTTPException(503, 'Storage unavailable. Refresh counts before retrying.') from exc
+
 
 @app.get('/api/v1/replays/{job_id}',dependencies=[Depends(operator)])
 async def job(job_id: UUID):

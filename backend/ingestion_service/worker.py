@@ -1,4 +1,7 @@
 import asyncio
+from contracts.resilience import supervise, jitter, Breaker
+from ingestion_service.infrastructure.messaging.monitor import QueueMonitor
+from contracts.shard_routes import destinations
 import logging
 from ingestion_service.runtime import build_runtime
 from ingestion_service.infrastructure.messaging.runtime_broker import Broker
@@ -23,9 +26,10 @@ async def run():
     except BaseException:
         await client.close()
         raise
+    stop = asyncio.Event()
     async def produce():
         delay = 0.0
-        while True:
+        while not stop.is_set():
             produced = False
             try:
                 produced = await store.produce()
@@ -33,22 +37,22 @@ async def run():
                 log.exception('Producer failed; checkpoint retained')
             delay = 0.0 if produced else next_idle_delay(delay)
             await asyncio.sleep(delay)
-    async def dispatch():
-        while True:
+    async def dispatch(lane):
+        breaker = Breaker('publish-' + lane)
+        while not stop.is_set():
             published = 0
             try:
-                published = await store.dispatch(broker.publish)
+                published = await breaker.call(lambda: store.dispatch(broker.publish, lane=lane), Exception)
             except Exception:
                 log.exception('Ingestion outbox dispatch failed; retained for retry')
-            await asyncio.sleep(0 if published else .05)
-    tasks = [asyncio.create_task(produce()),asyncio.create_task(dispatch()),
-             asyncio.create_task(broker.consume('corpus.completed',store.complete))]
+                await asyncio.sleep(jitter(1))
+            await asyncio.sleep(0 if published else .1)
     try:
-        await asyncio.gather(*tasks)
+        guards = [QueueMonitor().guard(store, stop)] if destinations() else []
+        await supervise(stop, produce(), *guards, *(dispatch(lane) for lane in ('', *destinations())),
+                        broker.consume('corpus.completed', store.complete, stop=stop))
     finally:
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks,return_exceptions=True)
+        await store.close()
         try:
             await broker.close()
         finally:

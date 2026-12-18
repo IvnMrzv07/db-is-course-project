@@ -1,0 +1,5 @@
+# Optional host-side dependencies for tools/ops/verify_live_ui.py and ui_smoke_check.py.
+# These tests use the installed Microsoft Edge browser.
+httpx==0.28.1
+playwright==1.66.0
+psutil==7.2.2

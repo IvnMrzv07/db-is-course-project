@@ -5,6 +5,8 @@ score (maps won) and both line-ups, a map row the round score of one map. The ch
 winner of its last played series (the final in a bracket; for a league stage it is only the last series, and
 the response says which series it was).
 """
+import asyncio
+import logging
 from dataclasses import dataclass
 
 from content_service.application.ports.tournament_statistics import TournamentTeamReader
@@ -203,6 +205,7 @@ def team_profile(name: str, documents: list[dict], map_results: list[dict]) -> d
 @dataclass
 class TournamentQueryService:
     reader: TournamentTeamReader
+    recommendations_enabled: bool = True
 
     async def list_tournaments(self, name: str) -> dict:
         return await self.reader.list_tournaments(name.strip())
@@ -217,4 +220,14 @@ class TournamentQueryService:
         documents = await self.reader.team_documents(name.strip())
         if not documents:
             return None
-        return team_profile(name.strip(), documents, await self.reader.team_map_results())
+        if self.recommendations_enabled:
+            try:
+                async with asyncio.timeout(3):
+                    totals = await self.reader.team_map_results()
+                    return team_profile(name.strip(), documents, totals)
+            except Exception:
+                logging.getLogger(__name__).warning('Team comparison unavailable', exc_info=True)
+        result = team_profile(name.strip(), documents, [])
+        if result is not None:
+            result['recommendations_available'] = False
+        return result

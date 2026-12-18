@@ -1,4 +1,5 @@
 import asyncio
+import os
 from contextlib import asynccontextmanager
 import logging
 import time
@@ -33,6 +34,7 @@ async def lifespan(app):
         app.state.cluster = build_cluster_controller(cluster)
         app.state.players = build_player_profiles(client)
         app.state.tournaments = build_tournaments(client)
+        set_recommendations(os.getenv('RECOMMENDATIONS_ENABLED', '1') != '0')
         app.state.routing = build_routing_comparison(client)
         app.state.read_load_commands, app.state.read_load = await build_read_workload(client)
         app.state.client = client
@@ -166,6 +168,21 @@ def change_log_level(service: str, body: LogLevelBody):
 @app.get('/api/v1/corpus/statistics')
 async def statistics():
     return await app.state.controller.statistics()
+
+
+def set_recommendations(enabled: bool):
+    app.state.players.recommendations_enabled = app.state.tournaments.recommendations_enabled = enabled
+    return {'enabled': enabled}
+
+
+@app.get('/api/v1/corpus/recommendations', dependencies=[Depends(operator)])
+async def recommendation_status():
+    return {'enabled': app.state.players.recommendations_enabled}
+
+
+@app.patch('/api/v1/corpus/recommendations', dependencies=[Depends(operator)])
+async def recommendations(enabled: bool):
+    return set_recommendations(enabled)
 
 
 @app.get('/api/v1/corpus/players')

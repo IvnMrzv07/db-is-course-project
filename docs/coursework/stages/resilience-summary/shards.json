@@ -1,0 +1,198 @@
+{
+  "first_run": {
+    "started": 1797516120.9369082,
+    "project": "cs-audit-1085018",
+    "rate": 90,
+    "cases": [
+      {
+        "lane": "shard1RS",
+        "database_primary": false,
+        "job": "b9e11205-e310-4fc7-bf46-bc7ee913a6a6",
+        "baseline": {
+          "shard1RS": 262,
+          "shard2RS": 257,
+          "shard3RS": 264
+        },
+        "seconds": 13.53,
+        "healthy_delta": {
+          "shard2RS": 135,
+          "shard3RS": 273
+        },
+        "search": 636,
+        "partial": true,
+        "pressure": {
+          "shard1RS": {
+            "ready": 267,
+            "published": 199
+          },
+          "shard2RS": {
+            "ready": 118,
+            "published": 197
+          },
+          "shard3RS": {
+            "claimed": 5,
+            "ready": 53,
+            "published": 194
+          }
+        },
+        "export": {
+          "documents": 271,
+          "locations": {
+            "disk": 271
+          },
+          "remaining_batches": 0
+        },
+        "confirmed": 2160,
+        "verification": {
+          "job_id": "b9e11205-e310-4fc7-bf46-bc7ee913a6a6",
+          "confirmed": 2160,
+          "found": 2160,
+          "missing": 0,
+          "missing_sample": [],
+          "in_flight_found": 0,
+          "unexpected": 0,
+          "ok": true
+        },
+        "passed": true
+      },
+      {
+        "lane": "shard2RS",
+        "database_primary": false,
+        "job": "b2ac454d-b4cd-4001-a495-26d863a9efeb",
+        "baseline": {
+          "shard1RS": 923,
+          "shard2RS": 944,
+          "shard3RS": 941
+        },
+        "seconds": 13.54,
+        "healthy_delta": {
+          "shard1RS": 288,
+          "shard3RS": 264
+        },
+        "search": 636,
+        "partial": true,
+        "pressure": {
+          "shard1RS": {
+            "published": 153
+          },
+          "shard2RS": {
+            "ready": 369,
+            "published": 199
+          },
+          "shard3RS": {
+            "published": 124
+          }
+        },
+        "export": {
+          "documents": 316,
+          "locations": {
+            "disk": 316
+          },
+          "remaining_batches": 18
+        },
+        "redistribute": {
+          "documents": 54,
+          "locations": {
+            "shard3RS": 25,
+            "shard1RS": 29
+          },
+          "remaining_batches": 0
+        },
+        "confirmed": 2322,
+        "verification": {
+          "job_id": "b2ac454d-b4cd-4001-a495-26d863a9efeb",
+          "confirmed": 2322,
+          "found": 2322,
+          "missing": 0,
+          "missing_sample": [],
+          "in_flight_found": 0,
+          "unexpected": 0,
+          "ok": true
+        },
+        "passed": true
+      },
+      {
+        "lane": "shard3RS",
+        "database_primary": true,
+        "job": "8d57e2e2-5f4f-4e15-a682-35bb49ca31ac",
+        "baseline": {
+          "shard1RS": 1637,
+          "shard2RS": 1680,
+          "shard3RS": 1613
+        },
+        "seconds": 13.52,
+        "healthy_delta": {
+          "shard1RS": 300,
+          "shard2RS": 313
+        },
+        "passed": false,
+        "error": "Search HTTP 500 during first shard3RS trial, Elasticsearch fetch timeout. Repeated after bounded retry change."
+      }
+    ]
+  },
+  "after_search_retry": {
+    "started": 1797516396.6249979,
+    "project": "cs-audit-1085018",
+    "rate": 90,
+    "cases": [
+      {
+        "lane": "shard3RS",
+        "database_primary": true,
+        "job": "0f0363ab-041b-4e5d-a158-4593c4d3cdeb",
+        "baseline": {
+          "shard1RS": 2433,
+          "shard2RS": 2483,
+          "shard3RS": 2425
+        },
+        "seconds": 13.52,
+        "healthy_delta": {
+          "shard1RS": 288,
+          "shard2RS": 233
+        },
+        "search": 636,
+        "partial": true,
+        "pressure": {
+          "shard1RS": {
+            "published": 200,
+            "ready": 14
+          },
+          "shard2RS": {
+            "published": 196,
+            "ready": 48
+          },
+          "shard3RS": {
+            "published": 199,
+            "ready": 397
+          }
+        },
+        "export": {
+          "documents": 298,
+          "locations": {
+            "disk": 298
+          },
+          "remaining_batches": 36
+        },
+        "redistribute": {
+          "documents": 105,
+          "locations": {
+            "shard1RS": 49,
+            "shard2RS": 56
+          },
+          "remaining_batches": 0
+        },
+        "confirmed": 2457,
+        "verification": {
+          "job_id": "0f0363ab-041b-4e5d-a158-4593c4d3cdeb",
+          "confirmed": 2457,
+          "found": 2457,
+          "missing": 0,
+          "missing_sample": [],
+          "in_flight_found": 0,
+          "unexpected": 0,
+          "ok": true
+        },
+        "passed": true
+      }
+    ]
+  }
+}

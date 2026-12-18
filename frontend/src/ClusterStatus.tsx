@@ -52,7 +52,7 @@ function GroupCard({group, kind, rates}: {group: Group; kind: string; rates: Rat
       {group.documents_estimate !== undefined && group.documents_estimate !== null
         ? <small className="hint">≈ {fmt(group.documents_estimate)} документів</small>
         : <small className="hint">{kind === 'CONFIG SERVERS' ? 'Метадані кластера: шарди, чанки, балансування' : `${group.members.length} вузл(и) у наборі реплік`}</small>}
-      <small className="hint">{group.database_primary ? 'Первинний шард бази content (outbox, лічильники)' : kind === 'CONFIG SERVERS' ? 'Документів корпусу не зберігає' : 'Частина колекції source_documents'}</small>
+      <small className="hint">{group.database_primary ? 'Первинний шард бази content' : kind === 'CONFIG SERVERS' ? 'Документів корпусу не зберігає' : 'Частина колекції source_documents'}</small>
     </div>
     <Members members={group.members} rates={rates}/>
   </article>;
@@ -107,7 +107,7 @@ export function ClusterStatus() {
         {error ? 'НЕМАЄ ДАНИХ' : cluster ? topologyName[cluster.topology] : 'ЗАВАНТАЖЕННЯ…'}</span></div>
     {error && <div className="error" role="alert">{error}{cluster && ' Показано останній відомий стан.'}</div>}
     {cluster && degraded && <div className="notice warn" role="status"><strong>Кластер працює в режимі degraded.</strong>{' '}
-      {cluster.available ? 'Запис можливий, але частина вузлів недоступна або ще синхронізується.' : 'Принаймні один шард або набір реплік не має PRIMARY: запис тимчасово неможливий, імпорт повторить пакети після відновлення.'}</div>}
+      {cluster.available ? 'Запис можливий, але частина вузлів недоступна або ще синхронізується.' : 'Для недоступного шарда пакети очікують. Перевірте підтверджений запис інших шардів у моніторингу імпорту.'}</div>}
     {cluster && <>
       {cluster.topology === 'replica_set' && <div className="cluster-grid">
         <GroupCard kind="REPLICA SET" rates={rates} group={{id: cluster.replica_set ?? 'rs', members: cluster.members ?? [], available: cluster.available, status: cluster.status}}/></div>}

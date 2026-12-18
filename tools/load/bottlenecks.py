@@ -360,10 +360,13 @@ user, password = 'coursework', os.environ['BROKER_URL'].split(':')[2].split('@')
 request = urllib.request.Request('http://rabbitmq:15672/api/queues', headers={'Authorization': 'Basic ' + base64.b64encode(f'{user}:{password}'.encode()).decode()})
 rows = {}
 for q in json.load(urllib.request.urlopen(request, timeout=10)):
-    if q['name'] in ('corpus.store', 'corpus.completed', 'search.index'):
+    if q['name'] in ('corpus.store', 'corpus.completed', 'search.index') or q['name'].startswith('corpus.store.shard') and not q['name'].endswith('.failed'):
         s = q.get('message_stats', {})
         rows[q['name']] = {'messages': q.get('messages', 0), 'publish': s.get('publish', 0), 'ack': s.get('ack', 0),
                            'publish_rate': s.get('publish_details', {}).get('rate', 0), 'ack_rate': s.get('ack_details', {}).get('rate', 0)}
+if 'corpus.store' in rows:
+    lanes = [r for name, r in rows.items() if name.startswith('corpus.store')]
+    rows['corpus.store'] = {key: sum(r[key] for r in lanes) for key in rows['corpus.store']}
 print(json.dumps(rows))
 '''
 

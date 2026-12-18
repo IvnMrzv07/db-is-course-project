@@ -53,6 +53,7 @@ class Stand:
         self.base = ['docker', 'compose', '-f', file, '--env-file', env_file]
         self.shards = shards
         if shards < 3:
+            self.env['WRITE_SHARDS'] = ' '.join(f'shard{n}RS' for n in range(1, shards + 1))
             self.base += ['-p', 'cs-single']
             self.env['SHARDS'] = ' '.join(f'shard{number}' for number in range(1, shards + 1))
         self.url = (url or f"http://127.0.0.1:{self.env.get('SHARDED_HTTP_PORT', '8082')}").rstrip('/') + '/api/v1'
@@ -190,7 +191,9 @@ def reset(stand: Stand, lean_indexes: bool = False) -> dict:
     result = {'cancelled': stand.manage('ingestion_api', 'ingestion_service.manage', 'cancel', '--all')['cancelled']}
     stand.compose('stop', *workers)
     try:
-        for queue in QUEUES:  # a stand without search has no search.index queue
+        lanes = [f'corpus.store.shard{i}-rs' if f'shard{i}a' in available else f'corpus.store.shard{i}RS'
+                 for i in (1, 2, 3) if f'shard{i}a' in available or f'shard{i}' in available]
+        for queue in (*QUEUES, *lanes):
             stand.compose('exec', '-T', 'rabbitmq', 'rabbitmqctl', 'purge_queue', queue, check=False)
         result['content'] = stand.manage('content_api', 'content_service.manage', 'reset', '--yes',
                                          *(['--lean-indexes'] if lean_indexes else []))

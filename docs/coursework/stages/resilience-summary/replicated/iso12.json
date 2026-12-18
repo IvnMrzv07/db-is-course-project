@@ -1,0 +1,138 @@
+{
+  "started": 1797536340.0660212,
+  "project": "cs-full-check",
+  "rate": 90,
+  "cases": [
+    {
+      "lane": "shard1-rs",
+      "database_primary": false,
+      "job": "f37f39b8-8ca7-4244-a555-42aabe42a3de",
+      "baseline": {
+        "shard1-rs": 3284,
+        "shard2-rs": 3148,
+        "shard3-rs": 3241
+      },
+      "baseline_per_second": {
+        "shard1-rs": 15.41,
+        "shard2-rs": 16.78,
+        "shard3-rs": 15.54
+      },
+      "seconds": 18.55,
+      "healthy_delta": {
+        "shard2-rs": 382,
+        "shard3-rs": 332
+      },
+      "outage_per_second": {
+        "shard2-rs": 20.59,
+        "shard3-rs": 17.9
+      },
+      "search": 636,
+      "partial": true,
+      "pressure": {
+        "shard1-rs": {
+          "ready": 527,
+          "published": 450
+        },
+        "shard2-rs": {
+          "published": 219
+        },
+        "shard3-rs": {
+          "claimed": 3,
+          "published": 173
+        }
+      },
+      "offline_card_status": 503,
+      "export": {
+        "documents": 318,
+        "locations": {
+          "disk": 318
+        },
+        "remaining_batches": 67
+      },
+      "redistribute": {
+        "documents": 213,
+        "locations": {
+          "shard2-rs": 101,
+          "shard3-rs": 112
+        },
+        "remaining_batches": 0
+      },
+      "card_recovered": true,
+      "confirmed": 3771,
+      "verification": {
+        "job_id": "f37f39b8-8ca7-4244-a555-42aabe42a3de",
+        "confirmed": 3771,
+        "found": 3771,
+        "missing": 0,
+        "missing_sample": [],
+        "in_flight_found": 0,
+        "unexpected": 0,
+        "ok": true
+      },
+      "passed": true
+    },
+    {
+      "lane": "shard2-rs",
+      "database_primary": true,
+      "job": "82c925a4-04e7-453a-9367-fce61ccab5de",
+      "baseline": {
+        "shard1-rs": 4671,
+        "shard2-rs": 4546,
+        "shard3-rs": 4561
+      },
+      "baseline_per_second": {
+        "shard1-rs": 22.02,
+        "shard2-rs": 25.09,
+        "shard3-rs": 22.73
+      },
+      "seconds": 18.52,
+      "healthy_delta": {
+        "shard1-rs": 458,
+        "shard3-rs": 463
+      },
+      "outage_per_second": {
+        "shard1-rs": 24.73,
+        "shard3-rs": 25.0
+      },
+      "search": 636,
+      "partial": true,
+      "pressure": {
+        "shard1-rs": {},
+        "shard2-rs": {
+          "published": 448,
+          "ready": 742
+        },
+        "shard3-rs": {}
+      },
+      "offline_card_status": 503,
+      "export": {
+        "documents": 315,
+        "locations": {
+          "disk": 315
+        },
+        "remaining_batches": 145
+      },
+      "redistribute": {
+        "documents": 297,
+        "locations": {
+          "shard1-rs": 150,
+          "shard3-rs": 147
+        },
+        "remaining_batches": 45
+      },
+      "card_recovered": true,
+      "confirmed": 4707,
+      "verification": {
+        "job_id": "82c925a4-04e7-453a-9367-fce61ccab5de",
+        "confirmed": 4707,
+        "found": 4707,
+        "missing": 0,
+        "missing_sample": [],
+        "in_flight_found": 0,
+        "unexpected": 0,
+        "ok": true
+      },
+      "passed": true
+    }
+  ]
+}

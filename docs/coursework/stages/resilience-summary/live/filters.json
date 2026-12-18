@@ -1,0 +1,136 @@
+{
+  "started": "2026-12-17T20:51:09.641+00:00",
+  "project": "cs-full-check",
+  "page_errors": [],
+  "http_errors": [],
+  "members": {
+    "shard1-rs": [
+      "shard1a:27018",
+      "shard1b:27018",
+      "shard1c:27018"
+    ],
+    "shard2-rs": [
+      "shard2a:27018",
+      "shard2b:27018",
+      "shard2c:27018"
+    ],
+    "shard3-rs": [
+      "shard3a:27018",
+      "shard3b:27018",
+      "shard3c:27018"
+    ]
+  },
+  "initial": {
+    "kaggle-cs": 20675,
+    "synthetic-cs": 79325,
+    "load-cs": 220656
+  },
+  "filters": {
+    "initial": {
+      "total": 20675,
+      "page": 1,
+      "pages": 1034
+    },
+    "january": {
+      "total": 666,
+      "page": 1,
+      "pages": 34
+    },
+    "next": {
+      "total": 666,
+      "page": 2,
+      "pages": 34
+    },
+    "previous": {
+      "total": 666,
+      "page": 1,
+      "pages": 34
+    },
+    "year": {
+      "total": 8547,
+      "page": 1,
+      "pages": 428
+    },
+    "invalid_range_blocked": true,
+    "reset": {
+      "total": 20675,
+      "page": 1,
+      "pages": 1034
+    },
+    "team": {
+      "total": 636,
+      "page": 1,
+      "pages": 32
+    },
+    "series": {
+      "total": 196,
+      "page": 1,
+      "pages": 10
+    },
+    "maps": {
+      "total": 440,
+      "page": 1,
+      "pages": 22
+    },
+    "map_page_2": {
+      "total": 440,
+      "page": 2,
+      "pages": 22
+    },
+    "map_page_3": {
+      "total": 440,
+      "page": 3,
+      "pages": 22
+    },
+    "map_page_4": {
+      "total": 440,
+      "page": 4,
+      "pages": 22
+    },
+    "map_page_5": {
+      "total": 440,
+      "page": 5,
+      "pages": 22
+    },
+    "map_page_6": {
+      "total": 440,
+      "page": 6,
+      "pages": 22
+    },
+    "empty": {
+      "total": 0,
+      "page": 1,
+      "pages": 1
+    },
+    "fulltext": 636,
+    "mirage": 81
+  },
+  "rows": [
+    "shard1-rs\nДоступний\n\t107407\n22:51:25\n\t0\t0\t0\t0\t0\t0",
+    "shard2-rs\nДоступний\n\t106456\n22:51:25\n\t0\t0\t0\t0\t0\t0",
+    "shard3-rs\nДоступний\n\t106793\n22:51:25\n\t0\t0\t0\t0\t0\t0"
+  ],
+  "queues": [
+    "corpus.completed\t0\t0\t1",
+    "corpus.completed.failed\t0\t0\t0",
+    "corpus.store\t0\t0\t1",
+    "corpus.store.failed\t0\t0\t0",
+    "corpus.store.shard1-rs\t0\t0\t1",
+    "corpus.store.shard1-rs.failed\t0\t0\t0",
+    "corpus.store.shard2-rs\t0\t0\t1",
+    "corpus.store.shard2-rs.failed\t0\t0\t0",
+    "corpus.store.shard3-rs\t0\t0\t1",
+    "corpus.store.shard3-rs.failed\t0\t0\t0",
+    "search.index\t0\t0\t1",
+    "search.index.failed\t0\t0\t0"
+  ],
+  "members_visible": 12,
+  "roles": [
+    "shard1-rs",
+    "shard2-rs",
+    "shard3-rs",
+    "cfg-rs"
+  ],
+  "passed": true,
+  "finished": "2026-12-17T20:51:27.193+00:00"
+}

@@ -9,6 +9,7 @@ import zipfile
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import BinaryIO
 from uuid import NAMESPACE_URL, uuid5
 
 TEMPLATE_VERSION = "2"
@@ -134,13 +135,17 @@ def convert(row: dict, snapshot_hash: str, source: CorpusSource = KAGGLE) -> dic
         "metadata": metadata}
 
 
-def _write_snapshot(raw: bytes, output: Path, source: CorpusSource) -> dict:
+def _write_snapshot(raw: BinaryIO, output: Path, source: CorpusSource) -> dict:
     """Convert one immutable CSV snapshot into `<snapshot_id>.jsonl` plus its manifest."""
-    digest = hashlib.sha256(raw).hexdigest()
+    # Each row carries the SHA of the uncompressed CSV. Two streaming passes
+    # avoid retaining its entire bytes and decoded text alongside the output.
+    digest = hashlib.file_digest(raw, 'sha256').hexdigest()
+    raw.seek(0)
     name = source.snapshot_id
     seen, rejected, count = set(), [], 0
-    with (output / f"{name}.jsonl").open("w", encoding="utf-8", newline="\n") as target:
-        for line, row in enumerate(csv.DictReader(io.StringIO(raw.decode("utf-8-sig"))), 2):
+    with (io.TextIOWrapper(raw, encoding="utf-8-sig", newline="") as stream,
+          (output / f"{name}.jsonl").open("w", encoding="utf-8", newline="\n") as target):
+        for line, row in enumerate(csv.DictReader(stream), 2):
             try:
                 if source.is_synthetic and row.get("is_synthetic") != "True":
                     raise ValueError("Synthetic snapshot row is not marked synthetic")
@@ -152,26 +157,28 @@ def _write_snapshot(raw: bytes, output: Path, source: CorpusSource) -> dict:
                 count += 1
             except (ValueError, KeyError) as exc:
                 rejected.append({"line": line, "reason": str(exc)})
+    with (output / f"{name}.jsonl").open("rb") as written:
+        jsonl_digest = hashlib.file_digest(written, "sha256").hexdigest()
     report = {"snapshot_id": name, "snapshot_sha256": digest, "template_version": TEMPLATE_VERSION,
         "provider": source.provider, "is_synthetic": source.is_synthetic,
         "accepted": count, "rejected": len(rejected), "issues": rejected,
-        "jsonl_sha256": hashlib.sha256((output / f"{name}.jsonl").read_bytes()).hexdigest()}
+        "jsonl_sha256": jsonl_digest}
     (output / f"{name}.manifest.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     return report
 
 
 def prepare(archive: Path, output: Path) -> dict:
     output.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(archive) as z:
-        raw = z.read("cs2_all_tiers_games.csv")
-    return _write_snapshot(raw, output, KAGGLE)
+    with zipfile.ZipFile(archive) as z, z.open("cs2_all_tiers_games.csv") as raw:
+        return _write_snapshot(raw, output, KAGGLE)
 
 
 
 def prepare_synthetic(snapshot: Path, output: Path, base_ids: set[str] | None = None) -> dict:
     """Convert the generated `synthetic-cs.csv.gz` with the same validation as the factual corpus."""
     output.mkdir(parents=True, exist_ok=True)
-    report = _write_snapshot(gzip.decompress(snapshot.read_bytes()), output, SYNTHETIC)
+    with gzip.open(snapshot, "rb") as raw:
+        report = _write_snapshot(raw, output, SYNTHETIC)
     if base_ids is not None:
         with (output / "synthetic-cs.jsonl").open(encoding="utf-8") as lines:
             if any(json.loads(line)["id"] in base_ids for line in lines):

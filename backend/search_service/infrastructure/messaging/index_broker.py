@@ -13,6 +13,7 @@ import logging
 import os
 
 import aio_pika
+from contracts.resilience import jitter, deliveries
 
 from contracts.messages import SEARCH_INDEX_QUEUE
 from search_service.application.ports.document_index import SearchBackendUnavailable
@@ -38,45 +39,44 @@ class IndexBroker:
             message.body, content_type='application/json', delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
             headers=headers, message_id=message.message_id), routing_key=routing_key, mandatory=True, timeout=10)
 
-    async def consume(self, handler):
+    async def consume(self, handler, stop=None):
         outage = 0
-        async with self.queue.iterator() as iterator:
-            async for message in iterator:
+        async for message in deliveries(self.queue, stop):
+            try:
+                payload = json.loads(message.body)
+                if not isinstance(payload, dict):
+                    raise ValueError('Message body must be a JSON object')
+                await handler(payload)
+            except asyncio.CancelledError:
+                raise
+            except SearchBackendUnavailable as exc:
+                outage = min(outage + 1, 6)
+                log.warning('Search backend unavailable, event requeued id=%s: %s', message.message_id, exc)
+                await asyncio.sleep(jitter(min(2 ** outage, 30)))
+                if not message.processed:
+                    await message.nack(requeue=True)
+                continue
+            except Exception as exc:
+                log.exception('Index event rejected id=%s', message.message_id)
                 try:
-                    payload = json.loads(message.body)
-                    if not isinstance(payload, dict):
-                        raise ValueError('Message body must be a JSON object')
-                    await handler(payload)
-                except asyncio.CancelledError:
-                    raise
-                except SearchBackendUnavailable as exc:
-                    outage = min(outage + 1, 6)
-                    log.warning('Search backend unavailable, event requeued id=%s: %s', message.message_id, exc)
-                    await asyncio.sleep(min(2 ** outage, 30))
+                    attempt = max(0, int((message.headers or {}).get('attempt', 0))) + 1
+                except (TypeError, ValueError, OverflowError):
+                    attempt = 1
+                try:
+                    if attempt < MAX_ATTEMPTS:
+                        await asyncio.sleep(jitter(min(attempt, 3)))
+                        await self._republish(message, self.queue_name, {'attempt': attempt})
+                    else:
+                        await self._republish(message, self.queue_name + '.failed',
+                                              {'attempt': attempt, 'error': str(exc)[:500]})
+                    await message.ack()
+                except Exception:
                     if not message.processed:
                         await message.nack(requeue=True)
-                    continue
-                except Exception as exc:
-                    log.exception('Index event rejected id=%s', message.message_id)
-                    try:
-                        attempt = max(0, int((message.headers or {}).get('attempt', 0))) + 1
-                    except (TypeError, ValueError, OverflowError):
-                        attempt = 1
-                    try:
-                        if attempt < MAX_ATTEMPTS:
-                            await asyncio.sleep(min(attempt, 3))
-                            await self._republish(message, self.queue_name, {'attempt': attempt})
-                        else:
-                            await self._republish(message, self.queue_name + '.failed',
-                                                  {'attempt': attempt, 'error': str(exc)[:500]})
-                        await message.ack()
-                    except Exception:
-                        if not message.processed:
-                            await message.nack(requeue=True)
-                        await asyncio.sleep(2)
-                    continue
-                outage = 0
-                await message.ack()
+                    await asyncio.sleep(2)
+                continue
+            outage = 0
+            await message.ack()
 
     async def close(self):
         await self.connection.close()

@@ -1,6 +1,8 @@
 """Real-corpus player profiles based on recorded appearances and map statistics."""
 
 import re
+import logging
+import asyncio
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -68,6 +70,7 @@ def similar_players(player_id: str, totals: list[dict]) -> tuple[dict | None, li
 @dataclass
 class PlayerProfileQueryService:
     reader: PlayerProfileReader
+    recommendations_enabled: bool = True
 
     async def list_players(self, name: str, country: str | None) -> dict:
         return await self.reader.list_players(name.strip(), country)
@@ -79,6 +82,13 @@ class PlayerProfileQueryService:
         name = appearances[0]["player_name"]
         country = next((match[1] for row in appearances
                         if (match := re.search(COUNTRY_IN_SOURCE_NAME, row["player_name"]))), None)
-        metrics, recommendations = similar_players(player_id, await self.reader.map_totals())
+        metrics, recommendations, available = None, [], self.recommendations_enabled
+        if available:
+            try:
+                async with asyncio.timeout(3):
+                    metrics, recommendations = similar_players(player_id, await self.reader.map_totals())
+            except Exception:
+                logging.getLogger(__name__).warning('Player comparison unavailable', exc_info=True)
+                available = False
         return {"player_id": player_id, "name": name, "country": country, "teams": team_history(appearances),
-                "metrics": metrics, "recommendations": recommendations, "minimum_maps": MIN_COMPARABLE_MAPS}
+                "recommendations_available": available, "metrics": metrics, "recommendations": recommendations, "minimum_maps": MIN_COMPARABLE_MAPS}

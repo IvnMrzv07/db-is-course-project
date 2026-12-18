@@ -1,0 +1,119 @@
+{
+  "job": "f2b7ea25-7752-4105-8b75-978dfe162110",
+  "mixed": {
+    "write_per_sec": 216.6,
+    "duration": 18.04,
+    "backlog": 2792,
+    "read": {
+      "reads": 52,
+      "reads_per_sec": 51.0,
+      "repeat_ratio": 0.156,
+      "errors": 0,
+      "p50_ms": 13.29,
+      "p95_ms": 73.18,
+      "by_kind": {
+        "player": 7,
+        "document": 19,
+        "team": 7,
+        "list": 19
+      },
+      "at": "2026-12-17T14:11:14.994000+00:00",
+      "target_rate": 50,
+      "read_preference": {
+        "mode": "secondaryPreferred",
+        "max_staleness_seconds": 90
+      }
+    },
+    "search": 636
+  },
+  "redis": {
+    "total": 636,
+    "cache_hit": false,
+    "list": 5,
+    "recovered": true
+  },
+  "rabbitmq": {
+    "total": 636,
+    "cache_hit": false,
+    "list": 5,
+    "backlog": 1414,
+    "recovered": true
+  },
+  "content_worker": {
+    "total": 636,
+    "cache_hit": false,
+    "list": 5,
+    "backlog": 1050,
+    "recovered": true
+  },
+  "content_dispatcher": {
+    "total": 636,
+    "cache_hit": false,
+    "list": 5,
+    "backlog": 1365,
+    "recovered": true
+  },
+  "ingestion_worker": {
+    "total": 636,
+    "cache_hit": false,
+    "list": 5,
+    "backlog": 228,
+    "recovered": true
+  },
+  "search_worker": {
+    "total": 636,
+    "cache_hit": false,
+    "list": 5,
+    "recovered": true
+  },
+  "elasticsearch": {
+    "index_status": 503,
+    "literal_total": 636,
+    "list": 5,
+    "recovered": true
+  },
+  "search_api": {
+    "index_status": 502,
+    "literal_total": 636,
+    "list": 5,
+    "recovered": true
+  },
+  "ingestion_api": {
+    "total": 636,
+    "cache_hit": false,
+    "list": 5,
+    "recovered": true
+  },
+  "content_api": {
+    "total": 636,
+    "cache_hit": false,
+    "recovered": true
+  },
+  "mongos": {
+    "total": 636,
+    "cache_hit": false,
+    "recovered": true
+  },
+  "replay": {
+    "total": 636,
+    "cache_hit": false,
+    "list": 5,
+    "recovered": true
+  },
+  "recommendations_off": {
+    "played": 196,
+    "wins": 156,
+    "losses": 40,
+    "win_share": 0.796
+  },
+  "verify": {
+    "job_id": "f2b7ea25-7752-4105-8b75-978dfe162110",
+    "confirmed": 13200,
+    "found": 13200,
+    "missing": 0,
+    "missing_sample": [],
+    "in_flight_found": 0,
+    "unexpected": 0,
+    "ok": true
+  }
+}

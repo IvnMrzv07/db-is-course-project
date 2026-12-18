@@ -11,6 +11,7 @@ import hashlib
 import json
 
 from redis.asyncio import Redis
+from contracts.resilience import Breaker
 from redis.exceptions import RedisError
 
 from search_service.application.dtos.full_text_query import FullTextQuery
@@ -35,12 +36,13 @@ def cache_digest(query: FullTextQuery) -> str:
 
 class RedisSearchState:
     def __init__(self, url: str):
+        self.breaker = Breaker('redis')
         self.redis = Redis.from_url(url, decode_responses=True, socket_timeout=0.35, socket_connect_timeout=0.35)
         self._trailing: asyncio.Task | None = None
 
     async def key(self, query: FullTextQuery) -> str | None:
         try:
-            generation = await self.redis.get(GENERATION) or '0'
+            generation = await self.breaker.call(lambda: self.redis.get(GENERATION), RedisError) or '0'
         except RedisError:
             return None
         return f'{KEY_PREFIX}:{generation}:{cache_digest(query)}'
@@ -59,6 +61,8 @@ class RedisSearchState:
             pass
 
     async def record(self, entry: dict) -> None:
+        if self.breaker.state != 'closed':
+            return
         try:
             async with self.redis.pipeline() as pipeline:
                 pipeline.lpush(HISTORY, json.dumps(entry, ensure_ascii=False))
@@ -70,7 +74,8 @@ class RedisSearchState:
 
     async def recent(self) -> list[dict] | None:
         try:
-            return [json.loads(value) for value in await self.redis.lrange(HISTORY, 0, HISTORY_LIMIT - 1)]
+            items = await self.breaker.call(lambda: self.redis.lrange(HISTORY, 0, HISTORY_LIMIT - 1), RedisError)
+            return [json.loads(value) for value in items]
         except (RedisError, ValueError):
             return None
 

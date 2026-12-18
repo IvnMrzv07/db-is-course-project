@@ -8,10 +8,10 @@ type Hit = {id:string; title:string; snippet:string; highlights:Record<string,st
   corpus_scope:string; is_synthetic:boolean; document_type:'series'|'map'; map_name:string|null;
   team1:string|null; team2:string|null; tournament:string|null; played_at:string|null;
   players?:{player_id:string; name:string|null; team:number|null}[]};
-type Result = {status:'found'|'empty'; degraded:boolean; total:number; total_relation:string;
+type Result = {status:'found'|'empty'; degraded:boolean; reduced?:boolean; total:number; total_relation:string;
   hits:Hit[]; took_ms:number|null; elapsed_ms:number; cache_hit?:boolean; facets:Record<string,Bucket[]>; page:number; page_size:number};
 type IndexStatus = {status:string; documents:number; by_corpus_scope:Record<string,number>; cluster:{health:string}};
-type Fallback = {items:Doc[]; total:number};
+type Fallback = {items:Doc[]; total:number; degraded?:boolean};
 type Filters = {q:string; mode:string; corpus_scope:string; document_type:string; map_name:string; include_synthetic:boolean};
 type State =
   | {kind:'loading'}
@@ -171,10 +171,12 @@ export function Search() {
       {state.kind==='result'&&<small className="timing">{state.result.cache_hit?'Кеш Redis':`Elasticsearch · ${state.result.took_ms??'—'} мс`} · Сервіс {fmt(state.result.elapsed_ms,1)} мс</small>}
     </div>
 
+    {state.kind==='result'&&state.result.reduced&&<div className="notice warn" role="status">Високе навантаження. Результати отримано без підсвічування та підрахунку груп.</div>}
     {state.kind==='result'&&state.result.degraded&&<div className="notice warn" role="status">Відповідь неповна: пошуковий рушій перевищив ліміт часу. Уточніть запит або повторіть пізніше.</div>}
     {state.kind==='error'&&<div className="error" role="alert">{state.message} <button onClick={()=>setRefresh(v=>v+1)}>Повторити</button></div>}
     {state.kind==='degraded'&&<div className="error degraded" role="alert"><strong>Пошуковий індекс тимчасово недоступний.</strong> Показано буквальний пошук MongoDB (без ранжування, підсвічування та фільтра карти; один корпус: {SCOPE[fallbackScope(applied)]}).
       {state.reason&&<small className="block muted">Причина: {state.reason}</small>} <button onClick={()=>setRefresh(v=>v+1)}>Перевірити індекс знову</button></div>}
+    {state.kind==='degraded'&&state.fallback?.degraded&&<p className="notice warn">Частина шардів недоступна. Резервний пошук показує лише доступні документи.</p>}
     {state.kind==='degraded'&&state.fallbackError&&<div className="error" role="alert">Резервний пошук теж недоступний: {state.fallbackError}</div>}
     {openError&&<div className="error" role="alert">{openError}</div>}
 

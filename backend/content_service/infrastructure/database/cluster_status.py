@@ -110,6 +110,14 @@ class MemberCounters:
                                                      **self.options)
         return self.clients[address]
 
+    async def documents(self, address, database):
+        try:
+            async with asyncio.timeout(self.timeout):
+                result = await self._client(address)[database].command('collStats', 'source_documents')
+                return result.get('count')
+        except (PyMongoError, TimeoutError, OSError):
+            return None
+
     async def read(self, address: str) -> dict | None:
         try:
             reply = await asyncio.wait_for(self._client(address).admin.command(
@@ -166,7 +174,7 @@ class MongoClusterStatus:
         primary = await self.client.config.databases.find_one({'_id': self.database}, {'primary': 1})
         available = all(view['available'] for view in views)
         counts = {}
-        if available:  # $collStats needs every shard; during an outage only availability is reported
+        if available:  # $collStats needs every shard. Query individual primaries if it cannot run.
             try:
                 cursor = await self.client[self.database].source_documents.aggregate(
                     [{'$collStats': {'storageStats': {}}}], maxTimeMS=COUNT_TIMEOUT_MS)
@@ -174,11 +182,15 @@ class MongoClusterStatus:
                 counts = {row['shard']: owned_documents(row) async for row in cursor}
             except PyMongoError:
                 pass
+        if not counts and self.counters and hasattr(self.counters, 'documents'):
+            primaries = [(v['id'], m['address']) for v in views for m in v['members'] if m.get('primary')]
+            amounts = await asyncio.gather(*(self.counters.documents(host, self.database) for _, host in primaries))
+            counts = {name: n for (name, _), n in zip(primaries, amounts)}
         for view in views:
             # Collection metadata: after an unclean stop (SIGKILL) WiredTiger reports too few documents until
             # `validate` runs, although nothing is lost. Never use it as proof; `content_service.manage verify` is.
             view['documents_estimate'] = counts.get(view['id'])
-            # Receipts, counters and the outbox are unsharded: without this shard nothing can commit.
+            # The legacy ledger lives here. Routed batches have their own co-located ledgers.
             view['database_primary'] = bool(primary) and primary['primary'] == view['id']
         shard_ids = {view['id'] for view in views}
         # The router also monitors the config server replica set; it is the only other set in its pool.

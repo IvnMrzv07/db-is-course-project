@@ -6,6 +6,7 @@ type Recommendation = Metrics & {player_id: string; name: string; differences: R
 type Profile = Pick<Player, 'player_id' | 'name' | 'country'> & {
   teams: {name: string; first_seen: string; last_seen: string; matches: number; maps: number}[];
   metrics: Metrics | null;
+  recommendations_available?: boolean;
   recommendations: Recommendation[];
   minimum_maps: number;
 };
@@ -105,7 +106,7 @@ function PlayerDetails({player}: {player: string}) {
         </tr>)}</tbody>
       </table></div>
       <h3>Схожі гравці</h3>
-      {profile.recommendations.length ? <>
+      {profile.recommendations_available===false ? <p className="notice warn">Порівняння гравців вимкнено або тимчасово недоступне.</p> : profile.recommendations.length ? <>
         <p className="hint">За близькими K/D, ADR та KAST. У дужках — різниця з {profile.name}.</p>
         <div className="table-wrap"><table className="data-table">
           <thead><tr><th scope="col">Гравець</th><th scope="col" className="num">Карти</th><th scope="col" className="num">K/D</th><th scope="col" className="num">ADR</th><th scope="col" className="num">KAST, %</th></tr></thead>

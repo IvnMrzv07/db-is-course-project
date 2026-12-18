@@ -1,6 +1,6 @@
 # MongoDB runtime and recovery
 
-Content and Ingestion use the same configured MongoDB deployment and separate databases. Content owns `content.source_documents` and its transaction receipts, counters and outbox. Ingestion owns `ingestion.replay_jobs`, `ingestion.replay_batches` and `ingestion.replay_control`. RabbitMQ carries `corpus.store` and `corpus.completed`. The sharded stand also routes indexable snapshots to Elasticsearch.
+The single-replica and replicated profiles store Content and Ingestion in separate databases on one deployment. On the local sharded profiles, Ingestion stores replay jobs, batches and control state on an independent single-member replica set named `replay-rs`. Content keeps `content.source_documents` behind mongos. Each destination has a colocated database for receipts, counters and events. See the [upgrade, limits and recovery procedure](coursework/stages/resilience-summary/results.md).
 
 ## Start and verify
 
@@ -10,7 +10,7 @@ For primary failover, run the separate replicated project with three voting data
 
 The sharded and replicated variant (`deploy/docker-compose.sharded-replicated.yml`, project `cs-sharded-replicated`, port 8084) combines both. The config server is the three-member replica set `cfg-rs`. The three shards, `shard1-rs`, `shard2-rs` and `shard3-rs`, each have three data-bearing members on separate volumes (WiredTiger cache 0.25 GB per member; the whole stand uses about 7.6 GB of a 12 GB Docker VM with 100,000 documents). `deploy/mongo-sharded-replicated-init.js` is idempotent. It initiates each set, waits for one `PRIMARY` and two `SECONDARY` members, adds the shards and pre-splits `content.source_documents` on a hashed `_id`. A shard added to an existing stand (`shard3-rs` on a stand created with two shards) receives no data from the MongoDB 7 balancer, which balances by data size and only above three chunk sizes. So when a shard owns no chunk, the script cuts the hashed key space into equal ranges, one per shard, and moves them with `moveRange`, choosing the assignment that moves the least data. On the live stand this moved one third of the key space (33,457 documents) to `shard3-rs`. The donors' copies are orphans until the range deleter removes them after 15 minutes; reads through `mongos` never see them. Stopping one member of a shard triggers an election and keeps the shard writable. `GET /api/v1/distributed/routing-comparison?samples=50` reads the same random documents twice, by `_id` (one shard, `explain`: `SINGLE_SHARD`) and by `metadata.played_at` + `source_id` without the shard key (every shard, `SHARD_MERGE`), and returns p50/p95 for both with the plans; the «Розподілені запити» page shows it as «1 шард проти N шардів». The router is published on `127.0.0.1:27084` (`SHARDED_REPLICATED_MONGO_PORT`), so the live database tests can run against it with `TEST_MONGO_URL=mongodb://127.0.0.1:27084/`. Every test creates and drops its own `test_*` database. [Verification on this stand](coursework/stages/sharded-replicated-summary/results.md)
 
-In every stand the APIs have a `GET /health` healthcheck, and `web` starts only after they report healthy. Workers serve no HTTP and have no healthcheck.
+The APIs expose GET /health. On the two local sharded profiles the web proxy starts independently, so one unavailable API does not block access to other routes. Background workers serve no HTTP.
 
 `GET /api/v1/cluster/status` reports the topology seen by the Content connection, and the UI polls it every 2.5 s on the «Журнал» page. On a replica set the endpoint calls `replSetGetStatus` with `primaryPreferred`. It returns each member's role (`PRIMARY`, `SECONDARY`, `ARBITER`, `DOWN` or a transitional state), health and replication lag in seconds behind the primary. Through `mongos` it uses `listShards` and the router's replica-set monitor (`connPoolStats`). It returns every shard and the config server set with their hosts and member roles. The router does not report lag, so lag is `null` there. Every group and the cluster as a whole get `status: ok|degraded`. A group is `degraded` when it has no primary or any member is down. `available: false` means at least one group has no primary.
 
@@ -22,7 +22,7 @@ In every stand the APIs have a `GET /health` healthcheck, and `web` starts only 
 - A dispatcher claims a batch with a lease and publishes after the storage operation finishes. A broker confirm precedes the published marker. If the worker exits after publishing, the lease can expire and the same stable batch ID can be sent again. A completion receipt makes the retry idempotent.
 - MongoDB transactions apply completion counts only once and advance the checkpoint over the contiguous completed prefix. A transient failure of MongoDB requeues the completion message. Invalid payloads use the finite retry and quarantine path.
 - A replay enforces `REPLAY_MAX_OUTSTANDING` (20,000 documents by default). Completed batches receive an expiry date after confirmed completion (`REPLAY_RETENTION_DAYS`, default 7 days). Unfinished batches remain available for recovery. Job history remains until an operator clears it.
-- A single-member shard outage can interrupt writes and either database's job or metadata access. Record `/api/v1/cluster/status` independently. The replicated stand keeps a majority after one voting member stops, which permits a new primary and recovery of majority writes.
+- After initialization, a complete shard outage leaves the other destinations writable until a configured budget fills. The missing destination retains its pending parts. The UI distinguishes partial reads, unavailable ledgers, and search over previously indexed data. Loss of the only replay node blocks job control. Loss of the only router blocks MongoDB access through that router. Losing one of three voting members still permits majority writes after any necessary election.
 
 ## Beanie ODM
 
@@ -92,7 +92,7 @@ The migration verifies the prepared JSONL against its manifest, then rebases sto
 | Відправка outbox Ingestion | `MongoReplayStore.dispatch` захоплює батч через `find_one_and_update` з `lease_until <= now` і ставить `lease_token` та `CLAIM_DURATION = 30 s`. Два диспетчери не візьмуть один батч, а батч упалого диспетчера повернеться після закінчення lease. |
 | Checkpoint завдання | `MongoReplayStore.complete` рахує checkpoint як `start_offset` першого незавершеного батча (індекс `incomplete_checkpoint`). Батчі можуть завершуватися в будь-якому порядку, а checkpoint росте лише неперервним префіксом. |
 
-На шардованому стенді батч, що зачіпає кілька шардів, комітиться двофазним комітом через `mongos`. Розмір батча 500–1 000 документів амортизує ці витрати.
+На локальних шардованих стендах одиницею транзакції є частина пакета, адресована одному власнику діапазону. База з квитанціями, лічильниками та outbox закріплена за цим шардом. Якщо діапазон змінив власника після зчитування карти, mongos може виконати розподілену транзакцію. Для вимірювання ізоляції не переносіть чанки під час досліду.
 
 ### 4. Дедлоки та їх попередження
 
@@ -199,6 +199,35 @@ docker compose -f deploy/docker-compose.sharded-replicated.yml --env-file .env e
 | 400 | 237,3 | 300 / 440 | 6,1 / 37,8 | 20 020 |
 | MAX | 541,0 | 414 / 560 | 5,6 / 28,7 | 20 000 |
 
-З 200 док/с записаний темп відстає від цілі. Розмір батча дорівнює `target_rate // 10`, тож батчі малі, а розподілена транзакція одного батча займає близько 300 мс при `CONTENT_CONCURRENCY = 4`. Backlog досягає `REPLAY_MAX_OUTSTANDING` на кроці 400. Помилок читання не було, повторів не більше 18,2 %. `cs_ops.py verify` знайшов усі 66 558 підтверджених документів, після чого `purge` видалив `load-cs`.
+У замірі до поділу пакетів за напрямами з 200 док/с записаний темп відстає від цілі. Розмір батча дорівнює `target_rate // 10`, тож батчі малі, а розподілена транзакція одного батча займає близько 300 мс при `CONTENT_CONCURRENCY = 4`. Backlog досягає `REPLAY_MAX_OUTSTANDING` на кроці 400. Помилок читання не було, повторів не більше 18,2 %. `cs_ops.py verify` знайшов усі 66 558 підтверджених документів, після чого `purge` видалив `load-cs`.
 
 Вузькі місця за шарами, пошук (33,7 зап/с за формулою проти 30 на практиці) і порівняння 1 проти 3 шардів наведено в [bottlenecks-summary/results.md](coursework/stages/bottlenecks-summary/results.md). Відповідність кожній вимозі методичних вказівок — у [матриці трасування](coursework/requirements-traceability.md).
+
+## Laptop
+
+For a fresh, isolated 3×3 demonstration, use the same `.env` as above. Stop any stand already using the loopback ports. Set the following values in a separate test env file if reproducing the short overflow experiment. Keep the application token private.
+
+```dotenv
+REPLAY_BATCH_SIZE=90
+REPLAY_WINDOW=450
+REPLAY_LANE_LIMIT=1500
+REPLAY_GLOBAL_LIMIT=4500
+REPLAY_MAX_OUTSTANDING=3000
+QUEUE_LIMIT=128
+LOAD_DOCUMENTS=50000
+```
+
+```powershell
+$stack = @('compose', '-p', 'cs-laptop', '--env-file', '.env', '-f', 'deploy/docker-compose.sharded-replicated.yml', '-f', 'deploy/docker-compose.laptop.yml')
+docker @stack --parallel 2 up --build -d
+docker @stack ps -a
+# Check /api/v1/cluster/status for all three primaries, six secondaries and cfg-rs.
+# Open http://127.0.0.1:8084 and import kaggle-cs, then synthetic-cs.
+# After the demonstration, preserve the data with docker @stack stop -t 40.
+```
+
+The overlay keeps the topology, limits each data member and replay-rs to a 32 MiB WiredTiger cache and each config member to 64 MiB, and requests 128 MiB oplogs for fresh replica sets. These cache sizes exclude connections, JavaScript, filesystem cache and other overhead. The laptop override caps source batches at 90 documents, schedules one batch per second at paced rates up to that cap, and limits the reader to eight concurrent requests. Elasticsearch uses a 192 MiB heap. A trial with swap disabled for that container coincided with severe memory pressure after the host resumed from sleep. The override now leaves swapping available. Direct batch calls and the consumer both use `CONTENT_CONCURRENCY` independently per destination. See the [live 3×3 rehearsal](coursework/stages/resilience-summary/live/results.md) for the isolated file fixture and the mixed load test. RabbitMQ uses two Erlang schedulers. Each write queue has one consumer slot. The application processes retry failed starts up to three times. The infrastructure services do not restart automatically. Run `docker @stack up -d` to resume. The broker uses a fixed hostname for its node identity. Use fresh volumes for the profile. Drain and back up an existing broker before changing its node name.
+
+MongoDB member and router probes check TCP. The cluster initializer checks MongoDB commands and elections. Replay checks writability during startup before switching to TCP for the lifetime of that container. The laptop broker probe checks its AMQP listener. Check actual delivery, the cluster panel and the queue counters before declaring the system ready.
+
+On a 3.3 GiB WSL guest, avoid overlapping corpus preparation, imports, database tests and full-corpus JavaScript aggregation. Wait for zero backlog and 100,000 indexed documents first. If memory remains tight, pause new imports and stop idle `ingestion_api ingestion_worker content_worker` for the read-only aggregation exercise. Start them again before continuing. The profile does not guarantee enough headroom for a video call. See the [measured limits and recovery tests](coursework/stages/resilience-summary/replicated/results.md).

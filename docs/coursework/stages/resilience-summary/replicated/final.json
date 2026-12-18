@@ -1,0 +1,428 @@
+{
+  "cluster/status": {
+    "topology": "sharded",
+    "shards": [
+      {
+        "id": "shard1-rs",
+        "hosts": [
+          "shard1a:27018",
+          "shard1b:27018",
+          "shard1c:27018"
+        ],
+        "replica_set": true,
+        "members": [
+          {
+            "address": "shard1a:27018",
+            "role": "PRIMARY",
+            "healthy": true,
+            "reachable": true,
+            "primary": true,
+            "ping_ms": 5.591,
+            "lag_seconds": null,
+            "opcounters": {
+              "query": 9781,
+              "insert": 12204,
+              "update": 2123,
+              "delete": 38,
+              "getmore": 12618,
+              "command": 19706
+            }
+          },
+          {
+            "address": "shard1b:27018",
+            "role": "SECONDARY",
+            "healthy": true,
+            "reachable": true,
+            "primary": false,
+            "ping_ms": 6.464,
+            "lag_seconds": null,
+            "opcounters": {
+              "query": 481,
+              "insert": 0,
+              "update": 0,
+              "delete": 0,
+              "getmore": 150,
+              "command": 4698
+            }
+          },
+          {
+            "address": "shard1c:27018",
+            "role": "SECONDARY",
+            "healthy": true,
+            "reachable": true,
+            "primary": false,
+            "ping_ms": 5.993,
+            "lag_seconds": null,
+            "opcounters": {
+              "query": 465,
+              "insert": 0,
+              "update": 0,
+              "delete": 0,
+              "getmore": 157,
+              "command": 5600
+            }
+          }
+        ],
+        "available": true,
+        "status": "ok",
+        "documents_estimate": 46562,
+        "database_primary": false
+      },
+      {
+        "id": "shard2-rs",
+        "hosts": [
+          "shard2a:27018",
+          "shard2b:27018",
+          "shard2c:27018"
+        ],
+        "replica_set": true,
+        "members": [
+          {
+            "address": "shard2a:27018",
+            "role": "PRIMARY",
+            "healthy": true,
+            "reachable": true,
+            "primary": true,
+            "ping_ms": 3.566,
+            "lag_seconds": null,
+            "opcounters": {
+              "query": 15874,
+              "insert": 10603,
+              "update": 1121,
+              "delete": 33,
+              "getmore": 10324,
+              "command": 15621
+            }
+          },
+          {
+            "address": "shard2b:27018",
+            "role": "SECONDARY",
+            "healthy": true,
+            "reachable": true,
+            "primary": false,
+            "ping_ms": 5.298,
+            "lag_seconds": null,
+            "opcounters": {
+              "query": 479,
+              "insert": 0,
+              "update": 0,
+              "delete": 0,
+              "getmore": 152,
+              "command": 4037
+            }
+          },
+          {
+            "address": "shard2c:27018",
+            "role": "SECONDARY",
+            "healthy": true,
+            "reachable": true,
+            "primary": false,
+            "ping_ms": 3.442,
+            "lag_seconds": null,
+            "opcounters": {
+              "query": 520,
+              "insert": 0,
+              "update": 0,
+              "delete": 0,
+              "getmore": 150,
+              "command": 4055
+            }
+          }
+        ],
+        "available": true,
+        "status": "ok",
+        "documents_estimate": 46080,
+        "database_primary": true
+      },
+      {
+        "id": "shard3-rs",
+        "hosts": [
+          "shard3a:27018",
+          "shard3b:27018",
+          "shard3c:27018"
+        ],
+        "replica_set": true,
+        "members": [
+          {
+            "address": "shard3a:27018",
+            "role": "PRIMARY",
+            "healthy": true,
+            "reachable": true,
+            "primary": true,
+            "ping_ms": 3.552,
+            "lag_seconds": null,
+            "opcounters": {
+              "query": 11461,
+              "insert": 13624,
+              "update": 2256,
+              "delete": 22,
+              "getmore": 7874,
+              "command": 22406
+            }
+          },
+          {
+            "address": "shard3b:27018",
+            "role": "SECONDARY",
+            "healthy": true,
+            "reachable": true,
+            "primary": false,
+            "ping_ms": 3.572,
+            "lag_seconds": null,
+            "opcounters": {
+              "query": 465,
+              "insert": 0,
+              "update": 0,
+              "delete": 0,
+              "getmore": 138,
+              "command": 5261
+            }
+          },
+          {
+            "address": "shard3c:27018",
+            "role": "SECONDARY",
+            "healthy": true,
+            "reachable": true,
+            "primary": false,
+            "ping_ms": 3.394,
+            "lag_seconds": null,
+            "opcounters": {
+              "query": 777,
+              "insert": 516,
+              "update": 141,
+              "delete": 7,
+              "getmore": 8984,
+              "command": 13828
+            }
+          }
+        ],
+        "available": true,
+        "status": "ok",
+        "documents_estimate": 46292,
+        "database_primary": false
+      }
+    ],
+    "config_servers": [
+      {
+        "id": "cfg-rs",
+        "hosts": [
+          "cfg1:27019",
+          "cfg2:27019",
+          "cfg3:27019"
+        ],
+        "members": [
+          {
+            "address": "cfg1:27019",
+            "role": "PRIMARY",
+            "healthy": true,
+            "reachable": true,
+            "primary": true,
+            "ping_ms": 2.019,
+            "lag_seconds": null,
+            "opcounters": {
+              "query": 2253,
+              "insert": 6,
+              "update": 175,
+              "delete": 36,
+              "getmore": 2938,
+              "command": 13877
+            }
+          },
+          {
+            "address": "cfg2:27019",
+            "role": "SECONDARY",
+            "healthy": true,
+            "reachable": true,
+            "primary": false,
+            "ping_ms": 1.653,
+            "lag_seconds": null,
+            "opcounters": {
+              "query": 1640,
+              "insert": 6,
+              "update": 5,
+              "delete": 3,
+              "getmore": 5640,
+              "command": 19542
+            }
+          },
+          {
+            "address": "cfg3:27019",
+            "role": "SECONDARY",
+            "healthy": true,
+            "reachable": true,
+            "primary": false,
+            "ping_ms": 1.759,
+            "lag_seconds": null,
+            "opcounters": {
+              "query": 1498,
+              "insert": 0,
+              "update": 0,
+              "delete": 0,
+              "getmore": 23,
+              "command": 14697
+            }
+          }
+        ],
+        "available": true,
+        "status": "ok"
+      }
+    ],
+    "available": true,
+    "status": "ok",
+    "sampled_at": "2026-12-17T19:55:14.131641+00:00"
+  },
+  "corpus/statistics": {
+    "stored_documents": 138934,
+    "stored_by_scope": {
+      "kaggle-cs": 20675,
+      "synthetic-cs": 79325,
+      "load-cs": 38934
+    },
+    "durable_documents_per_second": 0.0,
+    "sampled_at": "2026-12-17T19:55:14.439821+00:00",
+    "degraded": false,
+    "ledgers": {
+      "": {
+        "outbox_pending": 0,
+        "stored_documents": 0,
+        "stored_by_scope": {
+          "kaggle-cs": 0,
+          "synthetic-cs": 0,
+          "load-cs": 0
+        },
+        "durable_documents_per_second": 0.0,
+        "sampled_at": "2026-12-17T19:55:14.376314+00:00",
+        "available": true
+      },
+      "shard1-rs": {
+        "outbox_pending": 0,
+        "stored_documents": 46562,
+        "stored_by_scope": {
+          "kaggle-cs": 6878,
+          "synthetic-cs": 26579,
+          "load-cs": 13105
+        },
+        "durable_documents_per_second": 0.0,
+        "sampled_at": "2026-12-17T19:55:14.377614+00:00",
+        "available": true
+      },
+      "shard2-rs": {
+        "outbox_pending": 0,
+        "stored_documents": 46080,
+        "stored_by_scope": {
+          "kaggle-cs": 6902,
+          "synthetic-cs": 26221,
+          "load-cs": 12957
+        },
+        "durable_documents_per_second": 0.0,
+        "sampled_at": "2026-12-17T19:55:14.379166+00:00",
+        "available": true
+      },
+      "shard3-rs": {
+        "outbox_pending": 0,
+        "stored_documents": 46292,
+        "stored_by_scope": {
+          "kaggle-cs": 6895,
+          "synthetic-cs": 26525,
+          "load-cs": 12872
+        },
+        "durable_documents_per_second": 0.0,
+        "sampled_at": "2026-12-17T19:55:14.380219+00:00",
+        "available": true
+      }
+    }
+  },
+  "search/status": {
+    "status": "ok",
+    "cluster": {
+      "name": "docker-cluster",
+      "health": "green",
+      "nodes": 1
+    },
+    "alias": "cs-documents",
+    "indices": [
+      "cs-documents-v2"
+    ],
+    "documents": 100000,
+    "by_corpus_scope": {
+      "synthetic-cs": 79325,
+      "kaggle-cs": 20675
+    },
+    "by_document_type": {
+      "map": 53990,
+      "series": 46010
+    },
+    "by_is_synthetic": {
+      "true": 79325,
+      "false": 20675
+    }
+  },
+  "replays/pressure": {
+    "levels": {
+      "shard1-rs": {},
+      "shard2-rs": {},
+      "shard3-rs": {}
+    },
+    "queues": {
+      "corpus.completed": {
+        "messages_ready": 0,
+        "messages_unacknowledged": 0,
+        "consumers": 1
+      },
+      "corpus.completed.failed": {
+        "messages_ready": 0,
+        "messages_unacknowledged": 0,
+        "consumers": 0
+      },
+      "corpus.store": {
+        "messages_ready": 0,
+        "messages_unacknowledged": 0,
+        "consumers": 1
+      },
+      "corpus.store.failed": {
+        "messages_ready": 0,
+        "messages_unacknowledged": 0,
+        "consumers": 0
+      },
+      "corpus.store.shard1-rs": {
+        "messages_ready": 0,
+        "messages_unacknowledged": 0,
+        "consumers": 1
+      },
+      "corpus.store.shard1-rs.failed": {
+        "messages_ready": 0,
+        "messages_unacknowledged": 0,
+        "consumers": 0
+      },
+      "corpus.store.shard2-rs": {
+        "messages_ready": 0,
+        "messages_unacknowledged": 0,
+        "consumers": 1
+      },
+      "corpus.store.shard2-rs.failed": {
+        "messages_ready": 0,
+        "messages_unacknowledged": 0,
+        "consumers": 0
+      },
+      "corpus.store.shard3-rs": {
+        "messages_ready": 0,
+        "messages_unacknowledged": 0,
+        "consumers": 1
+      },
+      "corpus.store.shard3-rs.failed": {
+        "messages_ready": 0,
+        "messages_unacknowledged": 0,
+        "consumers": 0
+      },
+      "search.index": {
+        "messages_ready": 0,
+        "messages_unacknowledged": 0,
+        "consumers": 1
+      },
+      "search.index.failed": {
+        "messages_ready": 0,
+        "messages_unacknowledged": 0,
+        "consumers": 0
+      }
+    }
+  }
+}

@@ -1,5 +1,6 @@
 """Search indexer: consumes `search.index` events from RabbitMQ and upserts them into Elasticsearch."""
 import asyncio
+from contracts.resilience import supervise
 import logging
 from contracts.live_logs import capture_live_logs
 
@@ -27,7 +28,8 @@ async def run():
     consumer = build_consumer(index, state)
     broker = await IndexBroker().connect()
     try:
-        await broker.consume(consumer.handle)
+        stop = asyncio.Event()
+        await supervise(stop, broker.consume(consumer.handle, stop))
     finally:
         await broker.close()
         if state:

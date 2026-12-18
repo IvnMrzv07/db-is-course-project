@@ -4,11 +4,14 @@ import hashlib
 import json
 import logging
 import os
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid4, uuid5, UUID
 from datetime import datetime, timezone, timedelta
 
+from contracts.load_ids import LOAD_SNAPSHOTS, load_document_id
+from contracts.shard_routes import destinations, queue_for
 from beanie import init_beanie
 from pymongo import ASCENDING, DESCENDING, IndexModel, ReturnDocument
 from pymongo.errors import ConnectionFailure, OperationFailure, PyMongoError
@@ -35,11 +38,12 @@ class ProductionLimits:
     max_outstanding: int = 20_000
     load_documents: int = 20_000_000  # size of one `load-cs` job
     retention_days: int = 7
+    batches_per_second: int = 10
 
     def __post_init__(self):
         # Content rejects batches above 1,000 documents; job counters are 32-bit integers.
         if not 1 <= self.batch_size <= 1000 or self.max_outstanding < self.batch_size \
-                or not 1 <= self.load_documents < 2**31 or self.retention_days < 1:
+                or self.batches_per_second < 1 or not 1 <= self.load_documents < 2**31 or self.retention_days < 1:
             raise ValueError('Invalid replay production limits')
 
     @classmethod
@@ -47,11 +51,12 @@ class ProductionLimits:
         return cls(batch_size=int(env.get('REPLAY_BATCH_SIZE', cls.batch_size)),
                    max_outstanding=int(env.get('REPLAY_MAX_OUTSTANDING', cls.max_outstanding)),
                    load_documents=int(env.get('LOAD_DOCUMENTS', cls.load_documents)),
-                   retention_days=int(env.get('REPLAY_RETENTION_DAYS', cls.retention_days)))
+                   retention_days=int(env.get('REPLAY_RETENTION_DAYS', cls.retention_days)),
+                   batches_per_second=int(env.get('REPLAY_BATCHES_PER_SECOND', cls.batches_per_second)))
 
     def size_for(self, target_rate: int) -> int:
-        """About ten batches per second for paced jobs; the full batch size at MAX (rate 0)."""
-        return self.batch_size if target_rate == 0 else min(self.batch_size, max(1, target_rate // 10))
+        """Target one scheduling interval per batch, bounded by the MAX batch size."""
+        return self.batch_size if target_rate == 0 else min(self.batch_size, max(1, target_rate // self.batches_per_second))
 
 # Explicit allowlist of prepared snapshots; clients only choose among these IDs, never paths.
 SNAPSHOTS = ('kaggle-cs', 'synthetic-cs')
@@ -70,17 +75,33 @@ class PreparedSnapshot:
 
     def __init__(self, path, offsets):
         self.path, self.offsets = path, offsets
+        self.signature = self.file_signature(path.stat())
+
+    @staticmethod
+    def file_signature(info):
+        return info.st_ino, info.st_size, info.st_mtime_ns
 
     def __len__(self):
         return len(self.offsets) - 1
 
     def __getitem__(self, window):
+        return self.read_rows(window)
+
+    def read_rows(self, window, indices=None):
         start, stop, _ = window.indices(len(self))
         if start >= stop:
             return []
         with self.path.open('rb') as source:
+            if self.file_signature(os.fstat(source.fileno())) != self.signature:
+                raise OSError('Prepared input changed, rechecking checksum')
             source.seek(self.offsets[start])
-            return [json.loads(line) for line in source.read(self.offsets[stop] - self.offsets[start]).splitlines()]
+            lines = source.read(self.offsets[stop] - self.offsets[start]).splitlines()
+            if len(lines) != stop - start:
+                raise OSError('Incomplete prepared input')
+            # Each consumer needs only its own rows. Never decode all three shards per delivery.
+            if indices is not None:
+                return [json.loads(lines[i - start]) for i in indices]
+            return [json.loads(line) for line in lines]
 
     def window(self, job_id, job_created_at, start, end):
         return self[start:end]
@@ -123,11 +144,22 @@ def mongo_temporarily_unavailable(error: PyMongoError) -> bool:
             or isinstance(error, OperationFailure) and error.code in TRANSIENT_MONGO_CODES)
 
 
+def batch_size(row):
+    return row.get('size', row['end_offset'] - row['start_offset'])
+
+
 class MongoReplayStore:
     def __init__(self, database, data_dir, limits=None):
         self.database = database
         self.data_dir = Path(data_dir)
         self.catalog = {}
+        self.routing = None
+        self.source_errors = {}
+        self._refresh_after = 0.
+        self.index_full = False
+        self.global_limit = max(1, int(os.getenv('REPLAY_GLOBAL_LIMIT', '40000')))
+        self.lane_limit = max(1, int(os.getenv('REPLAY_LANE_LIMIT', '12000')))
+        self.window = max(1, int(os.getenv('REPLAY_WINDOW', '2500')))
         self.limits = limits or ProductionLimits()
         if database is not None:
             options = {'read_concern': ReadConcern('majority'), 'write_concern': WriteConcern('majority')}
@@ -152,6 +184,8 @@ class MongoReplayStore:
             IndexModel([('job_id', ASCENDING), ('start_offset', ASCENDING)], name='incomplete_checkpoint',
                        partialFilterExpression=INCOMPLETE_BATCHES),
             IndexModel(OUTBOX_ORDER, name='dispatch_due', partialFilterExpression=CLAIMABLE_OUTBOX),
+            IndexModel([('status', 1), ('lane', 1), ('outbox_state', 1)], name='pressure'),
+            IndexModel([('lane', 1), *OUTBOX_ORDER], name='lane_order', partialFilterExpression=CLAIMABLE_OUTBOX),
             IndexModel('job_id', name='cancel_ready', partialFilterExpression={'outbox_state': 'ready'}),
             IndexModel('expires_at', expireAfterSeconds=0, name='completed_batch_retention',
                        partialFilterExpression={'status': 'completed', 'outbox_state': 'published'}),
@@ -160,14 +194,39 @@ class MongoReplayStore:
         await init_beanie(database=self.database, document_models=[self.job_model], skip_indexes=True)
         if not load_catalog:
             return
+        self.load_sources()
+
+    def load_sources(self):
+        # Refresh failed inputs independently. A missing snapshot must not disable the other catalogs.
+        errors = {}
         for name in SNAPSHOTS:
+            if name in self.catalog and name not in self.source_errors:
+                continue
             manifest_path = self.data_dir / f'{name}.manifest.json'
-            if manifest_path.exists():
-                manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
-                if manifest.get('snapshot_id', name) != name:
-                    raise ValueError('Prepared manifest does not match its snapshot')
-                self.catalog[name] = (manifest, PreparedSnapshot.load(self.data_dir / f'{name}.jsonl', manifest))
-        self.catalog.update(load_snapshots(self.data_dir, self.limits.load_documents))
+            try:
+                if not manifest_path.exists():
+                    errors[name] = 'Missing manifest'
+                else:
+                    manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
+                    if manifest.get('snapshot_id', name) != name:
+                        raise ValueError('Prepared manifest does not match its snapshot')
+                    self.catalog[name] = (manifest, PreparedSnapshot.load(self.data_dir / f'{name}.jsonl', manifest))
+            except (OSError, ValueError, KeyError) as exc:
+                errors[name] = str(exc)
+        try:
+            if 'load-cs' not in self.catalog or 'load-cs' in self.source_errors:
+                entries = load_snapshots(self.data_dir, self.limits.load_documents)
+                if not entries:
+                    errors.update(dict.fromkeys(LOAD_SNAPSHOTS, 'Missing load manifest'))
+                self.catalog.update(entries)
+        except (OSError, ValueError, KeyError) as exc:
+            errors.update(dict.fromkeys(LOAD_SNAPSHOTS, str(exc)))
+        self.source_errors = errors
+        self._refresh_after = time.monotonic() + 5
+
+    async def close(self):
+        if self.routing:
+            await self.routing.router.close()
 
     async def _transaction(self, operation):
         async with asyncio.timeout(COMMIT_TIMEOUT_SECONDS):
@@ -179,10 +238,31 @@ class MongoReplayStore:
         # Updating the same singleton fences history deletion against new jobs, including concurrent starts.
         await self.control.update_one({'_id': 'jobs'}, {'$inc': {'revision': 1}}, session=session)
 
+    async def refresh_sources(self):
+        if time.monotonic() < self._refresh_after:
+            return
+        self._refresh_after = float('inf')
+        try:
+            # The API and generator have separate catalogs. Notice an input
+            # disappearing even when no job is currently trying to read it.
+            for name, (_, records) in tuple(self.catalog.items()):
+                if not isinstance(records, PreparedSnapshot) or name in self.source_errors:
+                    continue
+                try:
+                    if records.file_signature(records.path.stat()) != records.signature:
+                        self.source_errors[name] = 'Prepared input changed'
+                except OSError as exc:
+                    self.source_errors[name] = str(exc)
+            if self.source_errors:
+                await asyncio.to_thread(self.load_sources)
+        finally:
+            self._refresh_after = time.monotonic() + 5
+
     async def snapshots(self):
+        await self.refresh_sources()
         return [{'id': name, 'documents': manifest['accepted'], 'validation_rejected': manifest['rejected'],
                  'is_synthetic': bool(manifest.get('is_synthetic', False))}
-                for name, (manifest, _) in self.catalog.items()]
+                for name, (manifest, _) in self.catalog.items() if name not in self.source_errors]
 
     @staticmethod
     def view(row):
@@ -191,13 +271,14 @@ class MongoReplayStore:
         result = dict(row)
         result['id'] = result.pop('_id')
         result['attempted'] = result['produced']
-        result['backlog'] = result['produced'] - result['inserted'] - result['duplicates'] - result['rejected']
+        result['backlog'] = result['produced'] - result['inserted'] - result['duplicates'] - result['rejected'] - result.get('cancelled_docs', 0) - result.get('failed_docs', 0)
         for name in ('created_at', 'updated_at', 'next_at'):
             result[name] = result[name].isoformat()
         return result
 
     async def create_job(self, snapshot_id, rate, key):
-        if snapshot_id not in self.catalog:
+        await self.refresh_sources()
+        if snapshot_id not in self.catalog or snapshot_id in self.source_errors:
             raise ValueError('Unknown prepared snapshot')
         manifest, records = self.catalog[snapshot_id]
         snapshot_hash = manifest['jsonl_sha256']
@@ -268,8 +349,14 @@ class MongoReplayStore:
             updated = await self.jobs.find_one_and_update(
                 {'_id': job_id}, {'$set': {'status': 'cancelled', 'updated_at': datetime.now(timezone.utc)}},
                 return_document=ReturnDocument.AFTER, session=session)
+            selector = {'job_id': job_id, 'outbox_state': {'$in': ['ready', 'parked']}, 'status': 'pending'}
+            cancelled = sum([batch_size(b) async for b in self.batches.find(selector, session=session)])
+            if cancelled:
+                await self.jobs.update_one({'_id': job_id}, {'$inc': {'cancelled_docs': cancelled}, '$set': {'parked_docs': 0}}, session=session)
+                updated['parked_docs'] = 0
+                updated['cancelled_docs'] = updated.get('cancelled_docs', 0) + cancelled
             await self.batches.update_many(
-                {'job_id': job_id, 'outbox_state': 'ready', 'status': 'pending'},
+                selector,
                 {'$set': {'outbox_state': 'cancelled', 'status': 'cancelled'}, '$unset': {'lease_until': ''}},
                 session=session)
             return updated
@@ -289,9 +376,10 @@ class MongoReplayStore:
         return await self._transaction(purge)
 
     def _due_job_filter(self, now):
-        return {'status': 'running', 'next_at': {'$lte': now},
+        return {**({'snapshot_id': {'$in': list(LOAD_SNAPSHOTS)}} if self.index_full else {}),
+                'status': 'running', 'next_at': {'$lte': now},
                 '$expr': {'$and': [{'$lt': ['$produced', '$total']},
-                                   {'$lt': [{'$subtract': ['$produced', {'$add': ['$inserted', '$duplicates', '$rejected']}]},
+                                   {'$lt': [{'$subtract': ['$produced', {'$add': ['$inserted', '$duplicates', '$rejected', {'$ifNull': ['$parked_docs', 0]}]}]},
                                             self.limits.max_outstanding]}]}}
 
     async def has_due_job(self):
@@ -299,11 +387,24 @@ class MongoReplayStore:
         return await self.jobs.find_one(self._due_job_filter(datetime.now(timezone.utc)), projection={'_id': 1},
                                         sort=[('next_at', ASCENDING), ('_id', ASCENDING)]) is not None
 
+    async def pressure(self, session=None):
+        pipeline = [{'$match': {'status': 'pending'}},
+                    {'$group': {'_id': {'lane': '$lane', 'state': '$outbox_state'},
+                                'count': {'$sum': {'$ifNull': ['$size', {'$subtract': ['$end_offset', '$start_offset']}]}}}}]
+        rows = await self.batches.aggregate(pipeline, session=session)
+        levels = {lane: {} for lane in destinations() or ('',)}
+        async for row in rows:
+            levels.setdefault(row['_id'].get('lane', ''), {})[row['_id']['state']] = row['count']
+        return levels
+
     async def produce(self):
         # An idle worker used to open a majority transaction every 10 ms only to find no job. The
         # transaction (and its snapshot read) now starts only when a due job is visible; it re-checks inside.
         if not await self.has_due_job():
             return False
+
+        await self.refresh_sources()
+        routes = await self.routing.current() if self.routing else None
 
         async def stage(session):
             now = datetime.now(timezone.utc)
@@ -312,13 +413,52 @@ class MongoReplayStore:
             if job is None:
                 return None
             job_id = job['_id']
+            if job['snapshot_id'] in self.source_errors:
+                await self.jobs.update_one({'_id': job_id}, {'$set': {'next_at': now + timedelta(seconds=5)}}, session=session)
+                return None
             if self._records(job['snapshot_id'], job['snapshot_hash']) is None:
                 await self.jobs.update_one({'_id': job_id},
                                            {'$set': {'status': 'failed', 'error': 'Snapshot changed', 'updated_at': now}},
                                            session=session)
                 return None
             start = job['produced']
-            end = min(job['total'], start + self.limits.size_for(job['target_rate']))
+            pending = self.view(job)['backlog'] - job.get('parked_docs', 0)
+            capacity = self.limits.max_outstanding - pending
+            remaining = {}
+            if routes:
+                # Fence simultaneous producers across jobs so both cannot reserve the same last slot.
+                await self.control.update_one({'_id': 'budget'}, {'$inc': {'revision': 1}}, upsert=True, session=session)
+                levels = await self.pressure(session)
+                active = {lane: sum(v for k, v in states.items() if k != 'parked') for lane, states in levels.items()}
+                capacity = min(capacity, self.global_limit - sum(active.values()))
+                remaining = {lane: self.lane_limit - amount for lane, amount in active.items()}
+                capacity = min(capacity, self.window)
+            desired = min(job['total'] - start, self.limits.size_for(job['target_rate']))
+            # A receipt covers only part of a source batch. Refilling immediately with
+            # that part recursively fragments subsequent batches and starves useful writes.
+            # A fresh job can use any remaining budget. A busy job coalesces receipts.
+            if routes and pending and capacity < min(desired, self.window, self.global_limit, self.lane_limit):
+                return None
+            end = start + min(capacity, desired)
+            if end <= start:
+                return None
+            groups = {'': None}
+            if routes:
+                groups = {}
+                try:
+                    identifiers = self.identifiers(job, start, end)
+                except OSError as exc:
+                    self.source_errors[job['snapshot_id']] = str(exc)
+                    return None
+                for index, identifier in enumerate(identifiers, start):
+                    lane = routes.owner(identifier)
+                    if remaining[lane] <= 0:
+                        end = index
+                        break
+                    remaining[lane] -= 1
+                    groups.setdefault(lane, []).append(index)
+                if end == start:
+                    return None
             batch_id = str(uuid5(UUID(job_id), str(start)))
             # Immutable snapshot references keep the outbox small even when the volume reaches many GB.
             reference = {
@@ -329,10 +469,16 @@ class MongoReplayStore:
                 {'_id': job_id}, {'$set': {'produced': end, 'updated_at': now,
                                           'next_at': next_production(job['next_at'], now, end - start, job['target_rate'])}},
                 session=session)
-            await self.batches.insert_one(
-                {'_id': batch_id, 'job_id': job_id, 'start_offset': start, 'end_offset': end, 'created_at': now,
-                 'status': 'pending', 'outbox_state': 'ready', 'lease_until': now, 'payload': reference},
-                session=session)
+            parts = []
+            for lane, indices in groups.items():
+                key = str(uuid5(UUID(batch_id), lane)) if lane else batch_id
+                payload = dict(reference, batch_id=key)
+                if lane:
+                    payload.update(indices=indices, lane=lane)
+                parts.append({'_id': key, 'job_id': job_id, 'start_offset': start, 'end_offset': end,
+                              'lane': lane, 'size': len(indices) if lane else end - start, 'created_at': now,
+                              'status': 'pending', 'outbox_state': 'ready', 'lease_until': now, 'payload': payload})
+            await self.batches.insert_many(parts, session=session)
             return job_id, batch_id, end
 
         staged = await self._transaction(stage)
@@ -345,6 +491,14 @@ class MongoReplayStore:
         manifest, records = self.catalog.get(snapshot_id, (None, None))
         return records if manifest and manifest['jsonl_sha256'] == snapshot_hash else None
 
+    def identifiers(self, job, start, end):
+        strategy = LOAD_SNAPSHOTS.get(job['snapshot_id'])
+        if strategy:
+            key = UUID(job['_id'])
+            return (str(load_document_id(key, job['created_at'], i, strategy)) for i in range(start, end))
+        records = self._records(job['snapshot_id'], job['snapshot_hash'])
+        return (d['id'] for d in records[start:end])
+
     def materialize(self, payload):
         """Build the Content message from a staged reference or accept a legacy full payload."""
         if 'documents' in payload:
@@ -352,6 +506,15 @@ class MongoReplayStore:
         records = self._records(payload['snapshot_id'], payload['snapshot_hash'])
         if records is None:
             raise SnapshotChanged(payload['snapshot_id'])
+        if 'indices' in payload:
+            key, created = UUID(payload['job_id']), datetime.fromisoformat(payload['prepared_at'])
+            if payload['snapshot_id'] in LOAD_SNAPSHOTS:
+                documents = [records.document(key, created, i) for i in payload['indices']]
+            else:
+                documents = records.read_rows(slice(payload['start'], payload['end']), payload['indices'])
+            return {'schema_version': 1, 'batch_id': payload['batch_id'], 'job_id': payload['job_id'],
+                    'checkpoint': payload['end'], 'prepared_at': payload['prepared_at'],
+                    'documents': documents, 'lane': payload['lane']}
         documents = records.window(UUID(payload['job_id']), datetime.fromisoformat(payload['prepared_at']),
                                    payload['start'], payload['end'])
         if len(documents) != payload['end'] - payload['start']:
@@ -366,6 +529,7 @@ class MongoReplayStore:
                 {'$set': {'outbox_state': 'cancelled', 'status': 'failed'}, '$unset': {'lease_token': '', 'lease_until': ''}},
                 session=session)
             if changed.modified_count:
+                await self.jobs.update_one({'_id': row['job_id']}, {'$inc': {'failed_docs': batch_size(row)}}, session=session)
                 await self.jobs.update_one(
                     {'_id': row['job_id'], 'status': {'$in': list(ACTIVE_JOBS)}},
                     {'$set': {'status': 'failed', 'error': 'Snapshot changed', 'updated_at': datetime.now(timezone.utc)}},
@@ -373,26 +537,46 @@ class MongoReplayStore:
 
         await self._transaction(fail)
 
-    async def dispatch(self, publish, limit=20):
+    async def dispatch(self, publish, limit=20, lane=None):
         """Claim durably before publishing, then mark confirmed delivery; crash recovery may redeliver."""
         processed = 0
+        await self.refresh_sources()
+        selector = dict(CLAIMABLE_OUTBOX)
+        if lane is not None:
+            selector['lane'] = lane or {'$in': ['', None]}
+        space = self.window
+        if lane:
+            states = (await self.pressure())[lane]
+            space -= states.get('published', 0)
         for _ in range(limit):
             now = datetime.now(timezone.utc)
+            if lane:
+                first = await self.batches.find_one({**selector, 'lease_until': {'$lte': now}},
+                                                    projection={'size': 1}, sort=OUTBOX_ORDER)
+                if first is None or first['size'] > space:
+                    break
             token = uuid4().hex
             row = await self.batches.find_one_and_update(
-                {**CLAIMABLE_OUTBOX, 'lease_until': {'$lte': now}},
+                {**selector, 'lease_until': {'$lte': now}, **({'_id': first['_id']} if lane else {})},
                 {'$set': {'outbox_state': 'claimed', 'lease_token': token, 'lease_until': now + CLAIM_DURATION}},
                 sort=OUTBOX_ORDER, return_document=ReturnDocument.AFTER)
             if row is None:
                 break
             own_claim = {'_id': row['_id'], 'outbox_state': 'claimed', 'lease_token': token}
             try:
+                if row['payload'].get('snapshot_id') in self.source_errors and 'documents' not in row['payload']:
+                    raise OSError('Input unavailable, awaiting checksum verification')
                 message = self.materialize(row['payload'])
+            except OSError as exc:
+                self.source_errors[row['payload']['snapshot_id']] = str(exc)
+                await self.batches.update_one(own_claim, {'$set': {'lease_until': now + timedelta(seconds=5)}})
+                break
             except SnapshotChanged:
                 await self._fail_dispatch(row, own_claim)
             else:
                 try:
-                    await publish('corpus.store', message)
+                    await publish(queue_for(lane), message)
+                    space -= batch_size(row)
                 except Exception:
                     # It is unknown whether the broker accepted the message, so cancellation still cannot drop it.
                     await self.batches.update_one(own_claim, {'$set': {'lease_until': datetime.now(timezone.utc)}})
@@ -420,6 +604,7 @@ class MongoReplayStore:
             if result.get('error'):
                 await self.batches.update_one({'_id': batch_id},
                                               {'$set': {**sent_update, 'status': 'failed'}, **clear_lease}, session=session)
+                await self.jobs.update_one({'_id': job_id}, {'$inc': {'failed_docs': batch_size(batch)}}, session=session)
                 if job['status'] in ACTIVE_JOBS:
                     await self.jobs.update_one(
                         {'_id': job_id}, {'$set': {'status': 'failed', 'error': result['error'][:1000], 'updated_at': now}},
@@ -428,7 +613,7 @@ class MongoReplayStore:
 
             counts = {key: result[key] for key in ('inserted', 'duplicates', 'rejected')}
             if (any(type(value) is not int or value < 0 for value in counts.values())
-                    or sum(counts.values()) != batch['end_offset'] - batch['start_offset']
+                    or sum(counts.values()) != batch_size(batch)
                     or result['checkpoint'] != batch['end_offset']):
                 raise ValueError('Invalid completion counts')
             await self.batches.update_one(

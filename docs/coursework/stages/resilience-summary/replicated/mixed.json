@@ -1,0 +1,376 @@
+{
+  "job": "facda70b-b54e-4e00-97ea-198bd0926987",
+  "mixed": {
+    "write_per_sec": 582.9,
+    "duration": 18.25,
+    "backlog": 1800,
+    "read": {
+      "reads": 41,
+      "reads_per_sec": 37.1,
+      "repeat_ratio": 0.1325,
+      "errors": 0,
+      "p50_ms": 50.38,
+      "p95_ms": 282.02,
+      "by_kind": {
+        "document": 25,
+        "player": 3,
+        "team": 4,
+        "list": 9
+      },
+      "at": "2026-12-17T19:43:19.427000+00:00",
+      "target_rate": 50,
+      "read_preference": {
+        "mode": "secondaryPreferred",
+        "max_staleness_seconds": 90
+      }
+    },
+    "samples": [
+      {
+        "reads": 53,
+        "reads_per_sec": 51.5,
+        "repeat_ratio": 0.1739,
+        "errors": 0,
+        "p50_ms": 17.75,
+        "p95_ms": 171.05,
+        "by_kind": {
+          "document": 39,
+          "list": 6,
+          "player": 2,
+          "team": 6
+        },
+        "at": "2026-12-17T19:43:03.309000+00:00",
+        "target_rate": 50,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 46,
+        "reads_per_sec": 43.4,
+        "repeat_ratio": 0.1495,
+        "errors": 0,
+        "p50_ms": 22.97,
+        "p95_ms": 128.3,
+        "by_kind": {
+          "team": 6,
+          "document": 27,
+          "list": 8,
+          "player": 5
+        },
+        "at": "2026-12-17T19:43:04.369000+00:00",
+        "target_rate": 50,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 66,
+        "reads_per_sec": 55.9,
+        "repeat_ratio": 0.1392,
+        "errors": 0,
+        "p50_ms": 14.84,
+        "p95_ms": 212.48,
+        "by_kind": {
+          "team": 9,
+          "list": 17,
+          "document": 35,
+          "player": 5
+        },
+        "at": "2026-12-17T19:43:05.551000+00:00",
+        "target_rate": 50,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 54,
+        "reads_per_sec": 47.7,
+        "repeat_ratio": 0.1394,
+        "errors": 0,
+        "p50_ms": 12.35,
+        "p95_ms": 47.21,
+        "by_kind": {
+          "document": 23,
+          "player": 6,
+          "list": 18,
+          "team": 7
+        },
+        "at": "2026-12-17T19:43:06.683000+00:00",
+        "target_rate": 50,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 52,
+        "reads_per_sec": 50.7,
+        "repeat_ratio": 0.1391,
+        "errors": 0,
+        "p50_ms": 9.19,
+        "p95_ms": 139.02,
+        "by_kind": {
+          "team": 4,
+          "list": 18,
+          "document": 26,
+          "player": 4
+        },
+        "at": "2026-12-17T19:43:07.708000+00:00",
+        "target_rate": 50,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 52,
+        "reads_per_sec": 50.2,
+        "repeat_ratio": 0.1339,
+        "errors": 0,
+        "p50_ms": 14.32,
+        "p95_ms": 213.36,
+        "by_kind": {
+          "document": 25,
+          "team": 3,
+          "list": 21,
+          "player": 3
+        },
+        "at": "2026-12-17T19:43:08.744000+00:00",
+        "target_rate": 50,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 53,
+        "reads_per_sec": 51.2,
+        "repeat_ratio": 0.134,
+        "errors": 0,
+        "p50_ms": 11.63,
+        "p95_ms": 147.92,
+        "by_kind": {
+          "document": 26,
+          "list": 19,
+          "team": 5,
+          "player": 3
+        },
+        "at": "2026-12-17T19:43:09.780000+00:00",
+        "target_rate": 50,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 49,
+        "reads_per_sec": 47.5,
+        "repeat_ratio": 0.1325,
+        "errors": 0,
+        "p50_ms": 26.84,
+        "p95_ms": 128.36,
+        "by_kind": {
+          "document": 31,
+          "team": 7,
+          "player": 2,
+          "list": 9
+        },
+        "at": "2026-12-17T19:43:10.811000+00:00",
+        "target_rate": 50,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 52,
+        "reads_per_sec": 49.7,
+        "repeat_ratio": 0.1412,
+        "errors": 0,
+        "p50_ms": 17.51,
+        "p95_ms": 272.62,
+        "by_kind": {
+          "document": 27,
+          "player": 5,
+          "list": 16,
+          "team": 4
+        },
+        "at": "2026-12-17T19:43:11.856000+00:00",
+        "target_rate": 50,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 55,
+        "reads_per_sec": 53.0,
+        "repeat_ratio": 0.1422,
+        "errors": 0,
+        "p50_ms": 16.02,
+        "p95_ms": 78.85,
+        "by_kind": {
+          "list": 17,
+          "document": 25,
+          "player": 6,
+          "team": 7
+        },
+        "at": "2026-12-17T19:43:12.894000+00:00",
+        "target_rate": 50,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 51,
+        "reads_per_sec": 49.8,
+        "repeat_ratio": 0.1375,
+        "errors": 0,
+        "p50_ms": 8.82,
+        "p95_ms": 45.04,
+        "by_kind": {
+          "team": 7,
+          "document": 31,
+          "list": 6,
+          "player": 7
+        },
+        "at": "2026-12-17T19:43:13.919000+00:00",
+        "target_rate": 50,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 52,
+        "reads_per_sec": 49.9,
+        "repeat_ratio": 0.1344,
+        "errors": 0,
+        "p50_ms": 17.52,
+        "p95_ms": 101.22,
+        "by_kind": {
+          "document": 32,
+          "team": 5,
+          "list": 9,
+          "player": 6
+        },
+        "at": "2026-12-17T19:43:14.962000+00:00",
+        "target_rate": 50,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 54,
+        "reads_per_sec": 50.7,
+        "repeat_ratio": 0.1368,
+        "errors": 0,
+        "p50_ms": 28.09,
+        "p95_ms": 145.29,
+        "by_kind": {
+          "list": 17,
+          "document": 23,
+          "team": 9,
+          "player": 5
+        },
+        "at": "2026-12-17T19:43:16.027000+00:00",
+        "target_rate": 50,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 51,
+        "reads_per_sec": 48.6,
+        "repeat_ratio": 0.1355,
+        "errors": 0,
+        "p50_ms": 15.9,
+        "p95_ms": 74.89,
+        "by_kind": {
+          "team": 3,
+          "player": 2,
+          "document": 33,
+          "list": 13
+        },
+        "at": "2026-12-17T19:43:17.077000+00:00",
+        "target_rate": 50,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 41,
+        "reads_per_sec": 37.1,
+        "repeat_ratio": 0.1325,
+        "errors": 0,
+        "p50_ms": 50.38,
+        "p95_ms": 282.02,
+        "by_kind": {
+          "document": 25,
+          "player": 3,
+          "team": 4,
+          "list": 9
+        },
+        "at": "2026-12-17T19:43:19.427000+00:00",
+        "target_rate": 50,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      }
+    ],
+    "search": 636
+  },
+  "redis": {
+    "total": 636,
+    "cache_hit": false,
+    "list": 5,
+    "recovered": true
+  },
+  "rabbitmq": {
+    "total": 636,
+    "cache_hit": false,
+    "list": 5,
+    "backlog": 1738,
+    "recovered": true
+  },
+  "content_worker": {
+    "total": 636,
+    "cache_hit": false,
+    "list": 5,
+    "backlog": 1175,
+    "recovered": true
+  },
+  "content_dispatcher": {
+    "total": 636,
+    "cache_hit": false,
+    "list": 5,
+    "backlog": 606,
+    "recovered": true
+  },
+  "ingestion_worker": {
+    "total": 636,
+    "cache_hit": false,
+    "list": 5,
+    "backlog": 285,
+    "recovered": true
+  },
+  "search_worker": {
+    "total": 636,
+    "cache_hit": false,
+    "list": 5,
+    "recovered": true
+  },
+  "search_api": {
+    "index_status": 504,
+    "literal_total": 636,
+    "list": 5
+  }
+}

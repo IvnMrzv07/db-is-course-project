@@ -31,6 +31,7 @@ async def build_runtime():
     client = AsyncMongoClient(os.environ['MONGO_URL'], serverSelectionTimeoutMS=5000, tz_aware=True)
     repository = MongoCorpusRepository(client.get_database('content'), index_events=search_index_events_enabled(),
                                        read_preference=read_preference_from_env())
+    repository.bind_ledgers()
     await repository.initialize()
     return client, repository, CorpusController(CorpusQueryService(repository)), CorpusCommandService(repository)
 

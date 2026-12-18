@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
 import {useOperator} from './OperatorAccess';
 
-type Sample = {at: string; reads_per_sec: number; repeat_ratio: number; errors: number; p50_ms: number | null;
+type Sample = {at: string; reads_per_sec: number; repeat_ratio: number; errors: number; retries?: number; p50_ms: number | null;
   p95_ms: number | null; target_rate: number; read_preference?: {mode: string; max_staleness_seconds: number}};
 type Status = {target_rate: number; max_rate: number; max_repeat_ratio: number; reader_running: boolean;
   current: Sample | null; history: Sample[]};
@@ -77,7 +77,7 @@ export function ShadowRead() {
       <div><span>ЧАСТКА ПОВТОРІВ</span><strong className={current && current.repeat_ratio > limit ? 'over' : ''}>
         {current ? `${fmt(current.repeat_ratio * 100)}%` : '—'}</strong><small>Межа ≤ {fmt(limit * 100, 0)}%</small></div>
       <div><span>ЗАТРИМКА P50</span><strong>{ms(current?.p50_ms)}</strong><small>Медіана за секунду</small></div>
-      <div><span>ЗАТРИМКА P95</span><strong>{ms(current?.p95_ms)}</strong><small>{current ? `Помилок: ${fmt(current.errors, 0)}` : 'Немає вимірювань'}</small></div>
+      <div><span>ЗАТРИМКА P95</span><strong>{ms(current?.p95_ms)}</strong><small>{current ? `Помилок ${fmt(current.errors, 0)} · повторних спроб ${fmt(current.retries ?? 0, 0)}` : 'Немає вимірювань'}</small></div>
     </div>
     {current?.read_preference && <p className="hint">Маршрутизація читань: <code>{current.read_preference.mode}</code>
       {current.read_preference.max_staleness_seconds > 0 ? `, maxStalenessSeconds=${current.read_preference.max_staleness_seconds}` : ''}.</p>}

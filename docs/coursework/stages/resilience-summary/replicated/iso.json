@@ -1,0 +1,95 @@
+{
+  "started": 1797536147.7218843,
+  "project": "cs-full-check",
+  "rate": 90,
+  "cases": [
+    {
+      "lane": "shard3-rs",
+      "database_primary": false,
+      "job": "aecb10a0-d79a-4ba5-8108-dbf30da6c80a",
+      "baseline": {
+        "shard1-rs": 1173,
+        "shard2-rs": 1179,
+        "shard3-rs": 1172
+      },
+      "baseline_per_second": {
+        "shard1-rs": 18.35,
+        "shard2-rs": 14.51,
+        "shard3-rs": 16.0
+      },
+      "members": [
+        {
+          "role": "SECONDARY",
+          "stopped": "shard3b:27018",
+          "primary": "shard3a:27018",
+          "primary_observed_s": 18.93,
+          "write_delta": 5,
+          "search": 636,
+          "rejoined": true
+        },
+        {
+          "role": "PRIMARY",
+          "stopped": "shard3a:27018",
+          "primary": "shard3c:27018",
+          "primary_observed_s": 18.49,
+          "write_delta": 18,
+          "search": 636,
+          "rejoined": true
+        }
+      ],
+      "seconds": 18.52,
+      "healthy_delta": {
+        "shard1-rs": 342,
+        "shard2-rs": 294
+      },
+      "outage_per_second": {
+        "shard1-rs": 18.47,
+        "shard2-rs": 15.87
+      },
+      "search": 636,
+      "partial": true,
+      "pressure": {
+        "shard1-rs": {
+          "published": 28,
+          "ready": 3
+        },
+        "shard2-rs": {
+          "published": 40
+        },
+        "shard3-rs": {
+          "published": 447,
+          "ready": 831
+        }
+      },
+      "offline_card_status": 503,
+      "export": {
+        "documents": 332,
+        "locations": {
+          "disk": 332
+        },
+        "remaining_batches": 166
+      },
+      "redistribute": {
+        "documents": 288,
+        "locations": {
+          "shard1-rs": 145,
+          "shard2-rs": 143
+        },
+        "remaining_batches": 66
+      },
+      "card_recovered": true,
+      "confirmed": 6282,
+      "verification": {
+        "job_id": "aecb10a0-d79a-4ba5-8108-dbf30da6c80a",
+        "confirmed": 6282,
+        "found": 6282,
+        "missing": 0,
+        "missing_sample": [],
+        "in_flight_found": 0,
+        "unexpected": 0,
+        "ok": true
+      },
+      "passed": true
+    }
+  ]
+}

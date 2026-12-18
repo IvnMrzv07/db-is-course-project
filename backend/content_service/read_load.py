@@ -7,12 +7,15 @@ Once a second it writes `reads_per_sec`, `repeat_ratio`, `errors`, `p50_ms` and 
 `content.read_workload_stats` (TTL 1 h). Reads follow `READ_PREFERENCE` (`secondaryPreferred` by default).
 """
 import asyncio
+from contracts.resilience import supervise
 import logging
 import os
 import time
+import random
 from datetime import datetime, timezone
 
 from pymongo import AsyncMongoClient
+from pymongo.errors import ExecutionTimeout
 from content_service.domain.services.read_workload import ReadMeter, ReadRequestGenerator, TokenBucket
 from content_service.infrastructure.database.read_preference import describe
 from content_service.infrastructure.database.read_workload import MongoReadWorkloadControl
@@ -46,14 +49,22 @@ class ShadowReadLoop:
 
     async def read_once(self, request) -> None:
         started = time.perf_counter()
-        ok = True
+        ok = False
+        retried = False
         try:
-            await self.reader.execute(request)
+            try:
+                await self.reader.execute(request)
+            except ExecutionTimeout:
+                # One retry for an idempotent read. Hold the same slot, include both
+                # attempts in latency, and keep the generator's repetition ratio intact.
+                await asyncio.sleep(random.uniform(.05, .15))
+                retried = True
+                await self.reader.execute(request)
+            ok = True
         except Exception:
-            ok = False
             log.debug('Shadow read failed kind=%s', request.kind, exc_info=True)
         finally:
-            self.meter.record(request, (time.perf_counter() - started) * 1000, ok)
+            self.meter.record(request, (time.perf_counter() - started) * 1000, ok, retried=retried)
             self.slots.release()
 
     async def pace(self) -> None:
@@ -99,7 +110,20 @@ async def run():
     loop = ShadowReadLoop(control, reader, concurrency=int(os.getenv('READ_LOAD_CONCURRENCY', '64')))
     try:
         await control.initialize()
-        await asyncio.gather(loop.pace(), loop.report(describe(reader.read_preference)))
+        stop = asyncio.Event()
+        async def run_until_stop(job):
+            task = asyncio.create_task(job)
+            try:
+                while not task.done() and not stop.is_set():
+                    await asyncio.sleep(.1)
+                if task.done():
+                    task.result()
+            finally:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+        await supervise(stop, run_until_stop(loop.pace()), run_until_stop(loop.report(describe(reader.read_preference))))
+        if loop.pending:
+            await asyncio.wait(loop.pending, timeout=3)
     finally:
         await client.close()
 

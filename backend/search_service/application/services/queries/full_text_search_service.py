@@ -35,7 +35,7 @@ class FullTextSearchService:
             except Exception:
                 await self._record(query, started, 'error', None, False)
                 raise
-            if key and self.state and not (result.get('timed_out') or result.get('failed_shards')):
+            if key and self.state and not (result.get('reduced') or result.get('timed_out') or result.get('failed_shards')):
                 await self.state.write(key, result)
         hits = result.get('hits', [])
         status = 'found' if hits else 'empty'

@@ -5,6 +5,8 @@ import logging
 import os
 from uuid import UUID
 import aio_pika
+from contracts.resilience import jitter, deliveries
+from contracts.shard_routes import destinations
 from content_service.application.ports.corpus_store import StoreUnavailable
 
 log = logging.getLogger(__name__)
@@ -20,7 +22,7 @@ class Broker:
             raise ValueError('Concurrency must be positive')
         self.queues = tuple(queues or self.QUEUES)
         self.concurrency = concurrency
-        self._outages = 0
+        self._outages = {}
 
     async def connect(self):
         self.connection = await aio_pika.connect_robust(os.environ['BROKER_URL'])
@@ -45,19 +47,19 @@ class Broker:
             message.body, content_type='application/json', delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
             headers=headers, message_id=message.message_id), routing_key=routing_key, mandatory=True, timeout=10)
 
-    async def consume(self, queue_name, handler, on_failure=None):
+    async def consume(self, queue_name, handler, on_failure=None, stop=None):
         """Handle up to `concurrency` messages at once; prefetch bounds both the tasks and unacknowledged data."""
         queue = await self.consumer_channel.get_queue(queue_name)
         tasks: set[asyncio.Task] = set()
         try:
-            async with queue.iterator() as iterator:
-                async for message in iterator:
-                    task = asyncio.create_task(self._process(queue_name, message, handler, on_failure))
-                    tasks.add(task)
-                    task.add_done_callback(tasks.discard)
+            async for message in deliveries(queue, stop):
+                task = asyncio.create_task(self._process(queue_name, message, handler, on_failure))
+                tasks.add(task)
+                task.add_done_callback(tasks.discard)
         finally:
-            for task in tasks:
-                task.cancel()
+            if not stop or not stop.is_set() or asyncio.current_task().cancelling():
+                for task in tasks:
+                    task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
 
     async def _process(self, queue_name, message, handler, on_failure):
@@ -71,15 +73,16 @@ class Broker:
             raise
         except StoreUnavailable as exc:
             # Infrastructure outage: the attempt counter is untouched, so valid data is never quarantined.
-            self._outages = min(self._outages + 1, 10)
+            self._outages[queue_name] = min(self._outages.get(queue_name, 0) + 1, 10)
             log.warning('Store unavailable, batch requeued queue=%s id=%s: %s', queue_name, message.message_id, exc)
-            await asyncio.sleep(min(2 ** (self._outages - 1), MAX_OUTAGE_PAUSE_SECONDS))
+            pause = min(2 ** (self._outages[queue_name] - 1), MAX_OUTAGE_PAUSE_SECONDS)
+            await asyncio.sleep(jitter(pause) if destinations() else pause)
             await self._requeue(message)
         except Exception as exc:
             log.exception('Batch processing failed queue=%s id=%s', queue_name, message.message_id)
             await self._reject(queue_name, message, payload, exc, on_failure)
         else:
-            self._outages = 0
+            self._outages.pop(queue_name, None)
             await self._ack(message)
 
     async def _ack(self, message):
@@ -103,7 +106,7 @@ class Broker:
             attempt = 1
         try:
             if attempt < MAX_ATTEMPTS:
-                await asyncio.sleep(min(attempt, 3))
+                await asyncio.sleep(jitter(min(attempt, 3)))
                 await self._republish(message, queue_name, {'attempt': attempt})
             else:
                 await self._republish(message, queue_name + '.failed', {'attempt': attempt, 'error': str(exc)[:500]})

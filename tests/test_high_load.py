@@ -228,6 +228,10 @@ def test_rates_and_batch_sizes():
     for rate in (-1, 1, 9, 100_001):
         with pytest.raises(ValueError):
             ReplayOperations.validate_rate(rate)
+    paced = ProductionLimits.from_env({'REPLAY_BATCH_SIZE': '90', 'REPLAY_BATCHES_PER_SECOND': '1'})
+    assert [paced.size_for(rate) for rate in (1, 30, 90, 500, 0)] == [1, 30, 90, 90, 90]
+    with pytest.raises(ValueError):
+        ProductionLimits.from_env({'REPLAY_BATCHES_PER_SECOND': '0'})
     limits = ProductionLimits()
     assert [limits.size_for(rate) for rate in (10, 500, 5000, 100_000, 0)] == [1, 50, 500, 500, 500]
     assert ProductionLimits.from_env({'REPLAY_BATCH_SIZE': '50', 'REPLAY_MAX_OUTSTANDING': '100'}) == ProductionLimits(50, 100)
@@ -395,6 +399,32 @@ def test_persist_batch_reports_outages_separately_from_bad_data(failure, expecte
     db.client = SimpleNamespace(start_session=FailingSession)
     with pytest.raises(expected):
         asyncio.run(MongoCorpusRepository(db).persist_batch(batch()))
+
+
+def test_transaction_callback_retries_back_off_without_delaying_the_first_attempt(monkeypatch):
+    pauses = []
+
+    async def sleep(delay):
+        pauses.append(delay)
+
+    class RetryingSession:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *args): pass
+        async def with_transaction(self, callback, **kwargs):
+            for _ in range(8):
+                result = await callback(self)
+            return result
+
+    async def write(session):
+        assert isinstance(session, RetryingSession)
+        return len(pauses)
+
+    db = Database()
+    db.client = SimpleNamespace(start_session=RetryingSession)
+    monkeypatch.setattr(asyncio, 'sleep', sleep)
+    assert asyncio.run(MongoCorpusRepository(db)._write_transaction(write)) == 7
+    for actual, upper in zip(pauses, [.05, .1, .2, .4, .8, 1, 1], strict=True):
+        assert .75 * upper <= actual <= upper
 
 
 def test_hanging_commit_is_limited():

@@ -13,6 +13,7 @@ import time
 from dataclasses import dataclass, field
 
 import httpx
+from contracts.resilience import Breaker
 
 from search_service.application.dtos.full_text_query import FullTextQuery
 from search_service.application.ports.document_index import SearchBackendUnavailable
@@ -233,6 +234,7 @@ class ElasticsearchDocumentIndex:
     client: httpx.AsyncClient | None = field(default=None, repr=False)
 
     def __post_init__(self):
+        self.breaker = Breaker('elasticsearch')
         if self.client is None:
             self.client = httpx.AsyncClient(base_url=self.url.rstrip('/'), timeout=self.timeout_seconds)
 
@@ -240,6 +242,9 @@ class ElasticsearchDocumentIndex:
         await self.client.aclose()
 
     async def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
+        return await self.breaker.call(lambda: self._send(method, path, **kwargs), SearchBackendUnavailable)
+
+    async def _send(self, method: str, path: str, **kwargs) -> httpx.Response:
         started = time.perf_counter()
         try:
             response = await self.client.request(method, path, **kwargs)
@@ -283,10 +288,22 @@ class ElasticsearchDocumentIndex:
 
     async def search(self, query: FullTextQuery) -> dict:
         params = {'request_cache': 'true'} if uses_request_cache(query) else None
-        response = await self._request('POST', f'/{ALIAS}/_search', params=params, json=build_search_body(query))
+        body = build_search_body(query)
+        reduced = False
+        try:
+            response = await self._request('POST', f'/{ALIAS}/_search', params=params, json=body)
+        except SearchBackendUnavailable as exc:
+            if 'HTTP 500' not in str(exc) and not isinstance(exc.__cause__, httpx.ReadTimeout):
+                raise
+            # Retain scoring, pagination and all predicates. Expensive fetch-phase work is optional.
+            reduced = True
+            body.pop('highlight', None)
+            body.pop('aggs', None)
+            body['timeout'] = '2s'
+            response = await self._request('POST', f'/{ALIAS}/_search', params=params, json=body, timeout=2.5)
         if response.status_code >= 300:
             raise ValueError(f'Search request rejected: {response.status_code} {response.text[:300]}')
-        return {**parse_search_response(response.json()), 'index': ALIAS}
+        return {**parse_search_response(response.json()), 'index': ALIAS, 'reduced': reduced}
 
     async def status(self) -> dict:
         health = (await self._request('GET', '/_cluster/health')).json()

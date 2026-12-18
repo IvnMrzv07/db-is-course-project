@@ -1,0 +1,49 @@
+{
+  "started": "2026-12-17T21:29:13.772+00:00",
+  "project": "cs-full-check",
+  "page_errors": [],
+  "http_errors": [],
+  "members": {
+    "shard1-rs": [
+      "shard1a:27018",
+      "shard1b:27018",
+      "shard1c:27018"
+    ],
+    "shard2-rs": [
+      "shard2a:27018",
+      "shard2b:27018",
+      "shard2c:27018"
+    ],
+    "shard3-rs": [
+      "shard3a:27018",
+      "shard3b:27018",
+      "shard3c:27018"
+    ]
+  },
+  "initial": {
+    "kaggle-cs": 20675,
+    "synthetic-cs": 79325,
+    "load-cs": 275616
+  },
+  "aggregation": {
+    "matched_documents": 53990,
+    "groups": 10,
+    "shards": [
+      "shard1-rs",
+      "shard2-rs",
+      "shard3-rs"
+    ],
+    "checks": [
+      "Aggregation pipeline\n7 591 мс\n10 груп повернуто застосунку",
+      "mapReduce (JavaScript)\n9 341 мс\n10 груп повернуто застосунку",
+      "ПОВНОТА\n✓ Сходиться\nΣ груп = 53 990 із 53 990 документів",
+      "AGGREGATE ⇄ MAPREDUCE\n✓ Збігаються\n10 рядків, усі поля"
+    ],
+    "times_ms": {
+      "aggregate": 7591.2,
+      "mapreduce": 9341.3
+    }
+  },
+  "passed": true,
+  "finished": "2026-12-17T21:29:54.047+00:00"
+}

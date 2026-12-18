@@ -9,7 +9,6 @@ from __future__ import annotations
 import csv
 import gzip
 import hashlib
-import io
 import json
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -29,10 +28,10 @@ _SLOTS = tuple(f'team{team}_player{slot}' for team in (1, 2) for slot in range(1
 def prepare_load_base(snapshot: Path, output: Path, rows: int = BASE_ROWS) -> dict:
     """Keep the first valid rows of the synthetic snapshot (non-empty columns only) as generator input."""
     output.mkdir(parents=True, exist_ok=True)
-    text = gzip.decompress(snapshot.read_bytes()).decode('utf-8-sig')
     digest, count = hashlib.sha256(), 0
-    with (output / BASE_FILE).open('w', encoding='utf-8', newline='\n') as target:
-        for row in csv.DictReader(io.StringIO(text)):
+    with (gzip.open(snapshot, 'rt', encoding='utf-8-sig', newline='') as source,
+          (output / BASE_FILE).open('w', encoding='utf-8', newline='\n') as target):
+        for row in csv.DictReader(source):
             if count == rows:
                 break
             try:
@@ -81,14 +80,14 @@ def vary(base: dict, job_id: UUID, index: int) -> dict:
 class LoadSnapshot:
     """Same interface as a prepared snapshot; `total` only limits one job."""
 
-    def __init__(self, base: list[dict], snapshot_hash: str, strategy: str, total: int):
+    def __init__(self, base: list[bytes], snapshot_hash: str, strategy: str, total: int):
         self.base, self.snapshot_hash, self.strategy, self.total = base, snapshot_hash, strategy, total
 
     def __len__(self):
         return self.total
 
     def document(self, job_id: UUID, job_created_at: datetime, index: int) -> dict:
-        document = convert(vary(self.base[index % len(self.base)], job_id, index), self.snapshot_hash, LOAD)
+        document = convert(vary(json.loads(self.base[index % len(self.base)]), job_id, index), self.snapshot_hash, LOAD)
         document['id'] = str(load_document_id(job_id, job_created_at, index, self.strategy))
         return document
 
@@ -105,7 +104,12 @@ def load_snapshots(data_dir: Path, total: int) -> dict:
     raw = (data_dir / BASE_FILE).read_bytes()
     if hashlib.sha256(raw).hexdigest() != manifest['base_sha256'] or manifest['generator_version'] != GENERATOR_VERSION:
         raise ValueError('Load generator base does not match its manifest')
-    base = [json.loads(line) for line in raw.decode('utf-8').splitlines()]
+    # Keep one compact copy shared by both strategies. Decoding 4,000 wide rows into
+    # Python dictionaries in every API and worker needlessly retains their keys and strings.
+    base = raw.splitlines()
+    for line in base:
+        if not isinstance(json.loads(line), dict):
+            raise ValueError('Invalid generator row')
     if len(base) != manifest['base_rows']:
         raise ValueError('Load generator base count mismatch')
     entries = {}

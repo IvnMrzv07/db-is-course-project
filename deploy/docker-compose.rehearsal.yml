@@ -1,0 +1,18 @@
+# Rehearsal only. Populate a dedicated copy of corpus_data before enabling this overlay.
+# Use with docker-compose.sharded-replicated.yml and docker-compose.laptop.yml.
+services:
+  ingestion_api:
+    volumes:
+      - ui_fixtures:/data:ro
+    environment:
+      LOAD_DOCUMENTS: "1500000"
+      SPILL_DIR: /spill/ui3
+  ingestion_worker:
+    volumes:
+      - ui_fixtures:/data:ro
+    environment:
+      LOAD_DOCUMENTS: "1500000"
+volumes:
+  ui_fixtures:
+    name: ${COMPOSE_PROJECT_NAME}_ui3_fixture
+    external: true

@@ -207,3 +207,12 @@ input[type=range]{padding:0;border:0;accent-color:#477352;background:transparent
 .issued-token{display:grid;gap:10px;padding-top:12px;border-top:1px dashed #d5ddcd}
 .issued-token input{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:#fff}
 .issued-actions{display:flex;flex-wrap:wrap;gap:8px}.issued-actions button{font-size:12px;padding:8px 12px}
+
+.pressure { margin: 16px 0 24px; padding: 14px 16px; border: 1px solid #d5dfce; border-radius: 8px; background: #fafcf8; }
+.pressure h3 { margin: 0; font-size: 16px; }
+.pressure .panel-title, .pressure .job-controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pressure details { border-top: 1px solid #dfe7db; padding: 10px 0; }
+.pressure summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+.pressure .job-controls { margin: 8px 0; }
+.pressure .job-controls strong { min-width: 92px; font-size: 13px; }
+.pressure .table-wrap { max-width: 100%; overflow-x: auto; }

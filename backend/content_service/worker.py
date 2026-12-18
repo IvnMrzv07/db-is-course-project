@@ -5,6 +5,9 @@
 `CONTENT_CONCURRENCY` (default 4) is the number of batch transactions one consumer process runs at once.
 """
 import asyncio
+from contracts.resilience import Breaker, supervise, jitter
+from contracts.shard_routes import destinations, queue_for
+from content_service.application.ports.corpus_store import StoreUnavailable
 import logging
 import os
 from content_service.runtime import build_runtime, search_index_events_enabled
@@ -42,33 +45,43 @@ async def run():
     roles = worker_roles(os.getenv('CONTENT_ROLES'))
     client, repository, controller, commands = await build_runtime()
     queues = Broker.QUEUES + ((SEARCH_INDEX_QUEUE,) if search_index_events_enabled() else ())
-    broker = await Broker(queues, concurrency=int(os.getenv('CONTENT_CONCURRENCY', '4'))).connect()
+    stop = asyncio.Event()
+    broker = await Broker(queues + tuple(map(queue_for, destinations())), concurrency=int(os.getenv('CONTENT_CONCURRENCY', '4'))).connect()
 
-    async def dispatch():
-        while True:
+    async def dispatch(lane, ledger):
+        breaker = Breaker('outbox-' + lane)
+        while not stop.is_set():
             sent = 0
             try:
-                sent = await dispatch_once(repository, broker.publish)
+                async with asyncio.timeout(12):
+                    sent = await breaker.call(lambda: dispatch_once(ledger, broker.publish), Exception)
             except Exception:
                 log.exception('Content outbox dispatch failed; retained for retry')
-                await asyncio.sleep(1)
+                await asyncio.sleep(jitter(1))
             if sent < DISPATCH_BATCH:
                 await asyncio.sleep(.1)
 
     async def failed(batch, error):
         await broker.publish('corpus.completed', {'job_id': batch['job_id'], 'batch_id': batch['batch_id'], 'error': error})
 
-    tasks = []
+    async def consume(lane):
+        breaker = Breaker(queue_for(lane), threshold=2)
+
+        async def store(payload):
+            if payload.get('lane', '') != lane:
+                raise ValueError('Batch arrived on the wrong queue')
+            await breaker.call(lambda: commands.store(payload), StoreUnavailable)
+
+        await broker.consume(queue_for(lane), store, failed, stop)
+
+    jobs = []
     if 'dispatch' in roles:
-        tasks.append(asyncio.create_task(dispatch()))
+        jobs.extend(dispatch(lane, ledger) for lane, ledger in repository.ledgers.items())
     if 'consume' in roles:
-        tasks.append(asyncio.create_task(broker.consume('corpus.store', commands.store, failed)))
+        jobs.extend(consume(lane) for lane in repository.ledgers)
     try:
-        await asyncio.gather(*tasks)
+        await supervise(stop, *jobs)
     finally:
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
         await broker.close()
         await client.close()
 

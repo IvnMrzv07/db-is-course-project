@@ -207,19 +207,21 @@ class Rehearsal:
         count0 = self.load_count()
         say(f'kill PRIMARY shard2-rs ({old}) під записом 200 док/с')
         t0 = time.monotonic()
-        killed = cs_ops.execute(self.stand, cs_ops.build_parser().parse_args(['shard', 'kill', '2']))
-        new_primary, election_s, rows = None, None, []
-        while time.monotonic() - t0 < 90:
-            time.sleep(1)
-            shard = next((s for s in self.cluster().get('shards') or [] if s['id'] == 'shard2-rs'), {})
-            p = next((m['address'] for m in shard.get('members') or [] if m.get('primary')), None)
-            if p and p != old:
-                new_primary, election_s = p, round(time.monotonic() - t0, 1)
-                break
-        rows = self.sample(20, job_id)
-        say(f'Новий PRIMARY {new_primary} через {election_s} с; запис після виборів {self.summary(rows, "written_per_sec")}')
-        # validate (лічильники колекції після SIGKILL) — після заміру повернення, щоб не входив у час
-        started = cs_ops.execute(self.stand, cs_ops.build_parser().parse_args(['shard', 'start', '2', '--no-validate']))
+        try:
+            killed = cs_ops.execute(self.stand, cs_ops.build_parser().parse_args(['shard', 'kill', '2']))
+            new_primary, election_s, rows = None, None, []
+            while time.monotonic() - t0 < 90:
+                time.sleep(1)
+                shard = next((s for s in self.cluster().get('shards') or [] if s['id'] == 'shard2-rs'), {})
+                p = next((m['address'] for m in shard.get('members') or [] if m.get('primary')), None)
+                if p and p != old:
+                    new_primary, election_s = p, round(time.monotonic() - t0, 1)
+                    break
+            rows = self.sample(20, job_id)
+            say(f'Новий PRIMARY {new_primary} через {election_s} с; запис після виборів {self.summary(rows, "written_per_sec")}')
+            # validate (лічильники колекції після SIGKILL) — після заміру повернення, щоб не входив у час
+        finally:
+            started = cs_ops.execute(self.stand, cs_ops.build_parser().parse_args(['shard', 'start', '2', '--no-validate']))
         rejoin = None
         t1 = time.monotonic()
         while time.monotonic() - t1 < 120:
@@ -244,19 +246,30 @@ class Rehearsal:
         time.sleep(5)
         say('stop усього shard3-rs (3 члени) під записом 100 док/с')
         t0 = time.monotonic()
-        cs_ops.execute(self.stand, cs_ops.build_parser().parse_args(['shard', 'stop', '3', '--member', 'all']))
-        down = self.sample(20, job_id)
-        cluster = self.cluster()
-        listing = self.api('GET', '/documents?page_size=5', tolerate=True)
-        search = self.api('GET', '/search?q=Vitality', tolerate=True)
-        say(f'Шард 3 вимкнено: запис {self.summary(down, "written_per_sec")}, кластер {cluster.get("status")}')
-        started = cs_ops.execute(self.stand, cs_ops.build_parser().parse_args(['shard', 'start', '3', '--no-validate']))
+        def commits():
+            return {k: v['stored_by_scope']['load-cs'] for k, v in self.stats().get('ledgers', {}).items()
+                    if k and v.get('available')}
+        try:
+            cs_ops.execute(self.stand, cs_ops.build_parser().parse_args(['shard', 'stop', '3', '--member', 'all']))
+            before = commits()
+            down = self.sample(20, job_id)
+            after = commits()
+            cluster = self.cluster()
+            listing = self.api('GET', '/documents?page_size=5', tolerate=True)
+            search = self.api('GET', '/search?q=Vitality&cache=false', tolerate=True)
+            pressure = self.api('GET', '/replays/pressure')
+            delta = {k: after[k] - before[k] for k in before.keys() & after.keys() if k != 'shard3-rs'}
+            say(f'Запис справних шардів під час відмови {delta}')
+        finally:
+            started = cs_ops.execute(self.stand, cs_ops.build_parser().parse_args(['shard', 'start', '3', '--no-validate']))
         resumed = None
         t1 = time.monotonic()
-        base = self.load_count()
+        base = None
         while time.monotonic() - t1 < 180:
             time.sleep(2)
-            c = self.load_count()
+            c = commits().get('shard3-rs')
+            if base is None:
+                base = c
             if c is not None and base is not None and c > base + 50:
                 resumed = round(time.monotonic() - t1, 1)
                 break
@@ -264,6 +277,7 @@ class Rehearsal:
         say(f'validate шарда 3: {cs_ops.validate_members(self.stand, started["services"])}')
         up = self.sample(15, job_id)
         self.result['shard_outage'] = {
+            'healthy_committed_delta': delta, 'pressure': pressure,
             'stopped_seconds': round(t1 - t0, 1), 'written_per_sec_while_down': self.summary(down, 'written_per_sec'),
             'backlog_while_down': down[-1].get('backlog'), 'cluster_status_while_down': cluster.get('status'),
             'shard3_status_while_down': next((s.get('status') for s in cluster.get('shards') or [] if s['id'] == 'shard3-rs'), None),
@@ -272,16 +286,25 @@ class Rehearsal:
             'reads_while_down': self.summary(down, 'reads_per_sec'),
             'write_resumed_after_start_s': resumed, 'written_per_sec_after': self.summary(up, 'written_per_sec')}
 
+        if (len(delta) != 2 or min(delta.values()) <= 0 or resumed is None or not search.get('total')
+                or not listing.get('degraded') or not sum(pressure['levels']['shard3-rs'].values())):
+            raise RuntimeError('Shard isolation or recovery check failed')
+
     def finish_job(self, job_id):
         self.set_read(0)
-        self.api('POST', f'/replays/{job_id}/cancel')
+        self.api('POST', f'/replays/{job_id}/pause')
         t0 = time.monotonic()
         while time.monotonic() - t0 < 180:
             job = self.api('GET', f'/replays/{job_id}', tolerate=True)
             if job.get('backlog') == 0:
                 break
             time.sleep(2)
+        if job.get('backlog') != 0 or job['checkpoint'] != job['produced']:
+            raise RuntimeError('Pending batches remain')
+        self.api('POST', f'/replays/{job_id}/cancel')
         report = cs_ops.verify(self.stand, job_id)
+        if not report['ok']:
+            raise RuntimeError('Missing or unexpected document IDs')
         say(f'verify: {report}')
         self.result['verify'] = report
 
@@ -334,12 +357,13 @@ def main() -> int:
     parser.add_argument('--file', default='deploy/docker-compose.sharded-replicated.yml')
     parser.add_argument('--env-file', default='.env')
     parser.add_argument('--url', default='http://127.0.0.1:8084')
-    parser.add_argument('--out', default='docs/coursework/stages/final-defense/rehearsal.json')
+    parser.add_argument('--out', default='artifacts/defense/rehearsal.json')
     parser.add_argument('--search-only', action='store_true', help='лише пошук і картки; оновлює цей блок у наявному JSON')
     options = parser.parse_args()
     r = Rehearsal(cs_ops.Stand(options.file, options.env_file, options.url))
     if options.search_only:
         path = cs_ops.ROOT / options.out
+        path.parent.mkdir(parents=True, exist_ok=True)
         saved = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
         r.search_and_cards()
         saved['search_and_cards'] = r.result['search_and_cards']

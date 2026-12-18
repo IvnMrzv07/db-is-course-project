@@ -1,5 +1,8 @@
 """Mongo persistence for the stage 9–12 corpus; transactions are scoped per batch."""
 import asyncio
+from copy import copy
+import os
+from contracts.shard_routes import destinations, ledger_name, ChunkMap
 import re
 from datetime import datetime, timezone, timedelta
 from uuid import UUID
@@ -12,6 +15,7 @@ from content_service.infrastructure.database.availability import is_unavailable
 from content_service.infrastructure.database.read_preference import WRITE_PATH
 from content_service.infrastructure.database.models.corpus_document import CorpusDocument
 from contracts.load_ids import LOAD_SCOPE
+from contracts.resilience import jitter
 from contracts.messages import SEARCH_INDEX_QUEUE
 
 # One counter document per scope makes concurrent batch transactions conflict on it (measured: 4 writers were
@@ -21,6 +25,10 @@ COUNTER_SLOTS = 64
 OUTBOX_SENT_TTL_SECONDS = 24 * 3600
 BASE_INDEXES = ((('corpus_scope', 1), ('publication_status', 1), ('_id', 1)),
                 (('corpus_scope', 1), ('metadata.document_type', 1), ('_id', 1)))
+# The common paged match/map list can find its keys without fetching player arrays
+# for skipped rows. The partial index adds no entries for the load generator.
+FACTUAL_PAGE_INDEX = [('corpus_scope', 1), ('metadata.document_type', 1), ('publication_status', 1), ('_id', 1)]
+FACTUAL_DATE_INDEX = [('corpus_scope', 1), ('publication_status', 1), ('metadata.played_at', 1), ('_id', 1)]
 DOMAIN_INDEXES = tuple(((f'metadata.{field}', 1), ('_id', 1)) for field in ('tournament', 'team1', 'team2', 'played_at'))
 # "Lean" domain indexes skip load documents: fewer B-trees per write. Chosen when the store is (re)created.
 LEAN_SUFFIX = '_factual'
@@ -85,10 +93,35 @@ def public(document):
     return {**{k: v for k, v in document.items() if k != "_id"}, "id": document["_id"]}
 
 
+async def read_page(db, preference, where, offset, limit, *, allow_partial=False, timeout_ms=2000):
+    """Merge narrow keys first on deep pages. Only fetch the selected page's documents."""
+    async def fetch(query, skip, projection):
+        reply = await db.command({'find': 'source_documents', 'filter': query, 'projection': projection,
+                                  'sort': {'_id': 1}, 'skip': skip, 'limit': limit, 'singleBatch': True,
+                                  'allowPartialResults': allow_partial, 'maxTimeMS': timeout_ms},
+                                 read_preference=preference)
+        cursor = reply['cursor']
+        return cursor['firstBatch'], bool(cursor.get('partialResultsReturned'))
+
+    if offset < 100:
+        return await fetch(where, offset, {'text': 0})
+    # mongos sends skip + limit to each shard before merging its sorted results.
+    # Preserve all filters on the second read in case a record changed between reads.
+    keys, incomplete = await fetch(where, offset, {'_id': 1})
+    if not keys:
+        return [], incomplete
+    ids = [row['_id'] for row in keys]
+    docs, partial = await fetch({**where, '_id': {'$in': ids}}, 0, {'text': 0})
+    return docs, incomplete or partial
+
+
 class MongoCorpusRepository:
     def __init__(self, database, *, index_events: bool = False, index_scopes=INDEXED_SCOPES,
                  commit_timeout: float = COMMIT_TIMEOUT_SECONDS, read_preference=WRITE_PATH):
         self.db = database
+        self.ledgers = {'': self}
+        self.routing = None
+        self.last_stats = {}
         self.documents = database.source_documents
         # Read-only paths (document lists, counters, write-rate statistics) follow READ_PREFERENCE. Transactions,
         # the outbox and the point read (it shows a document right after its edit) keep the PRIMARY handles above.
@@ -106,21 +139,43 @@ class MongoCorpusRepository:
         self.index_events = index_events
         self.index_scopes = frozenset(index_scopes)
         self.commit_timeout = commit_timeout
+        # Direct callers can bypass the AMQP consumer's prefetch limit. Bound the
+        # number of simultaneous transactions on each destination independently.
+        self._batch_concurrency = max(1, int(os.getenv('CONTENT_CONCURRENCY', '4')))
+        self._batch_slots = asyncio.Semaphore(self._batch_concurrency)
+
+    def bind_ledgers(self):
+        if destinations():
+            self.routing = ChunkMap(self.db.client)
+        for lane in destinations():
+            ledger = copy(self)
+            ledger._batch_slots = asyncio.Semaphore(self._batch_concurrency)
+            ledger.db = self.db.client[ledger_name(lane)]
+            ledger.read_counters = ledger.db.corpus_counters.with_options(read_preference=self.read_preference)
+            ledger.read_batches = ledger.db.committed_batches.with_options(read_preference=self.read_preference)
+            self.ledgers[lane] = ledger
 
     async def initialize(self, *, lean_indexes: bool | None = None):
         if lean_indexes is None:  # services keep whichever profile the store was created with
             lean_indexes = any(name.endswith(LEAN_SUFFIX) for name in await self.documents.index_information())
         for fields in BASE_INDEXES:
             await self.documents.create_index(list(fields))
+        for fields in (FACTUAL_PAGE_INDEX, FACTUAL_DATE_INDEX):
+            await self.documents.create_index(fields, partialFilterExpression={'corpus_scope': 'kaggle-cs'})
         for fields in DOMAIN_INDEXES:
             options = {'name': '_'.join(f'{field}_{order}' for field, order in fields) + LEAN_SUFFIX,
                        'partialFilterExpression': {'corpus_scope': {'$in': list(INDEXED_SCOPES)}}} if lean_indexes else {}
             await self.documents.create_index(list(fields), **options)
+        for ledger in self.ledgers.values():
+            await ledger.initialize_ledger()
+        await init_beanie(database=self.db, document_models=[self.document_model], skip_indexes=True)
+
+    async def initialize_ledger(self):
         await self.db.committed_batches.create_index([('committed_at', 1)])
         await self.db.outbox.create_index([('sent', 1)])
         await self.db.outbox.create_index([('sent_at', 1)], expireAfterSeconds=OUTBOX_SENT_TTL_SECONDS)
         # Pre-create collections before the first transaction.
-        for name in ('source_documents', 'committed_batches', 'outbox', 'corpus_counters'):
+        for name in ('committed_batches', 'outbox', 'corpus_counters'):
             if name not in await self.db.list_collection_names():
                 from pymongo.errors import CollectionInvalid, OperationFailure
                 try:
@@ -132,21 +187,23 @@ class MongoCorpusRepository:
                         raise
         for scope in CORPUS_SCOPES:
             await self.db.corpus_counters.update_one({'_id':scope}, {'$setOnInsert':{'stored_documents':0}}, upsert=True)
-        await init_beanie(database=self.db, document_models=[self.document_model], skip_indexes=True)
 
     async def browse(self, query):
         where = mongo_filter(query)
         offset = (query.page - 1) * query.page_size
         # With a shard absent the others still answer; mongos reports the gap instead of failing the list.
-        reply = await self.db.command({'find': 'source_documents', 'filter': where, 'projection': {'text': 0},
-            'sort': {'_id': 1}, 'skip': offset, 'limit': query.page_size, 'singleBatch': True,
-            'allowPartialResults': True, 'maxTimeMS': 2000}, read_preference=self.read_preference)
-        items = [public(d) for d in reply['cursor']['firstBatch']]
-        degraded = bool(reply['cursor'].get('partialResultsReturned'))
+        rows, degraded = await read_page(self.db, self.read_preference, where, offset, query.page_size,
+                                         allow_partial=True)
+        items = [public(d) for d in rows]
         total = await self._degraded_total(query, offset + len(items)) if degraded else await self._total(query, where)
         return {'items': items, 'total': total, 'page': query.page, 'page_size': query.page_size, 'degraded': degraded}
 
     async def _counters(self):
+        if len(self.ledgers) > 1:
+            return (await self.statistics())['stored_by_scope']
+        return await self._local_counts()
+
+    async def _local_counts(self):
         return counters_by_scope([row async for row in self.read_counters.find({}, max_time_ms=2000)])
 
     async def _total(self, query, where):
@@ -173,18 +230,46 @@ class MongoCorpusRepository:
         return document.model_dump(exclude_unset=True, by_alias=False) if document is not None else None
 
     async def statistics(self):
+        if len(self.ledgers) == 1:
+            return await self._local_statistics()
+
+        async def sample(lane, ledger):
+            try:
+                async with asyncio.timeout(1.5):
+                    self.last_stats[lane] = await ledger._local_statistics()
+                return dict(self.last_stats[lane], available=True)
+            except (TimeoutError, PyMongoError):
+                return dict(self.last_stats.get(lane, {}), available=False, durable_documents_per_second=0)
+
+        values = await asyncio.gather(*(sample(k, v) for k, v in self.ledgers.items()))
+        totals = {scope: sum(v.get('stored_by_scope', {}).get(scope, 0) for v in values) for scope in CORPUS_SCOPES}
+        return {'stored_documents': sum(totals.values()), 'stored_by_scope': totals,
+                'durable_documents_per_second': sum(v['durable_documents_per_second'] for v in values),
+                'sampled_at': datetime.now(timezone.utc).isoformat(), 'degraded': any(not v['available'] for v in values),
+                'ledgers': dict(zip(self.ledgers, values))}
+
+    async def _local_statistics(self):
         now = datetime.now(timezone.utc)
         samples = await self.read_batches.aggregate([
             {'$match': {'committed_at': {'$gte': now - timedelta(seconds=10)}}},
             {'$group': {'_id': None, 'inserted': {'$sum': '$inserted'}}}], maxTimeMS=2000)
         rows = await samples.to_list()
         # Slots are summed per corpus scope; the total keeps its stage 9-12 meaning for kaggle-only stacks.
-        counters = await self._counters()
-        return {'stored_documents': sum(counters.values()), 'stored_by_scope': counters,
+        counters = await self._local_counts()
+        extra = {}
+        if self.routing:
+            extra['outbox_pending'] = await self.db.outbox.count_documents({'sent': False}, maxTimeMS=800)
+        return {**extra, 'stored_documents': sum(counters.values()), 'stored_by_scope': counters,
                 'durable_documents_per_second': (rows[0]['inserted'] if rows else 0) / 10,
                 'sampled_at': now.isoformat()}
 
     async def persist_batch(self, batch):
+        # A stable lane is part of the durable receipt identity. mongos remains authoritative on moves.
+        ledger = self.ledgers[batch.get('lane', '')]
+        async with ledger._batch_slots:
+            return await ledger._persist(batch)
+
+    async def _persist(self, batch):
         async def transaction(session):
             receipt = await self.db.committed_batches.find_one({'_id': batch['batch_id']}, session=session)
             if receipt:
@@ -238,6 +323,7 @@ class MongoCorpusRepository:
         """Optimistic edit through Beanie: the `version` field is the revision checked in the update filter."""
         key = str(document_id)
         model = self.document_model
+        ledger = self.ledgers[(await self.routing.current()).owner(key)] if self.routing else self
 
         async def transaction(session):
             now = datetime.now(timezone.utc)
@@ -260,7 +346,7 @@ class MongoCorpusRepository:
             if index_queued:
                 event_id = f"index:edit:{key}:{updated.version}"
                 payload = index_event(key, [document], origin='edit', event_id=event_id, now=now)
-                await self.db.outbox.insert_one({'_id': event_id, 'queue': SEARCH_INDEX_QUEUE,
+                await ledger.db.outbox.insert_one({'_id': event_id, 'queue': SEARCH_INDEX_QUEUE,
                                                  'payload': payload, 'sent': False}, session=session)
             return {'document': document, 'index_queued': index_queued}
 
@@ -269,10 +355,23 @@ class MongoCorpusRepository:
     async def _write_transaction(self, transaction):
         from pymongo.write_concern import WriteConcern
         from pymongo.read_concern import ReadConcern
+
+        # A killed writer can leave a conflicting transaction until MongoDB expires it.
+        # PyMongo may immediately re-enter the callback. Pace only those retries,
+        # leaving commit-result retries and transaction labels to the driver.
+        delay = 0.0
+
+        async def attempt(session):
+            nonlocal delay
+            if delay:
+                await asyncio.sleep(jitter(delay))
+            delay = min(1.0, delay * 2) if delay else 0.05
+            return await transaction(session)
+
         try:
             async with asyncio.timeout(self.commit_timeout):
                 async with self.db.client.start_session() as session:
-                    return await session.with_transaction(transaction, read_concern=ReadConcern('snapshot'), write_concern=WriteConcern('majority'))
+                    return await session.with_transaction(attempt, read_concern=ReadConcern('snapshot'), write_concern=WriteConcern('majority'))
         except TimeoutError as exc:
             # The commit may still have succeeded: the retry then finds the receipt and repeats its result.
             raise StoreUnavailable(f'No commit within {self.commit_timeout} s') from exc

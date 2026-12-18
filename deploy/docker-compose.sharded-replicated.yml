@@ -20,9 +20,12 @@ x-mongod: &mongod
   image: mongo:7.0
   restart: unless-stopped
   healthcheck:
-    test: [CMD-SHELL, 'mongosh --port $${MONGO_PORT} --quiet --eval "quit(db.adminCommand({ping:1}).ok ? 0 : 1)"']
-    interval: 5s
-    timeout: 5s
+    # Cheap transport probe. The one-shot initializer checks ping and replica elections.
+    test: [CMD, bash, -ec, 'exec 3<>/dev/tcp/127.0.0.1/$${MONGO_PORT}']
+    interval: 20s
+    start_period: 15s
+    start_interval: 3s
+    timeout: 4s
     retries: 30
 
 x-cfg: &cfg
@@ -54,9 +57,16 @@ x-api-healthcheck: &api-healthcheck
   start_period: 20s
 
 x-app: &app
+  stop_grace_period: 35s
   build: ..
   restart: unless-stopped
   environment: &environment
+    WRITE_SHARDS: shard1-rs shard2-rs shard3-rs
+    REPLAY_MONGO_URL: mongodb://replay:27017/?replicaSet=replay-rs
+    REPLAY_GLOBAL_LIMIT: ${REPLAY_GLOBAL_LIMIT:-40000}
+    REPLAY_LANE_LIMIT: ${REPLAY_LANE_LIMIT:-12000}
+    REPLAY_WINDOW: ${REPLAY_WINDOW:-2500}
+    QUEUE_LIMIT: ${QUEUE_LIMIT:-256}
     MONGO_URL: mongodb://mongos:27017/
     BROKER_URL: amqp://coursework:${RABBITMQ_PASSWORD:-local-coursework-rabbit}@rabbitmq:5672/
     OPERATOR_TOKEN: ${OPERATOR_TOKEN:?Set OPERATOR_TOKEN in .env}
@@ -73,13 +83,12 @@ x-app: &app
     LOAD_DOCUMENTS: ${LOAD_DOCUMENTS:-20000000}
   volumes:
     - corpus_data:/data:ro
+    - spill_data:/spill
     - runtime_logs:/runtime-logs
   depends_on:
     mongo_cluster_init:
       condition: service_completed_successfully
     mongos:
-      condition: service_healthy
-    rabbitmq:
       condition: service_healthy
     prepare_corpus:
       condition: service_completed_successfully
@@ -111,9 +120,11 @@ services:
       cfg2: {condition: service_healthy}
       cfg3: {condition: service_healthy}
     healthcheck:
-      test: [CMD, mongosh, --quiet, --eval, 'quit(db.adminCommand({ping: 1}).ok ? 0 : 1)']
-      interval: 5s
-      timeout: 5s
+      test: [CMD, bash, -ec, 'exec 3<>/dev/tcp/127.0.0.1/27017']
+      interval: 20s
+      start_period: 15s
+      start_interval: 3s
+      timeout: 4s
       retries: 60
   mongo_cluster_init:
     image: mongo:7.0
@@ -137,6 +148,30 @@ services:
       shard3c: {condition: service_healthy}
       mongos: {condition: service_started}
 
+  replay:
+    image: mongo:7.0
+    restart: unless-stopped
+    command: [mongod, --replSet, replay-rs, --bind_ip_all, --wiredTigerCacheSizeGB, '0.25', --oplogSize, '128']
+    volumes: [replay_data:/data/db]
+    healthcheck:
+      # /dev/shm is fresh on container start. Wait for writable primary once, then
+      # check the listener without repeatedly starting a full JavaScript runtime.
+      test:
+        - CMD
+        - bash
+        - -ec
+        - |
+          if test -f /dev/shm/replay-initialized; then
+            exec 3<>/dev/tcp/127.0.0.1/27017
+          else
+            mongosh --quiet --eval 'try {rs.status()} catch(e) {if (Number(e.code) !== 94) throw e; rs.initiate({_id:"replay-rs",members:[{_id:0,host:"replay:27017"}]})} quit(db.hello().isWritablePrimary ? 0 : 1)'
+            touch /dev/shm/replay-initialized
+          fi
+      interval: 20s
+      start_period: 45s
+      start_interval: 6s
+      timeout: 20s
+      retries: 8
   rabbitmq:
     image: rabbitmq:4.1-management-alpine
     restart: unless-stopped
@@ -173,13 +208,25 @@ services:
     <<: *app
     environment: {<<: *environment, LOG_SERVICE: content_reader}
     command: [python, -m, content_service.read_load]
+  migrate_control:
+    <<: *app
+    depends_on:
+      replay: {condition: service_healthy}
+      prepare_corpus: {condition: service_completed_successfully}
+      mongo_cluster_init: {condition: service_completed_successfully}
+    restart: 'no'
+    command: [python, -m, ingestion_service.migrate_control]
   ingestion_api:
     <<: *app
+    depends_on:
+      migrate_control: {condition: service_completed_successfully}
     environment: {<<: *environment, INGESTION_MONGO_DATABASE: ingestion, LOG_SERVICE: ingestion_api}
     command: [uvicorn, ingestion_service.presentation.api.app:app, --host, 0.0.0.0, --port, '8000', --log-config, deploy/config/runtime-logging.yaml]
     healthcheck: *api-healthcheck
   ingestion_worker:
     <<: *app
+    depends_on:
+      migrate_control: {condition: service_completed_successfully}
     environment: {<<: *environment, INGESTION_MONGO_DATABASE: ingestion, LOG_SERVICE: ingestion_worker}
     command: [python, -m, ingestion_service.worker]
   elasticsearch:
@@ -228,10 +275,9 @@ services:
       LOG_SERVICE: search_api
     volumes: [runtime_logs:/runtime-logs]
     healthcheck: *api-healthcheck
-    depends_on:
-      elasticsearch: {condition: service_healthy}
-      redis: {condition: service_healthy}
+
   search_worker:
+    stop_grace_period: 35s
     build: ..
     restart: unless-stopped
     command: [python, -m, search_service.worker]
@@ -242,22 +288,17 @@ services:
       LOG_SERVICE: search_worker
       BROKER_URL: amqp://coursework:${RABBITMQ_PASSWORD:-local-coursework-rabbit}@rabbitmq:5672/
     volumes: [runtime_logs:/runtime-logs]
-    depends_on:
-      elasticsearch: {condition: service_healthy}
-      rabbitmq: {condition: service_healthy}
-      redis: {condition: service_healthy}
+
   web:
     build: ../frontend
     restart: unless-stopped
     ports:
       - '127.0.0.1:${SHARDED_REPLICATED_HTTP_PORT:-8084}:80'
-    depends_on:
-      content_api: {condition: service_healthy}
-      ingestion_api: {condition: service_healthy}
-      search_api: {condition: service_healthy}
 
 # Project-scoped volumes (cs-sharded-replicated_*): one per mongod, none shared with other stands.
 volumes:
+  replay_data:
+  spill_data:
   cfg1_data:
   cfg2_data:
   cfg3_data:

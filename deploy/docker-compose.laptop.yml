@@ -1,0 +1,85 @@
+# Optional resource profile for docker-compose.sharded-replicated.yml.
+# All three data-bearing members of every replica set remain enabled.
+x-node: &node
+  restart: "no"
+  environment:
+    TCMALLOC_AGGRESSIVE_DECOMMIT: "true"
+    TCMALLOC_RELEASE_RATE: "10"
+    MALLOC_ARENA_MAX: "2"
+x-cfg: &cfg
+  <<: *node
+  command: [mongod, --configsvr, --replSet, cfg-rs, --port, '27019', --bind_ip_all,
+            --wiredTigerEngineConfigString, 'cache_size=64MB', --oplogSize, '128']
+x-shard1: &shard1
+  <<: *node
+  command: [mongod, --shardsvr, --replSet, shard1-rs, --port, '27018', --bind_ip_all,
+            --wiredTigerEngineConfigString, 'cache_size=32MB', --oplogSize, '128']
+x-shard2: &shard2
+  <<: *node
+  command: [mongod, --shardsvr, --replSet, shard2-rs, --port, '27018', --bind_ip_all,
+            --wiredTigerEngineConfigString, 'cache_size=32MB', --oplogSize, '128']
+x-shard3: &shard3
+  <<: *node
+  command: [mongod, --shardsvr, --replSet, shard3-rs, --port, '27018', --bind_ip_all,
+            --wiredTigerEngineConfigString, 'cache_size=32MB', --oplogSize, '128']
+x-replay: &replay
+  <<: *node
+  command: [mongod, --replSet, replay-rs, --port, '27017', --bind_ip_all,
+            --wiredTigerEngineConfigString, 'cache_size=32MB', --oplogSize, '128']
+x-app: &app
+  # Retry transient interpreter startup failures without leaving a permanent crash loop.
+  restart: "on-failure:3"
+  environment:
+    MALLOC_ARENA_MAX: "2"
+    PYTHONDONTWRITEBYTECODE: "1"
+    CONTENT_CONCURRENCY: "1"
+    # A MAX batch of 450 overflowed the 32 MiB cache during a sustained import.
+    # Limit the batch before splitting by hash, and avoid a burst of queued reads.
+    REPLAY_BATCH_SIZE: "90"
+    # At low target rates, avoid ten three-way transactions per second.
+    REPLAY_BATCHES_PER_SECOND: "1"
+    READ_LOAD_CONCURRENCY: "8"
+
+services:
+  cfg1: *cfg
+  cfg2: *cfg
+  cfg3: *cfg
+  shard1a: *shard1
+  shard1b: *shard1
+  shard1c: *shard1
+  shard2a: *shard2
+  shard2b: *shard2
+  shard2c: *shard2
+  shard3a: *shard3
+  shard3b: *shard3
+  shard3c: *shard3
+  replay: *replay
+  mongos: *node
+  content_api: *app
+  content_worker: *app
+  content_dispatcher: *app
+  content_reader: *app
+  ingestion_api: *app
+  ingestion_worker: *app
+  search_api: *app
+  search_worker: *app
+  rabbitmq:
+    hostname: rabbitmq
+    restart: "no"
+    environment:
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2"
+    healthcheck:
+      # Avoid spawning an Erlang VM for each probe. The worker verifies AMQP on connect.
+      test: [CMD, nc, -z, 127.0.0.1, '5672']
+      interval: 20s
+      start_period: 30s
+      start_interval: 6s
+  elasticsearch:
+    restart: "no"
+    # Keep the heap small. A no-swap limit here starved the other services.
+    environment:
+      ES_JAVA_OPTS: "-Xms192m -Xmx192m -XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1"
+  web:
+    restart: "no"
+  redis:
+    restart: "no"

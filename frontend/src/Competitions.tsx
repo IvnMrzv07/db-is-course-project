@@ -14,6 +14,7 @@ type Team = {name: string; first_played: string | null; last_played: string | nu
   map_stats: {map_name: string; played: number; wins: number; losses: number; win_share: number | null}[];
   recent_series: {id: string; played_at: string | null; tournament: string | null; opponent: string; result: string; score: string | null}[];
   tournaments: {name: string; last_played: string | null}[];
+  recommendations_available?: boolean;
   similar_teams: {name: string; maps: number; win_share: number | null; common_maps: string[]; distance: number; win_share_gap: number}[];
   minimum_maps: number};
 type State<T> = {data: T} | {error: string} | null;
@@ -213,7 +214,7 @@ function TeamDetails({name}: {name: string}) {
         </tr>)}</tbody>
       </table></div>
       <h3>Схожі команди</h3>
-      {team.similar_teams.length ? <>
+      {team.recommendations_available===false ? <p className="notice warn">Порівняння команд вимкнено або тимчасово недоступне.</p> : team.similar_teams.length ? <>
         <p className="hint">За часткою перемог на спільних картах (щонайменше 3 карти кожна) і за тим, як часто команда грає кожну карту. Менша відстань — схожіша команда; у дужках різниця частки перемог із {team.name}.</p>
         <div className="table-wrap"><table className="data-table">
           <thead><tr><th scope="col">Команда</th><th scope="col" className="num">Карт</th><th scope="col" className="num">Частка перемог</th><th scope="col" className="num">Відстань</th><th scope="col">Спільні карти</th></tr></thead>

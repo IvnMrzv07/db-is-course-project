@@ -1,0 +1,298 @@
+{
+  "job": "4fabaee4-a215-4e8c-8822-bfde0593a0b9",
+  "mixed": {
+    "write_per_sec": 159.4,
+    "duration": 27.27,
+    "backlog": 2756,
+    "read": {
+      "reads": 91,
+      "reads_per_sec": 25.1,
+      "repeat_ratio": 0.157,
+      "errors": 0,
+      "p50_ms": 553.32,
+      "p95_ms": 3653.08,
+      "by_kind": {
+        "list": 34,
+        "document": 38,
+        "team": 13,
+        "player": 6
+      },
+      "at": "2026-12-17T14:24:05.471000+00:00",
+      "target_rate": 100,
+      "read_preference": {
+        "mode": "secondaryPreferred",
+        "max_staleness_seconds": 90
+      }
+    },
+    "samples": [
+      {
+        "reads": 106,
+        "reads_per_sec": 100.7,
+        "repeat_ratio": 0.15,
+        "errors": 0,
+        "p50_ms": 20.82,
+        "p95_ms": 91.09,
+        "by_kind": {
+          "player": 13,
+          "list": 34,
+          "team": 5,
+          "document": 54
+        },
+        "at": "2026-12-17T14:23:38.853000+00:00",
+        "target_rate": 100,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 104,
+        "reads_per_sec": 101.2,
+        "repeat_ratio": 0.167,
+        "errors": 0,
+        "p50_ms": 6.12,
+        "p95_ms": 24.72,
+        "by_kind": {
+          "player": 14,
+          "document": 51,
+          "list": 33,
+          "team": 6
+        },
+        "at": "2026-12-17T14:23:39.881000+00:00",
+        "target_rate": 100,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 107,
+        "reads_per_sec": 90.2,
+        "repeat_ratio": 0.173,
+        "errors": 0,
+        "p50_ms": 37.94,
+        "p95_ms": 148.38,
+        "by_kind": {
+          "document": 58,
+          "player": 11,
+          "list": 25,
+          "team": 13
+        },
+        "at": "2026-12-17T14:23:41.067000+00:00",
+        "target_rate": 100,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 126,
+        "reads_per_sec": 105.8,
+        "repeat_ratio": 0.162,
+        "errors": 0,
+        "p50_ms": 40.01,
+        "p95_ms": 148.66,
+        "by_kind": {
+          "document": 66,
+          "list": 43,
+          "team": 6,
+          "player": 11
+        },
+        "at": "2026-12-17T14:23:42.259000+00:00",
+        "target_rate": 100,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 108,
+        "reads_per_sec": 75.6,
+        "repeat_ratio": 0.16,
+        "errors": 0,
+        "p50_ms": 80.15,
+        "p95_ms": 324.43,
+        "by_kind": {
+          "list": 39,
+          "document": 51,
+          "player": 13,
+          "team": 5
+        },
+        "at": "2026-12-17T14:23:43.687000+00:00",
+        "target_rate": 100,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 182,
+        "reads_per_sec": 82.7,
+        "repeat_ratio": 0.16,
+        "errors": 5,
+        "p50_ms": 634.32,
+        "p95_ms": 1549.38,
+        "by_kind": {
+          "document": 75,
+          "list": 62,
+          "player": 20,
+          "team": 25
+        },
+        "at": "2026-12-17T14:23:47.304000+00:00",
+        "target_rate": 100,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 222,
+        "reads_per_sec": 141.8,
+        "repeat_ratio": 0.159,
+        "errors": 2,
+        "p50_ms": 392.83,
+        "p95_ms": 1138.02,
+        "by_kind": {
+          "document": 109,
+          "list": 66,
+          "player": 26,
+          "team": 21
+        },
+        "at": "2026-12-17T14:23:48.869000+00:00",
+        "target_rate": 100,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 169,
+        "reads_per_sec": 127.7,
+        "repeat_ratio": 0.148,
+        "errors": 0,
+        "p50_ms": 168.37,
+        "p95_ms": 492.92,
+        "by_kind": {
+          "document": 70,
+          "list": 66,
+          "team": 13,
+          "player": 20
+        },
+        "at": "2026-12-17T14:23:50.193000+00:00",
+        "target_rate": 100,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 118,
+        "reads_per_sec": 112.5,
+        "repeat_ratio": 0.152,
+        "errors": 0,
+        "p50_ms": 21.78,
+        "p95_ms": 385.79,
+        "by_kind": {
+          "list": 46,
+          "player": 11,
+          "document": 51,
+          "team": 10
+        },
+        "at": "2026-12-17T14:23:51.244000+00:00",
+        "target_rate": 100,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 97,
+        "reads_per_sec": 93.1,
+        "repeat_ratio": 0.148,
+        "errors": 0,
+        "p50_ms": 15.58,
+        "p95_ms": 50.96,
+        "by_kind": {
+          "team": 12,
+          "document": 43,
+          "list": 34,
+          "player": 8
+        },
+        "at": "2026-12-17T14:23:52.284000+00:00",
+        "target_rate": 100,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 114,
+        "reads_per_sec": 102.3,
+        "repeat_ratio": 0.149,
+        "errors": 0,
+        "p50_ms": 18.38,
+        "p95_ms": 265.49,
+        "by_kind": {
+          "list": 36,
+          "document": 64,
+          "player": 7,
+          "team": 7
+        },
+        "at": "2026-12-17T14:23:53.398000+00:00",
+        "target_rate": 100,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 112,
+        "reads_per_sec": 102.2,
+        "repeat_ratio": 0.151,
+        "errors": 0,
+        "p50_ms": 23.26,
+        "p95_ms": 67.53,
+        "by_kind": {
+          "player": 12,
+          "document": 57,
+          "list": 34,
+          "team": 9
+        },
+        "at": "2026-12-17T14:23:54.494000+00:00",
+        "target_rate": 100,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      },
+      {
+        "reads": 91,
+        "reads_per_sec": 25.1,
+        "repeat_ratio": 0.157,
+        "errors": 0,
+        "p50_ms": 553.32,
+        "p95_ms": 3653.08,
+        "by_kind": {
+          "list": 34,
+          "document": 38,
+          "team": 13,
+          "player": 6
+        },
+        "at": "2026-12-17T14:24:05.471000+00:00",
+        "target_rate": 100,
+        "read_preference": {
+          "mode": "secondaryPreferred",
+          "max_staleness_seconds": 90
+        }
+      }
+    ],
+    "search": 636
+  },
+  "elasticsearch": {
+    "edit_queued": true,
+    "index_status": 503,
+    "literal_total": 636,
+    "list": 5,
+    "outcome": "Timed out waiting for Elasticsearch to restart and index the edit within 120s while running MongoDB tests. The original document was written back."
+  }
+}

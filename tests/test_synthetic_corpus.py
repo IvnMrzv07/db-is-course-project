@@ -6,6 +6,7 @@ around the model without it, and validate the committed snapshot when it is pres
 import asyncio
 import csv
 import gzip
+import hashlib
 import io
 import json
 import random
@@ -159,7 +160,6 @@ def test_prepared_snapshot_reads_offsets_lazily(tmp_path):
     lines = [json.dumps({"n": i}) + "\n" for i in range(5)]
     path = tmp_path / "x.jsonl"
     path.write_text("".join(lines), encoding="utf-8", newline="\n")
-    import hashlib
     manifest = {"accepted": 5, "jsonl_sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
     snapshot = PreparedSnapshot.load(path, manifest)
     assert len(snapshot) == 5 and snapshot[1:3] == [{"n": 1}, {"n": 2}] and snapshot[4:100] == [{"n": 4}]
@@ -198,9 +198,17 @@ def test_generated_snapshot_volume_and_isolation(tmp_path):
     assert kaggle["accepted"] + report["accepted"] == 100_000
     quality = json.loads((SNAPSHOT.parent / "synthetic-cs.quality.json").read_text(encoding="utf-8"))
     assert quality["snapshot_sha256"] == report["snapshot_sha256"]
-    docs = [json.loads(line) for line in (tmp_path / "synthetic-cs.jsonl").open(encoding="utf-8")]
-    assert all(d["is_synthetic"] and d["corpus_scope"] == "synthetic-cs" for d in docs)
-    assert {d["metadata"]["document_type"] for d in docs} == {"series", "map"}
+    types, count, digest = set(), 0, hashlib.sha256()
+    with (tmp_path / "synthetic-cs.jsonl").open("rb") as lines:
+        for line in lines:
+            digest.update(line)
+            d = json.loads(line)
+            assert d["is_synthetic"] and d["corpus_scope"] == "synthetic-cs"
+            types.add(d["metadata"]["document_type"])
+            count += 1
+    assert types == {"series", "map"}
+    assert count == report["accepted"]
+    assert digest.hexdigest() == report["jsonl_sha256"]
     real_names = set()
     with gzip.open(SNAPSHOT, "rt", encoding="utf-8") as source:
         for r in csv.DictReader(source):

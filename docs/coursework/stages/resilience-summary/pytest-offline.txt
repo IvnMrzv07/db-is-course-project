@@ -1,0 +1,30 @@
+.................................................................sssss.. [ 23%]
+..............................................ss........................ [ 46%]
+...ssssssss....................sssss.................................... [ 69%]
+.................................................ssss.s................. [ 93%]
+..................ss.                                                    [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_distributed_aggregation.py:205: Requires an isolated MongoDB with server-side JavaScript
+SKIPPED [4] tests\test_distributed_aggregation.py:264: Set SHARDED_BASE_URL=http://localhost:8082 with the cs-sharded stack running
+SKIPPED [1] tests\test_isolation.py:104: Requires an isolated MongoDB replica set
+SKIPPED [1] tests\test_isolation.py:165: Requires an isolated MongoDB replica set
+SKIPPED [1] tests\test_mongo_replay_runtime.py:36: Requires isolated MongoDB replica set
+SKIPPED [1] tests\test_mongo_replay_runtime.py:104: Requires isolated MongoDB replica set
+SKIPPED [1] tests\test_mongo_replay_runtime.py:174: Requires isolated MongoDB replica set
+SKIPPED [1] tests\test_mongo_runtime.py:15: Requires isolated MongoDB replica set
+SKIPPED [1] tests\test_mongo_runtime.py:48: Requires isolated MongoDB replica set
+SKIPPED [1] tests\test_mongo_runtime.py:78: Requires isolated MongoDB replica set
+SKIPPED [1] tests\test_mongo_runtime.py:154: Requires isolated MongoDB replica set
+SKIPPED [1] tests\test_mongo_runtime.py:248: Requires isolated MongoDB replica set
+SKIPPED [2] tests\test_pipeline_runtime.py:50: Requires isolated MongoDB
+SKIPPED [1] tests\test_pipeline_runtime.py:87: Requires isolated MongoDB
+SKIPPED [1] tests\test_pipeline_runtime.py:131: Requires isolated MongoDB
+SKIPPED [1] tests\test_pipeline_runtime.py:150: Requires isolated MongoDB
+SKIPPED [1] tests\test_search_service.py:458: set RUN_SEARCH_STACK_TESTS=1
+SKIPPED [1] tests\test_search_service.py:466: set RUN_SEARCH_STACK_TESTS=1
+SKIPPED [1] tests\test_search_service.py:501: set RUN_SEARCH_STACK_TESTS=1
+SKIPPED [1] tests\test_search_service.py:528: set RUN_SEARCH_STACK_TESTS=1
+SKIPPED [1] tests\test_stack_integration.py:17: Requires running Compose stack
+SKIPPED [1] tests\test_tournaments_and_routing.py:216: set SHARDED_BASE_URL to compare routing on a live sharded stand
+SKIPPED [1] tests\test_tournaments_and_routing.py:228: set SHARDED_BASE_URL to read tournament and team statistics from a live stand
+282 passed, 27 skipped, 45 warnings in 110.17s (0:01:50)

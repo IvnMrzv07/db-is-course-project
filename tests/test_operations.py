@@ -162,7 +162,7 @@ def test_sharded_stand_limits_memory_and_disk():
         stand = yaml.safe_load(source)
     services = stand['services']
     databases = [name for name, service in services.items() if service.get('command', [''])[0] == 'mongod']
-    assert sorted(databases) == ['cfg1', 'shard1', 'shard2', 'shard3']
+    assert sorted(databases) == ['cfg1', 'replay', 'shard1', 'shard2', 'shard3']
     for name in databases:  # unlimited caches would together take more than the Docker VM has
         assert '--wiredTigerCacheSizeGB' in services[name]['command'] and '--oplogSize' in services[name]['command']
     roles = {name: service['environment'].get('CONTENT_ROLES') for name, service in services.items() if name.startswith('content_')}
@@ -175,6 +175,48 @@ def test_sharded_stand_limits_memory_and_disk():
     # shard2 and shard3 may be scaled to zero: only the initialisation script waits for shards.
     assert not any(set(service.get('depends_on') or {}) & {'shard1', 'shard2', 'shard3'} for service in services.values())
 
+def test_laptop_overlay_preserves_replica_members_and_ports():
+    yaml = pytest.importorskip('yaml')
+    with open('deploy/docker-compose.laptop.yml', encoding='utf-8') as source:
+        services = yaml.safe_load(source)['services']
+    with open('deploy/docker-compose.sharded-replicated.yml', encoding='utf-8') as source:
+        original = yaml.safe_load(source)['services']
+    for name, service in original.items():
+        command = service.get('command', [''])
+        if command[0] != 'mongod':
+            continue
+        override = services[name]['command']
+        # The base replay node uses mongod's default port. The overlay makes it explicit.
+        expected = command[:command.index('--bind_ip_all')]
+        if name == 'replay' and '--port' not in expected:
+            expected.extend(['--port', '27017'])
+        assert override[:override.index('--bind_ip_all')] == expected
+        assert ('cache_size=64MB' if name.startswith('cfg') else 'cache_size=32MB') in override
+        assert services[name]['restart'] == 'no'
+    assert services['rabbitmq']['healthcheck']['test'][1] == 'nc'
+    assert services['content_worker']['environment']['CONTENT_CONCURRENCY'] == '1'
+    assert services['search_api']['restart'] == 'on-failure:3'
+    for service in ('ingestion_worker', 'ingestion_api'):
+        assert services[service]['environment']['REPLAY_BATCH_SIZE'] == '90'
+    assert services['content_reader']['environment']['READ_LOAD_CONCURRENCY'] == '8'
+    es = services['elasticsearch']
+    assert 'memswap_limit' not in es
+    assert services['ingestion_worker']['environment']['REPLAY_BATCHES_PER_SECOND'] == '1'
+    assert '-Xmx192m' in es['environment']['ES_JAVA_OPTS']
+
+
+def test_rehearsal_stages_files_only_on_a_dedicated_volume():
+    yaml = pytest.importorskip('yaml')
+    with open('deploy/docker-compose.rehearsal.yml', encoding='utf-8') as source:
+        config = yaml.safe_load(source)
+    assert config['volumes']['ui_fixtures'] == {'name': '${COMPOSE_PROJECT_NAME}_ui3_fixture', 'external': True}
+    services = config['services']
+    assert set(services) == {'ingestion_api', 'ingestion_worker'}
+    for service in services.values():
+        assert service['volumes'] == ['ui_fixtures:/data:ro']
+    assert services['ingestion_api']['environment']['SPILL_DIR'] == '/spill/ui3'
+
+
 def test_sharded_replicated_stand_has_three_member_replica_sets_and_healthchecks():
     yaml = pytest.importorskip('yaml')
     with open('deploy/docker-compose.sharded-replicated.yml', encoding='utf-8') as source:
@@ -186,10 +228,13 @@ def test_sharded_replicated_stand_has_three_member_replica_sets_and_healthchecks
         if command[0] == 'mongod':
             assert '--wiredTigerCacheSizeGB' in command and '--oplogSize' in command, name
             assert service['healthcheck'] and len(service['volumes']) == 1, name
+            if name != 'replay':
+                assert '/dev/tcp/' in ' '.join(service['healthcheck']['test'])
+                assert 'mongosh' not in ' '.join(service['healthcheck']['test'])
             sets.setdefault(command[command.index('--replSet') + 1], []).append(name)
-    assert sets == {'cfg-rs': ['cfg1', 'cfg2', 'cfg3'], 'shard1-rs': ['shard1a', 'shard1b', 'shard1c'],
+    assert sets == {'replay-rs': ['replay'], 'cfg-rs': ['cfg1', 'cfg2', 'cfg3'], 'shard1-rs': ['shard1a', 'shard1b', 'shard1c'],
                     'shard2-rs': ['shard2a', 'shard2b', 'shard2c'], 'shard3-rs': ['shard3a', 'shard3b', 'shard3c']}
-    assert len({service['volumes'][0].split(':')[0] for name in sum(sets.values(), []) for service in [services[name]]}) == 12
+    assert len({service['volumes'][0].split(':')[0] for name in sum(sets.values(), []) for service in [services[name]]}) == 13
     for name in sets['shard3-rs']:
         command = services[name]['command']
         assert command[command.index('--wiredTigerCacheSizeGB') + 1] == '${WT_CACHE_GB:-0.25}', name
@@ -198,7 +243,9 @@ def test_sharded_replicated_stand_has_three_member_replica_sets_and_healthchecks
             'elasticsearch', 'redis'} <= set(services)
     for api in ('content_api', 'ingestion_api', 'search_api'):
         assert '/health' in ' '.join(services[api]['healthcheck']['test'])
-        assert services['web']['depends_on'][api] == {'condition': 'service_healthy'}
+        assert api not in services['web'].get('depends_on', {})  # static UI can boot during an outage
+    assert services['ingestion_api']['environment']['REPLAY_MONGO_URL'].startswith('mongodb://replay:')
+    assert len(services['content_worker']['environment']['WRITE_SHARDS'].split()) == 3
     for name, service in services.items():
         assert all(dependency in services for dependency in service.get('depends_on') or {}), name
     init = open('deploy/mongo-sharded-replicated-init.js', encoding='utf-8').read()

@@ -1,0 +1,128 @@
+{
+  "url": "http://127.0.0.1:18085",
+  "browser": "msedge",
+  "startup_errors": [],
+  "tabs": [
+    {
+      "index": 1,
+      "label": "Корпус документів",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 2279,
+      "ok": true
+    },
+    {
+      "index": 2,
+      "label": "Повнотекстовий пошук",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 2274,
+      "ok": true
+    },
+    {
+      "index": 3,
+      "label": "Статистика",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 3587,
+      "ok": true
+    },
+    {
+      "index": 4,
+      "label": "Імпорт та моніторинг",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 10476,
+      "ok": true
+    },
+    {
+      "index": 5,
+      "label": "Розподілені запити",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 2335,
+      "ok": true
+    },
+    {
+      "index": 6,
+      "label": "Журнал",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [
+        "GET http://127.0.0.1:18085/api/v1/distributed/map-reduce?metric=map_pool&corpus_scope=all&engine=both&explain=true net::ERR_ABORTED",
+        "GET http://127.0.0.1:18085/api/v1/corpus/statistics net::ERR_ABORTED"
+      ],
+      "load_ms": 3006,
+      "ok": true
+    },
+    {
+      "index": 7,
+      "label": "Турніри",
+      "console_errors": [
+        "Failed to load resource: net::ERR_NETWORK_IO_SUSPENDED @ http://127.0.0.1:18085/api/v1/corpus/tournaments"
+      ],
+      "page_errors": [],
+      "failed_requests": [
+        "GET http://127.0.0.1:18085/api/v1/cluster/status net::ERR_ABORTED",
+        "GET http://127.0.0.1:18085/api/v1/corpus/tournaments net::ERR_NETWORK_IO_SUSPENDED"
+      ],
+      "load_ms": 2945,
+      "ok": false
+    },
+    {
+      "index": 8,
+      "label": "Турнір",
+      "console_errors": [],
+      "page_errors": [
+        "step failed: Locator.wait_for: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator(\"main table.data-table tbody a\").first to be visible\n"
+      ],
+      "failed_requests": [],
+      "load_ms": 17628,
+      "ok": false
+    },
+    {
+      "index": 9,
+      "label": "Команди",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 3780,
+      "ok": true
+    },
+    {
+      "index": 10,
+      "label": "Картка команди",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 5288,
+      "ok": true
+    },
+    {
+      "index": 11,
+      "label": "Пошук → команда",
+      "console_errors": [],
+      "page_errors": [
+        "step failed: Locator.wait_for: Timeout 15000ms exceeded.\nCall log:\n  - waiting for locator(\"main .hit-links a.chip.team\").first to be visible\n"
+      ],
+      "failed_requests": [],
+      "load_ms": 17555,
+      "ok": false
+    },
+    {
+      "index": 12,
+      "label": "1 шард проти N",
+      "console_errors": [],
+      "page_errors": [],
+      "failed_requests": [],
+      "load_ms": 8238,
+      "ok": true
+    }
+  ],
+  "passed": false
+}

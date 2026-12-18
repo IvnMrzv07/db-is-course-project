@@ -196,11 +196,13 @@ class ReadMeter:
 
     reads: int = 0
     errors: int = 0
+    retries: int = 0
     latencies_ms: list[float] = field(default_factory=list)
     by_kind: Counter = field(default_factory=Counter)
 
-    def record(self, request: ReadRequest, elapsed_ms: float, ok: bool) -> None:
+    def record(self, request: ReadRequest, elapsed_ms: float, ok: bool, *, retried: bool = False) -> None:
         self.reads += 1
+        self.retries += int(retried)
         self.by_kind[request.kind] += 1
         if ok:
             self.latencies_ms.append(elapsed_ms)
@@ -211,8 +213,9 @@ class ReadMeter:
         seconds = max(seconds, 1e-6)
         p50, p95 = percentile(self.latencies_ms, 50), percentile(self.latencies_ms, 95)
         sample = {'reads': self.reads, 'reads_per_sec': round(self.reads / seconds, 1),
-                  'repeat_ratio': round(repeat_ratio, 4), 'errors': self.errors,
+                  'repeat_ratio': round(repeat_ratio, 4), 'errors': self.errors, 'retries': self.retries,
                   'p50_ms': None if p50 is None else round(p50, 2), 'p95_ms': None if p95 is None else round(p95, 2),
                   'by_kind': dict(self.by_kind)}
-        self.reads, self.errors, self.latencies_ms, self.by_kind = 0, 0, [], Counter()
+        self.reads, self.errors, self.retries = 0, 0, 0
+        self.latencies_ms, self.by_kind = [], Counter()
         return sample

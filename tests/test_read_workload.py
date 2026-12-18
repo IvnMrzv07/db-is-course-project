@@ -295,3 +295,49 @@ def test_shadow_loop_paces_reads_and_reports_metrics(monkeypatch):
     assert all(sample['repeat_ratio'] <= MAX_REPEAT_RATIO for sample in Control.samples)
     assert any(sample['errors'] for sample in Control.samples) and Control.samples[-1]['target_rate'] == 400
     assert loop.generator is not None and Control.samples[-1]['read_preference'] == {'mode': 'secondaryPreferred'}
+
+
+@pytest.mark.parametrize('partial', [0, 1, None])
+def test_deep_page_retains_filter_and_both_partial_flags(partial):
+    from content_service.infrastructure.database.corpus_repository import read_page
+    query = {'corpus_scope': 'kaggle-cs', 'metadata.document_type': 'map'}
+    rows = [{'_id': 'one'}, {'_id': 'two'}]
+    responses = [{'cursor': {'firstBatch': rows, 'partialResultsReturned': i == partial}} for i in range(2)]
+    db = SimpleNamespace(command=AsyncMock(side_effect=responses))
+    result = asyncio.run(read_page(db, SecondaryPreferred(), query, 960, 20, allow_partial=True))
+    assert result == (rows, partial is not None)
+    keys, docs = [call.args[0] for call in db.command.await_args_list]
+    assert keys['projection'] == {'_id': 1} and keys['skip'] == 960
+    assert docs['projection'] == {'text': 0} and docs['skip'] == 0
+    assert docs['filter'] == {**query, '_id': {'$in': ['one', 'two']}}
+    assert keys['allowPartialResults'] and docs['allowPartialResults']
+
+
+def test_empty_deep_page_avoids_second_lookup():
+    from content_service.infrastructure.database.corpus_repository import read_page
+    db = SimpleNamespace(command=AsyncMock(return_value={'cursor': {'firstBatch': []}}))
+    assert asyncio.run(read_page(db, SecondaryPreferred(), {}, 200, 20)) == ([], False)
+    db.command.assert_awaited_once()
+
+
+@pytest.mark.parametrize('failure,expected_calls,expected_errors', [
+    ('timeout_then_ok', 2, 0), ('timeout_twice', 2, 1), ('invalid', 1, 1)
+])
+def test_shadow_reader_bounds_timeout_retries_and_counts_one_logical_read(failure, expected_calls, expected_errors):
+    from pymongo.errors import ExecutionTimeout
+
+    async def exercise():
+        issue = ValueError() if failure == 'invalid' else ExecutionTimeout('slow read', 50)
+        execute = AsyncMock(side_effect=[issue, None if failure == 'timeout_then_ok' else issue])
+        loop = read_load.ShadowReadLoop(None, SimpleNamespace(execute=execute), concurrency=1)
+        request = ReadRequest('list', ('type', 'map', 49))
+        await loop.slots.acquire()
+        await loop.read_once(request)
+        assert not loop.slots.locked()
+        assert execute.await_count == expected_calls
+        assert all(call.args == (request,) for call in execute.await_args_list)
+        sample = loop.meter.flush(1, 0)
+        assert sample['reads'] == 1 and sample['errors'] == expected_errors
+        assert sample['retries'] == expected_calls - 1
+        assert loop.meter.flush(1, 0)['retries'] == 0
+    asyncio.run(exercise())

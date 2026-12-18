@@ -1,0 +1,110 @@
+{
+  "baseline": {
+    "job": "dac8f164-ade5-417d-9c7a-856c14f05068",
+    "duration_s": 600.03,
+    "writes": 81328,
+    "write_rate": 135.54,
+    "samples": 508,
+    "reads": 29395,
+    "errors": 20,
+    "retries": 0,
+    "observed_reads_per_sec": 48.99,
+    "max_sample_gap_s": 7.02,
+    "median_of_p95_ms": 244.91,
+    "max_of_p95_ms": 1663.97,
+    "peak_pending": 3000,
+    "end_pending": 2912,
+    "poll_errors": 1,
+    "searches": 20,
+    "all_636": true,
+    "shard_growth_between_searches": {
+      "shard1-rs": 26593,
+      "shard2-rs": 26373,
+      "shard3-rs": 26480
+    },
+    "shard_intervals_without_growth": {
+      "shard1-rs": 0,
+      "shard2-rs": 0,
+      "shard3-rs": 0
+    },
+    "host_samples": 100,
+    "cpu_avg": 97.0,
+    "cpu_max": 100.0,
+    "available_mib_min": 293,
+    "zoom": true,
+    "verified": 84330,
+    "pass_check": false
+  },
+  "pagination": {
+    "job": "101b98fb-ce13-427f-8f69-85276134767e",
+    "duration_s": 600.06,
+    "writes": 84068,
+    "write_rate": 140.1,
+    "samples": 507,
+    "reads": 29197,
+    "errors": 2,
+    "retries": 0,
+    "observed_reads_per_sec": 48.66,
+    "max_sample_gap_s": 6.29,
+    "median_of_p95_ms": 230.74,
+    "max_of_p95_ms": 1878.55,
+    "peak_pending": 3000,
+    "end_pending": 2782,
+    "poll_errors": 1,
+    "searches": 20,
+    "all_636": true,
+    "shard_growth_between_searches": {
+      "shard1-rs": 27481,
+      "shard2-rs": 27445,
+      "shard3-rs": 27606
+    },
+    "shard_intervals_without_growth": {
+      "shard1-rs": 0,
+      "shard2-rs": 0,
+      "shard3-rs": 0
+    },
+    "host_samples": 100,
+    "cpu_avg": 96.1,
+    "cpu_max": 99.8,
+    "available_mib_min": 378,
+    "zoom": true,
+    "verified": 87030,
+    "pass_check": false
+  },
+  "paced": {
+    "job": "f0ae7ff7-136d-4d3a-ada2-70e7df84a6b8",
+    "duration_s": 600.01,
+    "writes": 36000,
+    "write_rate": 60.0,
+    "samples": 564,
+    "reads": 11981,
+    "errors": 0,
+    "retries": 0,
+    "observed_reads_per_sec": 19.97,
+    "max_sample_gap_s": 5.47,
+    "median_of_p95_ms": 38.24,
+    "max_of_p95_ms": 948.47,
+    "peak_pending": 344,
+    "end_pending": 60,
+    "poll_errors": 0,
+    "searches": 20,
+    "all_636": true,
+    "shard_growth_between_searches": {
+      "shard1-rs": 11485,
+      "shard2-rs": 11595,
+      "shard3-rs": 11198
+    },
+    "shard_intervals_without_growth": {
+      "shard1-rs": 0,
+      "shard2-rs": 0,
+      "shard3-rs": 0
+    },
+    "host_samples": 100,
+    "cpu_avg": 72.9,
+    "cpu_max": 98.3,
+    "available_mib_min": 305,
+    "zoom": true,
+    "verified": 36060,
+    "pass_check": true
+  }
+}

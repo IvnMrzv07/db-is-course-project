@@ -1,0 +1,78 @@
+{
+  "cluster": "ok",
+  "members": {
+    "shard1-rs": 3,
+    "shard2-rs": 3,
+    "shard3-rs": 3
+  },
+  "stored": {
+    "kaggle-cs": 20675,
+    "synthetic-cs": 79325,
+    "load-cs": 275616
+  },
+  "ledgers": {
+    "": 0,
+    "shard1-rs": 125715,
+    "shard2-rs": 125023,
+    "shard3-rs": 124878
+  },
+  "index": 100000,
+  "uncached": 636,
+  "read_target": 0,
+  "levels": {
+    "shard1-rs": {},
+    "shard2-rs": {},
+    "shard3-rs": {}
+  },
+  "queues": {
+    "corpus.completed": [
+      0,
+      0
+    ],
+    "corpus.completed.failed": [
+      0,
+      0
+    ],
+    "corpus.store": [
+      0,
+      0
+    ],
+    "corpus.store.failed": [
+      0,
+      0
+    ],
+    "corpus.store.shard1-rs": [
+      0,
+      0
+    ],
+    "corpus.store.shard1-rs.failed": [
+      0,
+      0
+    ],
+    "corpus.store.shard2-rs": [
+      0,
+      0
+    ],
+    "corpus.store.shard2-rs.failed": [
+      0,
+      0
+    ],
+    "corpus.store.shard3-rs": [
+      0,
+      0
+    ],
+    "corpus.store.shard3-rs.failed": [
+      0,
+      0
+    ],
+    "search.index": [
+      0,
+      0
+    ],
+    "search.index.failed": [
+      0,
+      0
+    ]
+  },
+  "alerts": []
+}

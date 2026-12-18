@@ -51,3 +51,13 @@ mongosh --host mongos:27017 --quiet --eval "
     {\$match: {'c._id': 'content.source_documents'}},
     {\$group: {_id: '\$shard', chunks: {\$sum: 1}}}, {\$sort: {_id: 1}}]).toArray());
 "
+
+mongosh --host mongos:27017 --quiet --eval "// Keep transactional receipts and outbox on the same shard as each routed sub-batch.
+for (const shard of db.adminCommand({listShards:1}).shards) {
+    const name = 'content_' + shard._id.replaceAll('-', '_');
+    if (!db.getSiblingDB('config').databases.findOne({_id:name})) {
+        if (!db.adminCommand({enableSharding:name, primaryShard:shard._id}).ok) throw new Error(name);
+    }
+    if (db.getSiblingDB('config').databases.findOne({_id:name}).primary !== shard._id) throw new Error(name);
+}
+"

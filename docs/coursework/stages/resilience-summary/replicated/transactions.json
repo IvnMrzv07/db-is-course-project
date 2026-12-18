@@ -1,0 +1,48 @@
+{
+  "statistic": "serverStatus.transactions on primary nodes, ordered by direct ports 27185, 27188, 27191",
+  "before_repeat": [
+    {
+      "currentActive": 0,
+      "currentInactive": 0,
+      "totalAborted": 0,
+      "totalCommitted": 93
+    },
+    {
+      "currentActive": 0,
+      "currentInactive": 0,
+      "totalAborted": 955,
+      "totalCommitted": 90
+    },
+    {
+      "currentActive": 0,
+      "currentInactive": 0,
+      "totalAborted": 1132,
+      "totalCommitted": 92
+    }
+  ],
+  "after_repeat": [
+    {
+      "currentActive": 0,
+      "currentInactive": 0,
+      "totalAborted": 0,
+      "totalCommitted": 182
+    },
+    {
+      "currentActive": 0,
+      "currentInactive": 0,
+      "totalAborted": 956,
+      "totalCommitted": 170
+    },
+    {
+      "currentActive": 0,
+      "currentInactive": 0,
+      "totalAborted": 1193,
+      "totalCommitted": 171
+    }
+  ],
+  "delta_aborted": [
+    0,
+    1,
+    61
+  ]
+}

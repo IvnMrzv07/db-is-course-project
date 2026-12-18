@@ -4,13 +4,19 @@ The coursework implements a corpus browser and a background import pipeline.
 
 **CSV → prepared corpus → Ingestion outbox in MongoDB → RabbitMQ → Content in MongoDB → FastAPI → React.**
 
+[Незалежний запис і відновлення після відмов](docs/coursework/stages/resilience-summary/results.md) охоплює оновлення наявного стенда, дії оператора, команди випробувань і результати за 17 грудня. Перед оновленням зупиніть старі процеси імпорту за інструкцією, щоб міграція бачила узгоджений стан.
+
+[Перевірка у браузері на стенді 3×3](docs/coursework/stages/resilience-summary/live/results.md) містить сценарій показу, докази відновлення після файлових помилок та десятихвилинні прогони під навантаженням.
+
 ## Фінальний стенд захисту: `cs-sharded-replicated` (порт 8084)
 
-Стенд, на якому звірено всі вимоги курсової ([матриця трасування](docs/coursework/requirements-traceability.md)), складається з трьох шардів `shard1-rs`…`shard3-rs` по три члени (PRIMARY + 2 SECONDARY, кеш WiredTiger 0,25 ГБ), конфігураційного набору `cfg-rs` із трьох членів, `mongos`, RabbitMQ, Elasticsearch, Redis і восьми процесів застосунку: `content_api`, `content_worker`, `content_dispatcher`, `content_reader`, `ingestion_api`, `ingestion_worker`, `search_api`, `search_worker`.
+Стенд для перевірки вимог курсової ([матриця трасування](docs/coursework/requirements-traceability.md)), складається з трьох шардів `shard1-rs`…`shard3-rs` по три члени (PRIMARY + 2 SECONDARY, кеш WiredTiger 0,25 ГБ), конфігураційного набору `cfg-rs` із трьох членів, `mongos`, RabbitMQ, Elasticsearch, Redis і восьми процесів застосунку: `content_api`, `content_worker`, `content_dispatcher`, `content_reader`, `ingestion_api`, `ingestion_worker`, `search_api`, `search_worker`.
 
 ```sh
 docker compose -f deploy/docker-compose.sharded-replicated.yml --env-file .env up --build -d   # UI: http://localhost:8084
 ```
+
+Для ноутбука з обмеженою пам’яттю є [окремий режим 3×3](docs/mongo-runtime.md#laptop). Усі дев’ять членів шардів і три конфігураційні вузли залишаються активними. Для нового стенда використайте окремий проєкт і томи. [Протокол випробувань 3×3](docs/coursework/stages/resilience-summary/replicated/results.md) містить обмеження цього режиму та результати відновлення.
 
 Що показує UI:
 

@@ -1,0 +1,42 @@
+full-mongo
+tests\test_mongo_runtime.py ..                                           [100%]
+2 passed, 3 deselected in 9.91s
+
+stack-full
+tests\test_stack_integration.py .
+1 passed in 337.04s (0:05:37)
+
+full-stand
+tests\test_distributed_aggregation.py F...                               [ 40%]
+tests\test_search_service.py ....                                        [ 80%]
+tests\test_tournaments_and_routing.py ..                                 [100%]
+_______________ test_live_sharded_stand[metric=document_types] ________________
+tests\test_distributed_aggregation.py:270: in test_live_sharded_stand
+E   TimeoutError: timed out
+1 failed, 9 passed, 77 deselected, 40 warnings in 254.01s (0:04:14)
+
+full-rerun
+tests\test_distributed_aggregation.py .                                  [100%]
+1 passed, 86 deselected, 40 warnings in 67.48s (0:01:07)
+
+full-mongo-final
+..                                                                       [100%]
+2 passed, 3 deselected in 10.30s
+
+replicated-suite
+..................................................................ssss.. [ 23%]
+........................................................................ [ 46%]
+............ss.......................................................... [ 69%]
+.....................................................ssss.s............. [ 92%]
+......................ss.                                                [100%]
+SKIPPED [4] tests\test_distributed_aggregation.py:264: Set SHARDED_BASE_URL=http://localhost:8082 with the cs-sharded stack running
+SKIPPED [1] tests\test_mongo_runtime.py:166: Requires mongos (sharded cluster)
+SKIPPED [1] tests\test_mongo_runtime.py:258: Requires mongos (sharded cluster of replica sets)
+SKIPPED [1] tests\test_search_service.py:458: set RUN_SEARCH_STACK_TESTS=1
+SKIPPED [1] tests\test_search_service.py:466: set RUN_SEARCH_STACK_TESTS=1
+SKIPPED [1] tests\test_search_service.py:501: set RUN_SEARCH_STACK_TESTS=1
+SKIPPED [1] tests\test_search_service.py:528: set RUN_SEARCH_STACK_TESTS=1
+SKIPPED [1] tests\test_stack_integration.py:17: Requires running Compose stack
+SKIPPED [1] tests\test_tournaments_and_routing.py:216: set SHARDED_BASE_URL to compare routing on a live sharded stand
+SKIPPED [1] tests\test_tournaments_and_routing.py:228: set SHARDED_BASE_URL to read tournament and team statistics from a live stand
+300 passed, 13 skipped, 45 warnings in 159.31s (0:02:39)

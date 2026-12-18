@@ -17,6 +17,7 @@ from pymongo.read_concern import ReadConcern
 from pymongo.write_concern import WriteConcern
 
 from content_service.infrastructure.database.corpus_repository import MongoCorpusRepository, counter_id, counters_by_scope
+from contracts.shard_routes import ledger_name, destinations
 from contracts.load_ids import LOAD_SCOPE, MAX_INDEX, load_document_id
 
 CHUNK = 2000
@@ -49,6 +50,7 @@ class CorpusMaintenance:
         self.client, self.name = client, database
         self.db = client.get_database(database)
         self.documents = self.db.source_documents
+        self.ledgers = [self.db] + [client[ledger_name(s)] for s in destinations() if database == 'content']
 
     # ----------------------------------------------------------------- verification
 
@@ -84,7 +86,7 @@ class CorpusMaintenance:
     # ----------------------------------------------------------------- statistics
 
     async def stats(self, *, exact: bool = True) -> dict:
-        counters = counters_by_scope([row async for row in self.db.corpus_counters.find({})])
+        counters = counters_by_scope([row for db in self.ledgers async for row in db.corpus_counters.find({})])
         shards = []
         async for row in await self.documents.aggregate([{'$collStats': {'storageStats': {}}}]):
             storage = row['storageStats']
@@ -95,8 +97,8 @@ class CorpusMaintenance:
         shards.sort(key=lambda row: row['shard'])
         return {'counters': counters, 'documents_exact': await self.documents.count_documents({}) if exact else None,
                 'documents_estimate': sum(row['documents_estimate'] for row in shards), 'shards': shards,
-                'receipts': await self.db.committed_batches.estimated_document_count(),
-                'outbox': await self.db.outbox.estimated_document_count()}
+                'receipts': sum([await db.committed_batches.estimated_document_count() for db in self.ledgers]),
+                'outbox': sum([await db.outbox.estimated_document_count() for db in self.ledgers])}
 
     # ----------------------------------------------------------------- partial deletion
 
@@ -131,7 +133,7 @@ class CorpusMaintenance:
             yield job.identifiers(start, min(start + CHUNK * PARALLEL, produced))
 
     async def stored_load_documents(self) -> int:
-        return counters_by_scope([row async for row in self.db.corpus_counters.find({})]).get(LOAD_SCOPE, 0)
+        return counters_by_scope([row for db in self.ledgers async for row in db.corpus_counters.find({})]).get(LOAD_SCOPE, 0)
 
     async def purge(self, *, percent: float | None = None, limit: int | None = None, job: LoadJob | None = None,
                     produced: int = 0, dry_run: bool = False, pause: float = 0, progress=None) -> dict:
@@ -162,6 +164,9 @@ class CorpusMaintenance:
     async def reset(self, *, lean_indexes: bool = False) -> dict:
         """Drop all corpus collections (disk space returns at once) and recreate them, sharded behind mongos."""
         before = await self.stats()
+        for ledger in self.ledgers[1:]:
+            for name in COLLECTIONS[1:]:
+                await ledger.drop_collection(name)
         for name in COLLECTIONS:
             await self.db.drop_collection(name)
         shards = 0
@@ -171,7 +176,9 @@ class CorpusMaintenance:
             await self.documents.create_index([('_id', 'hashed')])
             await self.client.admin.command({'shardCollection': f'{self.name}.source_documents', 'key': {'_id': 'hashed'},
                                              'numInitialChunks': CHUNKS_PER_SHARD * shards})
-        await MongoCorpusRepository(self.db).initialize(lean_indexes=lean_indexes)
+        repo = MongoCorpusRepository(self.db)
+        repo.bind_ledgers()
+        await repo.initialize(lean_indexes=lean_indexes)
         return {'dropped_documents': before['documents_exact'], 'shards': shards, 'after': await self.stats()}
 
     async def compact(self) -> list[dict]:

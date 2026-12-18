@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 from content_service.application.dtos.document_query import DocumentQuery
 from content_service.domain.services.read_workload import LIST_PAGE_SIZE, ReadKeySpace, ReadRequest
-from content_service.infrastructure.database.corpus_repository import mongo_filter
+from content_service.infrastructure.database.corpus_repository import mongo_filter, read_page
 
 CONTROL_ID = 'shadow-read'
 STATS_TTL_SECONDS = 3600
@@ -48,6 +48,7 @@ class MongoReadWorkloadControl:
 
 class MongoShadowReader:
     def __init__(self, database, read_preference):
+        self.db = database
         self.read_preference = read_preference
         self.documents = database.source_documents.with_options(read_preference=read_preference)
 
@@ -90,9 +91,8 @@ class MongoShadowReader:
                               document_type=value if field == 'type' else None,
                               team=value if field == 'team' else None,
                               tournament=value if field == 'tournament' else None)
-        cursor = self.documents.find(mongo_filter(query), {'text': 0}).sort('_id', 1) \
-            .skip((page - 1) * LIST_PAGE_SIZE).limit(LIST_PAGE_SIZE).max_time_ms(QUERY_MS)
-        await cursor.to_list()
+        await read_page(self.db, self.read_preference, mongo_filter(query),
+                        (page - 1) * LIST_PAGE_SIZE, LIST_PAGE_SIZE, timeout_ms=QUERY_MS)
 
     @staticmethod
     def _team_match(team: str) -> dict:
